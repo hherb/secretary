@@ -6,9 +6,9 @@
 //! See `docs/superpowers/specs/2026-05-18-c1-1b-sync-merge-design.md`
 //! §"prepare_merge". The module exposes [`prepare_merge`] (the
 //! orchestrator entry point, re-exported via [`crate::sync`]). Its
-//! helpers live in submodules: `veto` (`tombstone_veto_set`, the
-//! pure-function veto detector consumed per record) and `block_inputs`
-//! (reader keys, envelope decryption, copy-clock pairing).
+//! helpers live in submodules, among them `veto` (`tombstone_veto_set`,
+//! the pure-function veto detector consumed per record) and
+//! `block_inputs` (reader keys, envelope decryption, copy-clock pairing).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;

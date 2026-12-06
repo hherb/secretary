@@ -6,7 +6,9 @@
 //! such siblings, authenticates each candidate against the canonical
 //! owner identity (1a-D4's five MUST rules), and packages the
 //! authenticated set into a [`crate::sync::VaultBundle`] for the
-//! C.1.1b merge layer to consume.
+//! C.1.1b merge layer to consume. The manifest half (the five-rule
+//! authenticator and the manifest sibling scan) lives in the
+//! `manifest_copies` submodule; this file holds the block half.
 //!
 //! Authentication is the security boundary — filename patterns are
 //! NOT trusted (a malicious cloud host can write anything). Files
