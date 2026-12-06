@@ -25,7 +25,7 @@ ffi/secretary-ffi-uniffi/tests/swift/run.sh
 
 The script is self-contained — it resolves paths relative to itself, so it works from any CWD. The pipeline is:
 
-1. `cargo build --profile ffi-runner -p secretary-ffi-uniffi` — produces `target/ffi-runner/libsecretary_ffi_uniffi.dylib` (the cdylib that Swift links against). `ffi-runner` (root `Cargo.toml`) is the release profile without rustc's default strip, whose output Xcode 27's `ld` and `dyld` reject as a "mis-aligned LINKEDIT string pool" (#728).
+1. `cargo build --profile ffi-runner -p secretary-ffi-uniffi` — produces `target/ffi-runner/libsecretary_ffi_uniffi.dylib` (the cdylib that Swift links against). `ffi-runner` (root `Cargo.toml`) is the release profile without its default `strip = "debuginfo"`, whose output Xcode 27's `ld` and `dyld` reject as a "mis-aligned LINKEDIT string pool" (#728).
 2. `cargo run --profile ffi-runner --features cli -p secretary-ffi-uniffi --bin uniffi-bindgen -- generate --library ... --language swift --out-dir bindings/swift` — emits three files into `ffi/secretary-ffi-uniffi/bindings/swift/` (`--features cli` enables the gated bindgen binary; `--profile ffi-runner` matches step 1 so cargo reuses the compiled uniffi + transitive deps):
    - `secretary.swift` — user-facing Swift API (calls `add` and `version`).
    - `secretaryFFI.h` — C header for the FFI bridge symbols.
@@ -33,7 +33,7 @@ The script is self-contained — it resolves paths relative to itself, so it wor
 3. `swiftc` — compiles `bindings/swift/secretary.swift` + `tests/swift/main.swift` into a single executable, linking against the cdylib via `-fmodule-map-file` (registers the C bridge as a Clang module) and `-lsecretary_ffi_uniffi` (links the cdylib symbols).
 4. Execute the binary with `DYLD_LIBRARY_PATH=target/ffi-runner` so the dynamic linker finds `libsecretary_ffi_uniffi.dylib` at run time.
 
-**Cold build** is ~2–3 minutes on M-class hardware (compiles `uniffi` + transitive deps for the first time). **Warm rebuilds** after a `src/lib.rs` or UDL edit are ~5–10s.
+**Cold build** is ~2–3 minutes on M-class hardware (compiles `uniffi` + transitive deps for the first time). `ffi-runner` shares no artifacts with `target/release`, so the first runner build is cold even on a checkout with a warm `--release` build. **Warm rebuilds** after a `src/lib.rs` or UDL edit are ~5–10s.
 
 ### Kotlin layer (JVM host)
 
@@ -112,7 +112,7 @@ Any new `unsafe` block elsewhere in this crate would still trigger `deny` and re
 
 - Decisions and plan-of-attack: [secretary_next_session.md](../../secretary_next_session.md) § "Begin Sub-project B.1.1" and § "Begin Sub-project B.1.1.1 — Kotlin smoke runner".
 - Sibling Python crate: [../secretary-ffi-py/README.md](../secretary-ffi-py/README.md).
-- Project conventions inherited from the wider codebase: FFI crates are the isolated reviewed boundary for `unsafe_code` relaxation; all cargo invocations use `--release` (the underlying crypto crates are slow in debug); foreign-language bindings ship their bindgen in-crate, not as a global tool.
+- Project conventions inherited from the wider codebase: FFI crates are the isolated reviewed boundary for `unsafe_code` relaxation; all cargo invocations use an optimised profile (`--release`, or the release-derived `ffi-runner` profile in the host runners) because the underlying crypto crates are slow in debug; foreign-language bindings ship their bindgen in-crate, not as a global tool.
 
 ## Vault unlock (B.2)
 

@@ -11,10 +11,11 @@ At session start #800 had merged. Its local branch was deleted, and #777 and
 | SHA | What |
 |---|---|
 | `3c7c625a` | `[profile.ffi-runner]` in the root `Cargo.toml`; the four uniffi host runners build with it; the uniffi README's build steps. |
-| next commit | ROADMAP entry and this handoff. |
+| `766289bd` | ROADMAP entry and this handoff. |
+| next commit | PR #801 review fixes: doc wording only (Cargo's default strip, not rustc's; both CI jobs build cold; the uniffi README's `--release` claim). |
 
-**The cause.** rustc's default release profile strips debuginfo (the
-workspace sets no `strip`). On Xcode 27.2 (`ld-27106.1`) `ld` and `dyld`
+**The cause.** Cargo's release profile defaults to `strip = "debuginfo"`
+(the workspace sets no `strip`). On Xcode 27.2 (`ld-27106.1`) `ld` and `dyld`
 refuse the stripped cdylib: `xcrun dyld_info -platform
 target/release/libsecretary_ffi_uniffi.dylib` prints "mis-aligned LINKEDIT
 string pool". Reproduced on `main` this session.
@@ -24,13 +25,14 @@ string pool". Reproduced on `main` this session.
 and `run_conformance.sh` use it (`cargo build` and the bindgen `cargo run`
 both pass `--profile "$CARGO_PROFILE"`; the cdylib now lives in
 `target/ffi-runner/`). Shipped release builds are unchanged. Unlike the
-`CARGO_PROFILE_RELEASE_STRIP=none` workaround recorded on #728, a runner no
-longer invalidates `target/release`.
+`CARGO_PROFILE_RELEASE_STRIP=none` workaround recorded on #728, a runner
+does not rebuild `target/release`.
 
 **CI was never affected**: the Swift job pins Xcode 26.5 on `macos-26`, and
 the Kotlin job runs on Linux. The CI step commands did not change, so
-`ci wiring` is untouched. The first CI run of the Swift job builds the new
-profile cold (it used to share the `release` cache); the job's cap is 30 min.
+`ci wiring` is untouched. The first CI run of both conformance jobs builds
+the new profile cold (each used to reuse its cached `release` build); each
+job's cap is 30 min.
 
 **Gates** (by exit code):
 
@@ -44,13 +46,14 @@ profile cold (it used to share the `release` cache); the job's cap is 30 min.
 - Not run: the cargo test sweep, clippy, rustdoc (no Rust source changed;
   a new profile does not change any existing profile's build).
 
-README.md needed no change (it does not name the runners' build path).
+The root README.md needed no change (it does not name the runners' build
+path).
 
 ## (2) What is next
 
 1. **Merge this PR.** Acceptance: all 25 required checks are green,
-   including `swift conformance` on its cold build. Then comment on #728
-   that it is closed in code.
+   including `swift conformance` and `kotlin conformance` on their cold
+   builds. Then comment on #728 that it is closed in code.
 2. **Manual GUI pass** (needs you at the devices; carried over unchanged):
    - Trash a block on A while B edits another block, and open B's app
      before syncing. The vault opens, the trashed block shows a read
@@ -83,7 +86,11 @@ README.md needed no change (it does not name the runners' build path).
   `secretary-sync --help` launches and exits 0: only a dylib that `ld`
   links or `dlopen` loads is refused. A stricter future `dyld` could change
   that. The iOS / macOS apps link the static library; Android's `.so` is
-  linked by the NDK, not Apple's `ld`. Recorded on #728.
+  linked by the NDK, not Apple's `ld`. `ios/scripts/build-xcframework.sh`
+  and `android/kit/build.gradle.kts` still build the stripped
+  `target/release` host cdylib, but only pass it to `uniffi-bindgen
+  --library`, which reads its metadata without linking or loading it; neither
+  was run on Xcode 27.2 this session. Recorded on #728.
 - **`prepare.rs` is 483 lines**, 17 under the threshold (carried over).
 - Carried over from #788: only a device concurrent with the canonical
   manifest finishes a trash the open excused; the excused block reads back
