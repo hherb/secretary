@@ -22,3 +22,12 @@ rust-version = "1.87"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+# The uniffi host runners (`ffi/secretary-ffi-uniffi/tests/{swift,kotlin}/run*.sh`)
+# load the cdylib straight from `target/`. After rustc's default release strip,
+# Xcode 27's ld and dyld refuse it ("mis-aligned LINKEDIT string pool", #728).
+# Its own profile, not `[profile.release]`, so no shipped artifact changes and a
+# runner does not invalidate `target/release`.
+[profile.ffi-runner]
+inherits = "release"
+strip = "none"
