@@ -293,13 +293,23 @@ pub fn derive_wrap_key(
 // Keypair generation
 // ---------------------------------------------------------------------------
 
+/// A fresh X25519 secret, filled from our `rand_core` 0.6 RNG. Same bytes as
+/// `StaticSecret::random_from_rng`, which in x25519-dalek 3 wants 0.10 (#802).
+fn x25519_static_secret<R: RngCore + CryptoRng>(rng: &mut R) -> XStaticSecret {
+    let mut bytes = [0u8; X25519_SK_LEN];
+    rng.fill_bytes(&mut bytes);
+    let sk = XStaticSecret::from(bytes);
+    bytes.zeroize();
+    sk
+}
+
 /// Generate a fresh X25519 keypair using the provided CSPRNG.
 ///
 /// In production, callers should pass `rand_core::OsRng` (per
 /// `docs/crypto-design.md` §13). Tests pin determinism by passing a seeded
 /// `ChaCha20Rng` instead.
 pub fn generate_x25519<R: RngCore + CryptoRng>(rng: &mut R) -> (X25519Secret, X25519Public) {
-    let sk = XStaticSecret::random_from_rng(&mut *rng);
+    let sk = x25519_static_secret(rng);
     let pk = XPublicKey::from(&sk);
     let mut sk_bytes = sk.to_bytes();
     let secret = Sensitive::new(sk_bytes);
@@ -364,7 +374,7 @@ pub fn encap<R: RngCore + CryptoRng>(
     block_content_key: &Sensitive<[u8; BLOCK_CONTENT_KEY_LEN]>,
 ) -> Result<HybridWrap, KemError> {
     // --- X25519 half: ephemeral encap. ---
-    let eph_sk = XStaticSecret::random_from_rng(&mut *rng);
+    let eph_sk = x25519_static_secret(rng);
     let eph_pk = XPublicKey::from(&eph_sk);
     let recipient_xpk = XPublicKey::from(*recipient_x_pk);
     // diffie_hellman consumes the static-secret-style key by reference and

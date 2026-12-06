@@ -47,7 +47,7 @@ use ed25519_dalek::ed25519::signature::{Signer as _, Verifier as _};
 use ed25519_dalek::{
     Signature as EdSignature, SigningKey as EdSigningKey, VerifyingKey as EdVerifyingKey,
 };
-use ml_dsa::signature::{Keypair as _, Signer as _, Verifier as _};
+use ml_dsa::signature::Keypair as _;
 use ml_dsa::{
     EncodedSignature, EncodedVerifyingKey, KeyGen as _, MlDsa65, Signature as MlDsaSignature,
     VerifyingKey as MlDsaVerifyingKey, B32,
@@ -284,14 +284,13 @@ pub fn signed_message(role: SigRole, message: &[u8]) -> Vec<u8> {
 /// `docs/crypto-design.md` §13). Tests pin determinism by passing a seeded
 /// `ChaCha20Rng` instead.
 pub fn generate_ed25519<R: RngCore + CryptoRng>(rng: &mut R) -> (Ed25519Secret, Ed25519Public) {
-    let sk = EdSigningKey::generate(rng);
-    let pk = sk.verifying_key().to_bytes();
-    let mut sk_bytes = sk.to_bytes();
-    let secret = Sensitive::new(sk_bytes);
-    // `Sensitive::new` copied `sk_bytes` (which is `[u8; 32]: Copy`); zeroize
-    // the stack copy so the secret only lives inside `secret`.
-    use zeroize::Zeroize as _;
-    sk_bytes.zeroize();
+    // The secret key IS the 32 random bytes (`SigningKey::generate` is fill +
+    // `from_bytes`). Filling them ourselves keeps us on `rand_core` 0.6, as in
+    // `generate_ml_dsa_65`: ed25519-dalek 3's `generate` wants 0.10 (#802).
+    let secret = Sensitive::build([0u8; ED25519_SK_LEN], |seed| rng.fill_bytes(seed));
+    let pk = EdSigningKey::from_bytes(secret.expose())
+        .verifying_key()
+        .to_bytes();
     (secret, pk)
 }
 

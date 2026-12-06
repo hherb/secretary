@@ -166,9 +166,9 @@ classical threat model (no secret bits depend on the path taken).
   sig over message B" via shared cache state. (FIPS 204 verification
   is data-dependent on signature contents; non-CT is acceptable, but
   the pre-1.0 crate version is worth a careful read.)
-- Confirm `ed25519-dalek` 2.2's `Verifier::verify` matches the
+- Confirm `ed25519-dalek` 3.0's `Verifier::verify` matches the
   RFC 8032 deterministic verification (it does, but worth noting the
-  version pin alongside the dalek 2.x stability commitment).
+  version pin alongside the dalek 3.x stability commitment).
 
 ---
 
@@ -211,10 +211,10 @@ that distinguishes "ML-KEM rejected" from "AEAD rejected" leaks no
 information that the adversary cannot already obtain by parsing the
 file directly.
 
-**Constant-time discipline:** delegated to `x25519-dalek` 2.x
-(static-secrets feature, zeroize feature; constant-time arithmetic
-per dalek's documented invariants) and `ml-kem` 0.2 (RustCrypto FIPS
-203 implementation).
+**Constant-time discipline:** delegated to `x25519-dalek` 3.x over
+`curve25519-dalek` 5.1 (static-secrets feature, zeroize feature;
+constant-time arithmetic per dalek's documented invariants) and
+`ml-kem` 0.2 (RustCrypto FIPS 203 implementation).
 
 **Gaps to flag for external review:**
 - Confirm `ml-kem` 0.2's `decapsulate` is constant-time over the
