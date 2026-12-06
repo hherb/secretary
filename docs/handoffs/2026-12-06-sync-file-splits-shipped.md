@@ -11,10 +11,11 @@ its "closed in code" comment.
 | SHA | What |
 |---|---|
 | `5b26c17f` | `prepare.rs` 728 -> 483: `prepare/veto.rs` (88), `prepare/block_inputs.rs` (178). #777. |
-| `8721fa60` | `ingest.rs` 606 -> 373: `ingest/manifest_copies.rs` (244). #784. |
+| `8721fa60` | `ingest.rs` 606 -> 375: `ingest/manifest_copies.rs` (244). #784. |
 | `6f78af75` | `commit/write.rs` 519 -> 276: `commit/block_rewrite.rs` (262). |
 | `933928e0` | Doc citations, the allowlist census, ROADMAP. |
 | `fae6f496` | This handoff. |
+| review fix | PR #800 review: doc and comment corrections only (below). |
 
 **All three are verbatim moves. No behaviour changed.** Line counts are
 `wc -l` at the head of the branch.
@@ -57,7 +58,7 @@ re-wrap of `OwnerKeyBag::derive`'s signature.
   cite `prepare/block_inputs.rs:74` and `commit/block_rewrite.rs:64`.
 - `scripts/error-payload-hygiene-allowlist.txt`: the `InvalidArgument`
   entry said 10 constructions in four files. It was stale before this
-  branch (#781 and #759 added producers). I re-read every producer: 13
+  branch (#759, #781 and #783 added producers). I re-read every producer: 13
   production sites in seven files, plus one test. Each passes a literal, a
   `&str` hint fed by literals, a `[u8; 16]` uuid, or the `ConflictError`
   fold. The entry's claim (no vault plaintext) still holds.
@@ -80,6 +81,30 @@ noted):
   only; both exit 0.
 - Not run: `conformance.py`, `spec_test_name_freshness.py`, the Swift/Kotlin
   conformance scripts (no Python, KAT, spec or FFI change).
+
+**PR #800 review.** It found the moves verbatim and no allowlist row
+added, widened or re-keyed. It corrected text only, in one commit:
+
+- ROADMAP's entry claimed every `core/src/sync` production file was under
+  500 lines. `state.rs` is 570 (#626). The entry now says three files.
+- The `InvalidArgument` census went stale at #759, not #781, and #783 added
+  the fourteenth producer. Fixed in ROADMAP, the allowlist comment and
+  above.
+- The allowlist's re-measure recipe returned 15, not 14: a `matches!`
+  pattern arm sits on its own line at `prepare/new_block.rs:75`. The recipe
+  now names it. The `InvalidArgument` row's reason text, which is not part
+  of the key, now also names the `&str` hint and record-uuid producers.
+- Stale pointers: `core/tests/sync_merge.rs`,
+  `core/tests/sync_helpers/concurrent_blocks.rs` (wrong before this
+  branch), `SyncRoundTripInstrumentedTest.kt`, and the two moved rows of
+  the #513 census plan that the memory-hygiene memo points at.
+- `ingest.rs`'s module doc now names `manifest_copies`, which took the file
+  from 373 to 375 lines. `prepare.rs`'s module doc no longer reads as a
+  full list of its submodules.
+- Gates after the fix, by exit code: `cargo fmt --check`, rustdoc
+  `-D warnings` and clippy `-D warnings` (workspace, `--tests`), and the
+  payload guard with `--self-test`: all exit 0. No test was run locally;
+  the change is comments and docs.
 
 ## (2) What is next
 
