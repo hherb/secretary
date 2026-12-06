@@ -138,7 +138,7 @@ impl CborScratch {
     }
 
     /// The actual wipe, shared by [`Drop::drop`] and, in tests,
-    /// [`Self::wipe_for_test`].
+    /// `Self::wipe_for_test`.
     ///
     /// Split out rather than inlined into `Drop::drop`, mirroring
     /// `secret_tree`'s `SecretValueTree` / `SecretEntries` (`6ac4cfed`

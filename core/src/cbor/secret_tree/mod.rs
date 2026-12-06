@@ -314,7 +314,7 @@ impl SecretEntries {
     /// Whether every entry has been drained. Not itself required by
     /// `clippy::len_without_is_empty` (that lint fires the other direction —
     /// `len()` without a matching `is_empty()` — and does not object to
-    /// `is_empty()` existing alone); kept alongside [`Self::len`] so the two
+    /// `is_empty()` existing alone); kept alongside `Self::len` so the two
     /// pair up whenever `len()` compiles (see that method's doc). Also the
     /// check [`Self::take_next`] itself uses.
     pub(crate) fn is_empty(&self) -> bool {

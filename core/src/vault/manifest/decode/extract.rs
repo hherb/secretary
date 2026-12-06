@@ -16,7 +16,7 @@ use crate::vault::record::{RecordError, UnknownValue};
 
 /// Borrows rather than consumes throughout this whole helper family (#547
 /// Task 7b): every caller holds `v`/`k` as a reference into the
-/// [`SecretValueTree`] `decode_manifest` **itself** holds — not one of
+/// [`SecretValueTree`](crate::cbor::SecretValueTree) `decode_manifest` **itself** holds — not one of
 /// `decode_manifest`'s callers, as an earlier version of this comment
 /// said (#547 Task 8 review — corrected here rather than silently
 /// reworded). No caller of `decode_manifest` holds a `SecretValueTree` at
@@ -128,7 +128,7 @@ fn take_integer_i128(v: &Value, field: &'static str) -> Result<i128, ManifestErr
 /// tightening of the unknown-value invariant fires here too.
 ///
 /// Borrows rather than consumes (#547 Task 7b): every caller now holds
-/// `v` as a reference into a [`SecretValueTree`] (directly for
+/// `v` as a reference into a [`SecretValueTree`](crate::cbor::SecretValueTree) (directly for
 /// `parse_manifest_map`, or transitively via a parent entry map for
 /// `parse_block_entry` / `parse_trash_entry`) and cannot hand over
 /// ownership without first cloning the whole subtree. Unlike every

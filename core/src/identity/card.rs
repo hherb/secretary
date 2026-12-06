@@ -579,8 +579,8 @@ impl ContactCard {
     }
 
     /// Check the variable-length-field caps that both encoder paths share
-    /// ([`signed_bytes`] and [`to_canonical_cbor`]). Keeps the cap
-    /// symmetric with [`from_canonical_cbor`]: a card the decoder would
+    /// ([`Self::signed_bytes`] and [`Self::to_canonical_cbor`]). Keeps the cap
+    /// symmetric with [`Self::from_canonical_cbor`]: a card the decoder would
     /// reject must not be possible to serialize either, otherwise local
     /// code could persist a card that no peer (and not even the writer
     /// on next read) could ever decode. Currently checks `display_name`
@@ -594,7 +594,7 @@ impl ContactCard {
 
     /// Push the eight pre-signature entries (everything except the two
     /// `self_sig_*` fields) in the §6 listed order. The single source of
-    /// truth for both [`signed_bytes`] and [`to_canonical_cbor`].
+    /// truth for both [`Self::signed_bytes`] and [`Self::to_canonical_cbor`].
     fn push_pre_sig_entries(&self, entries: &mut Vec<(Value, Value)>) {
         entries.push((
             Value::Text(KEY_CARD_VERSION.into()),
@@ -716,7 +716,7 @@ fn canonical_error_to_card_error(e: CanonicalError) -> CardError {
     }
 }
 
-/// Required by [`crate::vault::canonical::walk_first_item_checked`], whose
+/// Required by `crate::vault::canonical::walk_first_item_checked`, whose
 /// bound is `E: From<CanonicalError>` (#641).
 ///
 /// Delegates rather than re-deciding: the mapping stays written in exactly one

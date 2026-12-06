@@ -268,8 +268,8 @@ pub enum RecordError {
     CanonicalDuplicateKey { index: usize },
 }
 
-/// Lift a [`CanonicalError`] from the shared
-/// [`crate::vault::canonical`] helpers into the record-layer error
+/// Lift a `CanonicalError` from the shared
+/// `crate::vault::canonical` helpers into the record-layer error
 /// surface, preserving the pre-extraction variant shape verbatim. The
 /// public [`RecordError`] surface stays bit-identical to its
 /// pre-refactor shape so that existing pattern-matches on
@@ -283,7 +283,7 @@ pub enum RecordError {
 /// That "bit-identical" claim is no longer exactly true, and deliberately
 /// so: the surface has since gained exactly one variant beyond the
 /// pre-refactor shape, [`RecordError::CanonicalSizeBoundExceeded`],
-/// because [`CanonicalError::CapacityBoundExceeded`] did not exist before
+/// because `CanonicalError::CapacityBoundExceeded` did not exist before
 /// this module did (see its doc). `RecordError` is not `#[non_exhaustive]`,
 /// so this is a real, compiler-checked surface change, not a documentation
 /// gap: `manifest.rs`'s `record_error_to_cbor_fault` — an exhaustive match
