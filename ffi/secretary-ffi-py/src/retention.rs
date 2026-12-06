@@ -1,8 +1,7 @@
 //! Retention auto-purge entry points (#402). Preview (`expired_trash_entries`,
 //! pure/infallible) + commit (`auto_purge_expired`). Output DTOs mirror
 //! `purge.rs`'s `EmptyTrashReport` shape (top-level return types, raw-bytes
-//! `block_uuid`, so no `Clone` / `skip_from_py_object` needed — see
-//! [[project_secretary_pyo3_028_fromtopyobject_deprecation]]).
+//! `block_uuid`, so no `Clone` / `skip_from_py_object` needed).
 
 use pyo3::prelude::*;
 

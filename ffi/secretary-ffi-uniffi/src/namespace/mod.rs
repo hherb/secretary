@@ -663,7 +663,7 @@ pub fn remove_device_slot(folder_path: Vec<u8>, device_uuid: Vec<u8>) -> Result<
 ///
 /// `field` is `&'static str`, not `&str` (#486): the detail string reaches
 /// both platform UIs and their logs, so the parameter must be incapable of
-/// carrying a runtime value. One caller ([`super::repair::convert_approvals`])
+/// carrying a runtime value. One caller (`super::repair::convert_approvals`)
 /// used to pass a `&format!(...)`; it now calls [`uuid_from_vec_at`] instead.
 pub(crate) fn uuid_from_vec(bytes: &[u8], field: &'static str) -> Result<[u8; 16], VaultError> {
     bytes.try_into().map_err(|_| VaultError::InvalidArgument {

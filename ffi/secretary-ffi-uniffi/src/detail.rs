@@ -4,7 +4,7 @@
 //! #480 pinned the BRIDGE's detail strings to one reviewed file. This crate
 //! sat outside that gate: `uuid_from_vec(bytes: &[u8], field: &str)` took a
 //! `&str`, so its ~45 call sites could hand it any runtime value, and one
-//! caller ([`crate::namespace::repair::convert_approvals`]) already passed a
+//! caller (`namespace::repair::convert_approvals`) already passed a
 //! `format!(...)`. Nothing leaked — the interpolated values were loop
 //! indices — but the SIGNATURE admitted a decrypted field name, which is
 //! structurally what #481 was, one layer out from where #480 closed it.

@@ -1,5 +1,5 @@
 //! `RecordContent` — the editable delta the desktop sends for one record.
-//! Reuses the zeroize-typed [`FieldInput`](crate::save::input::FieldInput) /
+//! Reuses the zeroize-typed [`FieldInput`] /
 //! [`FieldInputValue`](crate::save::input::FieldInputValue) from
 //! `crate::save::input`. Unlike `RecordInput` (the from-scratch save path),
 //! `RecordContent` is APPLIED to a record that may already exist, so the

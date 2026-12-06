@@ -1,8 +1,7 @@
 //! Permanent block-purge entry point (#399). Mirrors `trash.rs`'s
 //! shape; the output DTO mirrors `vault.rs`'s `BlockSummary` for the
 //! raw-bytes `block_uuid` field convention (top-level return type, no
-//! nested `Vec` getter, so no `Clone` / `skip_from_py_object` needed —
-//! see [[project_secretary_pyo3_028_fromtopyobject_deprecation]]).
+//! nested `Vec` getter, so no `Clone` / `skip_from_py_object` needed).
 
 use pyo3::prelude::*;
 

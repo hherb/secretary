@@ -173,7 +173,7 @@ impl UnlockedIdentity {
         Ok((x_sk, pq_sk))
     }
 
-    /// Bridge-internal: produce an owned [`IdentityBundle`] copy so the
+    /// Bridge-internal: produce an owned [`IdentityBundle`](secretary_core::unlock::bundle::IdentityBundle) copy so the
     /// save orchestrator can construct a temporary `core::OpenVault`.
     /// Returns `None` if the handle has been wiped.
     ///

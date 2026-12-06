@@ -15,8 +15,7 @@ use crate::vault::OpenVaultManifest;
 /// `skip_from_py_object` opts out of PyO3's (now-deprecated) auto-derived
 /// `FromPyObject` for `Clone`-able pyclasses: `Settings` is always passed
 /// as `&Settings` (a pyclass ref) into `write_settings`, never extracted
-/// by value, so the derive would be dead weight —
-/// [[project_secretary_pyo3_028_fromtopyobject_deprecation]].
+/// by value, so the derive would be dead weight.
 #[pyclass(get_all, set_all, skip_from_py_object)]
 #[derive(Clone)]
 pub struct Settings {

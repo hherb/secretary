@@ -60,7 +60,7 @@ pub struct OpenVaultManifest {
     ///
     /// Holds plain `String` names, not `Sensitive`: block names are
     /// non-secret in the bridge (already plaintext in
-    /// [`BlockSummary`](super::inner::BlockSummary)). Still cleared on
+    /// [`BlockSummary`]). Still cleared on
     /// [`Self::wipe`] to match the handle's secret-lifecycle. In a
     /// separate `Mutex` from `inner` so a cache read never contends with a
     /// manifest mutation.
