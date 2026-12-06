@@ -248,10 +248,12 @@ ffi/secretary-ffi-bridge/src/error/detail.rs	E4	impl GatedDetail for secretary_c
 #
 # sync/error.rs — InvalidArgument (14 constructions across EIGHT files,
 # re-censused at the #777/#784 split, which moved sites between files and
-# changed no producer; the header said "10 across FOUR" until then, three
-# slices after #781/#759 added producers. RE-MEASURE with
-# `grep -rn 'InvalidArgument {' core/src/sync`, minus `matches!` and the
-# variant's own declaration: sync/error.rs:124 test; sync/state.rs:55,60;
+# changed no producer; the header said "10 across FOUR" until then, stale
+# since #759 added a producer, with #781 and #783 adding more. RE-MEASURE
+# with `grep -rn 'InvalidArgument {' core/src/sync`, minus the variant's own
+# declaration and every `matches!` pattern — including a pattern arm on its
+# own line, which carries no `matches!` text: `{ .. })` at
+# prepare/new_block.rs:75. Sites: sync/error.rs:124 test; sync/state.rs:55,60;
 # sync/prepare.rs:44,176; sync/prepare/block_inputs.rs:171;
 # sync/prepare/new_block.rs:36,47; sync/commit/apply.rs:94;
 # sync/commit/write.rs:157,184; sync/commit/block_rewrite.rs:132,182,196):
@@ -298,7 +300,7 @@ ffi/secretary-ffi-bridge/src/error/detail.rs	E4	impl GatedDetail for secretary_c
 
 core/src/sync/error.rs	E1	#[error("SyncState CBOR decode failed: {detail}")]	SyncState holds only vault_uuid + vector-clock entries; producers pass literals or the classified CborFault
 core/src/sync/error.rs	E1	#[error("SyncState CBOR encode failed: {detail}")]	SyncState holds only vault_uuid + vector-clock entries; producers pass literals or format!({err}) over the core-gated, clean CanonicalError
-core/src/sync/error.rs	E1	#[error("invalid argument: {detail}")]	producers pass literals, block_uuid arrays, or format!({e}) over the core-gated, clean ConflictError
+core/src/sync/error.rs	E1	#[error("invalid argument: {detail}")]	producers pass literals, a &str name hint whose call sites are literals, block or record uuid arrays, or format!({e}) over the core-gated, clean ConflictError
 core/src/vault/mod.rs	E1	#[error("trashed block {block_uuid:?} failed verification: {detail}")]	producers pass literals plus format!({e}) over other core-gated, already-scanned errors
 core/src/vault/mod.rs	E1	#[error("repair rejected for block {block_uuid:02x?}: {detail}")]	producers pass literals plus format!({e}) over other core-gated, already-scanned errors
 # =============================================================================
