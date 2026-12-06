@@ -14,7 +14,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CRATE_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 REPO_ROOT="$(cd "$CRATE_DIR/../.." && pwd)"
 BINDINGS_DIR="$CRATE_DIR/bindings/swift"
-TARGET_DIR="$REPO_ROOT/target/release"
+# The `ffi-runner` profile (root Cargo.toml) is release without the strip
+# Xcode 27's ld and dyld reject (#728).
+CARGO_PROFILE="ffi-runner"
+TARGET_DIR="$REPO_ROOT/target/$CARGO_PROFILE"
 CDYLIB="$TARGET_DIR/libsecretary_ffi_uniffi.dylib"
 BIN_OUT="$SCRIPT_DIR/secretary_conformance"
 
@@ -32,8 +35,8 @@ if ! command -v swiftc >/dev/null 2>&1; then
 fi
 
 # --- Step 1: cargo build the cdylib ---
-echo "==> cargo build --release -p secretary-ffi-uniffi"
-(cd "$REPO_ROOT" && cargo build --release -p secretary-ffi-uniffi)
+echo "==> cargo build --profile $CARGO_PROFILE -p secretary-ffi-uniffi"
+(cd "$REPO_ROOT" && cargo build --profile "$CARGO_PROFILE" -p secretary-ffi-uniffi)
 
 if [[ ! -f "$CDYLIB" ]]; then
     echo "ERROR: cdylib not produced at $CDYLIB" >&2
@@ -43,13 +46,13 @@ fi
 # --- Step 2: regenerate Swift bindings (idempotent — safe on every run) ---
 # `--features cli` enables the in-crate uniffi-bindgen binary (gated by
 # `required-features = ["cli"]` so it stays out of default cdylib builds).
-# `--release` matches step 1's profile so cargo reuses the compiled
-# uniffi + transitive deps instead of recompiling them under the dev
-# profile — bindgen itself doesn't need optimization, but profile parity
-# saves a multi-minute second compile of the dependency tree.
+# `--profile "$CARGO_PROFILE"` matches step 1's profile so cargo reuses
+# the compiled uniffi + transitive deps instead of recompiling them under
+# the dev profile — bindgen itself doesn't need optimization, but profile
+# parity saves a multi-minute second compile of the dependency tree.
 echo "==> uniffi-bindgen generate (Swift)"
 mkdir -p "$BINDINGS_DIR"
-(cd "$REPO_ROOT" && cargo run --release --features cli -p secretary-ffi-uniffi \
+(cd "$REPO_ROOT" && cargo run --profile "$CARGO_PROFILE" --features cli -p secretary-ffi-uniffi \
     --bin uniffi-bindgen -- generate \
     --library "$CDYLIB" \
     --language swift \

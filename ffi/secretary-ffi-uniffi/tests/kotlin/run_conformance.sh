@@ -2,7 +2,7 @@
 # JVM-host Kotlin conformance KAT replay runner (B.6 v1).
 #
 # Pipeline:
-#   1. cargo build --release the uniffi cdylib.
+#   1. cargo build the uniffi cdylib (the `ffi-runner` profile).
 #   2. cargo run --bin uniffi-bindgen to emit Kotlin bindings.
 #   3. Fetch jna.jar (pinned, SHA-256 verified) into tests/kotlin/lib/.
 #   4. Fetch org.json jar (pinned, SHA-256 verified) into tests/kotlin/lib/.
@@ -21,7 +21,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CRATE_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 REPO_ROOT="$(cd "$CRATE_DIR/../.." && pwd)"
 BINDINGS_DIR="$CRATE_DIR/bindings/kotlin"
-TARGET_DIR="$REPO_ROOT/target/release"
+# The `ffi-runner` profile (root Cargo.toml) is release without the strip
+# Xcode 27's ld and dyld reject (#728).
+CARGO_PROFILE="ffi-runner"
+TARGET_DIR="$REPO_ROOT/target/$CARGO_PROFILE"
 LIB_DIR="$SCRIPT_DIR/lib"
 JAR_OUT="$SCRIPT_DIR/secretary_conformance.jar"
 
@@ -90,8 +93,8 @@ if ! command -v java >/dev/null 2>&1; then
 fi
 
 # --- Step 1: cargo build the cdylib ---
-echo "==> cargo build --release -p secretary-ffi-uniffi"
-(cd "$REPO_ROOT" && cargo build --release -p secretary-ffi-uniffi)
+echo "==> cargo build --profile $CARGO_PROFILE -p secretary-ffi-uniffi"
+(cd "$REPO_ROOT" && cargo build --profile "$CARGO_PROFILE" -p secretary-ffi-uniffi)
 
 if [[ ! -f "$CDYLIB" ]]; then
     echo "ERROR: cdylib not produced at $CDYLIB" >&2
@@ -101,7 +104,7 @@ fi
 # --- Step 2: regenerate Kotlin bindings (idempotent — safe on every run) ---
 echo "==> uniffi-bindgen generate (Kotlin)"
 mkdir -p "$BINDINGS_DIR"
-(cd "$REPO_ROOT" && cargo run --release --features cli -p secretary-ffi-uniffi \
+(cd "$REPO_ROOT" && cargo run --profile "$CARGO_PROFILE" --features cli -p secretary-ffi-uniffi \
     --bin uniffi-bindgen -- generate \
     --library "$CDYLIB" \
     --language kotlin \

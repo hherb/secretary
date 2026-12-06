@@ -2,7 +2,7 @@
 # JVM-host Kotlin smoke runner for the secretary uniffi bindings.
 #
 # Pipeline:
-#   1. cargo build --release the uniffi cdylib.
+#   1. cargo build the uniffi cdylib (the `ffi-runner` profile).
 #   2. cargo run --bin uniffi-bindgen to emit Kotlin bindings.
 #   3. Fetch jna.jar (pinned, SHA-256 verified) into tests/kotlin/lib/.
 #   4. kotlinc the bindings + Main.kt into a fat jar (-include-runtime).
@@ -20,7 +20,10 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CRATE_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
 REPO_ROOT="$(cd "$CRATE_DIR/../.." && pwd)"
 BINDINGS_DIR="$CRATE_DIR/bindings/kotlin"
-TARGET_DIR="$REPO_ROOT/target/release"
+# The `ffi-runner` profile (root Cargo.toml) is release without the strip
+# Xcode 27's ld and dyld reject (#728).
+CARGO_PROFILE="ffi-runner"
+TARGET_DIR="$REPO_ROOT/target/$CARGO_PROFILE"
 LIB_DIR="$SCRIPT_DIR/lib"
 JAR_OUT="$SCRIPT_DIR/secretary_smoke.jar"
 
@@ -83,8 +86,8 @@ if ! command -v java >/dev/null 2>&1; then
 fi
 
 # --- Step 1: cargo build the cdylib ---
-echo "==> cargo build --release -p secretary-ffi-uniffi"
-(cd "$REPO_ROOT" && cargo build --release -p secretary-ffi-uniffi)
+echo "==> cargo build --profile $CARGO_PROFILE -p secretary-ffi-uniffi"
+(cd "$REPO_ROOT" && cargo build --profile "$CARGO_PROFILE" -p secretary-ffi-uniffi)
 
 if [[ ! -f "$CDYLIB" ]]; then
     echo "ERROR: cdylib not produced at $CDYLIB" >&2
@@ -94,13 +97,13 @@ fi
 # --- Step 2: regenerate Kotlin bindings (idempotent — safe on every run) ---
 # `--features cli` enables the in-crate uniffi-bindgen binary (gated by
 # `required-features = ["cli"]` so it stays out of default cdylib builds).
-# `--release` matches step 1's profile so cargo reuses the compiled
-# uniffi + transitive deps instead of recompiling them under the dev
-# profile — bindgen itself doesn't need optimization, but profile parity
-# saves a multi-minute second compile of the dependency tree.
+# `--profile "$CARGO_PROFILE"` matches step 1's profile so cargo reuses
+# the compiled uniffi + transitive deps instead of recompiling them under
+# the dev profile — bindgen itself doesn't need optimization, but profile
+# parity saves a multi-minute second compile of the dependency tree.
 echo "==> uniffi-bindgen generate (Kotlin)"
 mkdir -p "$BINDINGS_DIR"
-(cd "$REPO_ROOT" && cargo run --release --features cli -p secretary-ffi-uniffi \
+(cd "$REPO_ROOT" && cargo run --profile "$CARGO_PROFILE" --features cli -p secretary-ffi-uniffi \
     --bin uniffi-bindgen -- generate \
     --library "$CDYLIB" \
     --language kotlin \

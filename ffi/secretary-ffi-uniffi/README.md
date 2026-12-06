@@ -25,15 +25,15 @@ ffi/secretary-ffi-uniffi/tests/swift/run.sh
 
 The script is self-contained — it resolves paths relative to itself, so it works from any CWD. The pipeline is:
 
-1. `cargo build --release -p secretary-ffi-uniffi` — produces `target/release/libsecretary_ffi_uniffi.dylib` (the cdylib that Swift links against).
-2. `cargo run --release --features cli -p secretary-ffi-uniffi --bin uniffi-bindgen -- generate --library ... --language swift --out-dir bindings/swift` — emits three files into `ffi/secretary-ffi-uniffi/bindings/swift/` (`--features cli` enables the gated bindgen binary; `--release` matches step 1's profile so cargo reuses the compiled uniffi + transitive deps):
+1. `cargo build --profile ffi-runner -p secretary-ffi-uniffi` — produces `target/ffi-runner/libsecretary_ffi_uniffi.dylib` (the cdylib that Swift links against). `ffi-runner` (root `Cargo.toml`) is the release profile without its default `strip = "debuginfo"`, whose output Xcode 27's `ld` and `dyld` reject as a "mis-aligned LINKEDIT string pool" (#728).
+2. `cargo run --profile ffi-runner --features cli -p secretary-ffi-uniffi --bin uniffi-bindgen -- generate --library ... --language swift --out-dir bindings/swift` — emits three files into `ffi/secretary-ffi-uniffi/bindings/swift/` (`--features cli` enables the gated bindgen binary; `--profile ffi-runner` matches step 1 so cargo reuses the compiled uniffi + transitive deps):
    - `secretary.swift` — user-facing Swift API (calls `add` and `version`).
    - `secretaryFFI.h` — C header for the FFI bridge symbols.
    - `secretaryFFI.modulemap` — Clang module map so `import secretaryFFI` resolves.
 3. `swiftc` — compiles `bindings/swift/secretary.swift` + `tests/swift/main.swift` into a single executable, linking against the cdylib via `-fmodule-map-file` (registers the C bridge as a Clang module) and `-lsecretary_ffi_uniffi` (links the cdylib symbols).
-4. Execute the binary with `DYLD_LIBRARY_PATH=target/release` so the dynamic linker finds `libsecretary_ffi_uniffi.dylib` at run time.
+4. Execute the binary with `DYLD_LIBRARY_PATH=target/ffi-runner` so the dynamic linker finds `libsecretary_ffi_uniffi.dylib` at run time.
 
-**Cold build** is ~2–3 minutes on M-class hardware (compiles `uniffi` + transitive deps for the first time). **Warm rebuilds** after a `src/lib.rs` or UDL edit are ~5–10s.
+**Cold build** is ~2–3 minutes on M-class hardware (compiles `uniffi` + transitive deps for the first time). `ffi-runner` shares no artifacts with `target/release`, so the first runner build is cold even on a checkout with a warm `--release` build. **Warm rebuilds** after a `src/lib.rs` or UDL edit are ~5–10s.
 
 ### Kotlin layer (JVM host)
 
@@ -43,8 +43,8 @@ ffi/secretary-ffi-uniffi/tests/kotlin/run.sh
 
 Self-contained like the Swift runner. Pipeline:
 
-1. `cargo build --release -p secretary-ffi-uniffi` — same cdylib, reused if already built.
-2. `cargo run --release --features cli -p secretary-ffi-uniffi --bin uniffi-bindgen -- generate --library ... --language kotlin --out-dir bindings/kotlin` — emits `bindings/kotlin/uniffi/secretary/secretary.kt` (single file; package `uniffi.secretary`).
+1. `cargo build --profile ffi-runner -p secretary-ffi-uniffi` — same cdylib, reused if already built.
+2. `cargo run --profile ffi-runner --features cli -p secretary-ffi-uniffi --bin uniffi-bindgen -- generate --library ... --language kotlin --out-dir bindings/kotlin` — emits `bindings/kotlin/uniffi/secretary/secretary.kt` (single file; package `uniffi.secretary`).
 3. **JNA fetch.** uniffi 0.31's Kotlin bindings depend on [JNA](https://github.com/java-native-access/jna) for the `Native.register` bridge. The script fetches `jna-5.14.0.jar` from Maven Central into `tests/kotlin/lib/` (gitignored) on first run, with **SHA-256 verification** on every invocation (cached or not). Version pin + checksum live as `JNA_VERSION` / `JNA_SHA256` constants near the top of `run.sh`.
 4. `kotlinc -include-runtime -d secretary_smoke.jar` — compiles the generated bindings + `Main.kt` into a single fat jar (Kotlin stdlib bundled in).
 5. Execute with `java -Djna.library.path=$TARGET_DIR -cp secretary_smoke.jar:jna.jar MainKt` so JNA finds `libsecretary_ffi_uniffi.dylib` at runtime. Top-level `main()` in `Main.kt` compiles to the implicit `MainKt` class.
@@ -66,7 +66,7 @@ Cargo picks up source changes (build.rs reads the UDL via `uniffi::generate_scaf
 
 ### Where the build products live
 
-- **cdylib** (under `target/`, gitignored): `target/release/libsecretary_ffi_uniffi.dylib`
+- **cdylib** (under `target/`, gitignored): `target/ffi-runner/libsecretary_ffi_uniffi.dylib`
 - **Swift bindings** (gitignored, regenerated each run): `ffi/secretary-ffi-uniffi/bindings/swift/`
 - **Kotlin bindings** (gitignored, regenerated each run): `ffi/secretary-ffi-uniffi/bindings/kotlin/uniffi/secretary/secretary.kt`
 - **Compiled Swift smoke runner** (gitignored): `ffi/secretary-ffi-uniffi/tests/swift/secretary_smoke`
@@ -112,7 +112,7 @@ Any new `unsafe` block elsewhere in this crate would still trigger `deny` and re
 
 - Decisions and plan-of-attack: [secretary_next_session.md](../../secretary_next_session.md) § "Begin Sub-project B.1.1" and § "Begin Sub-project B.1.1.1 — Kotlin smoke runner".
 - Sibling Python crate: [../secretary-ffi-py/README.md](../secretary-ffi-py/README.md).
-- Project conventions inherited from the wider codebase: FFI crates are the isolated reviewed boundary for `unsafe_code` relaxation; all cargo invocations use `--release` (the underlying crypto crates are slow in debug); foreign-language bindings ship their bindgen in-crate, not as a global tool.
+- Project conventions inherited from the wider codebase: FFI crates are the isolated reviewed boundary for `unsafe_code` relaxation; all cargo invocations use an optimised profile (`--release`, or the release-derived `ffi-runner` profile in the host runners) because the underlying crypto crates are slow in debug; foreign-language bindings ship their bindgen in-crate, not as a global tool.
 
 ## Vault unlock (B.2)
 
