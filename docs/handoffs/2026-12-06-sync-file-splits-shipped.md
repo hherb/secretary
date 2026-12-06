@@ -1,8 +1,7 @@
 # NEXT_SESSION.md: three `core/src/sync` files split under 500 lines (#777, #784)
 
 Branch `refactor/777-784-sync-splits`, in the main checkout (no worktree),
-base `5f44accd` (`main`, the #794 merge for #788). See
-`gh pr list --head refactor/777-784-sync-splits` for the PR.
+base `5f44accd` (`main`, the #794 merge for #788). The PR is #800.
 
 At session start #794 had merged. Its local branch was deleted and #788 got
 its "closed in code" comment.
@@ -15,7 +14,7 @@ its "closed in code" comment.
 | `8721fa60` | `ingest.rs` 606 -> 373: `ingest/manifest_copies.rs` (244). #784. |
 | `6f78af75` | `commit/write.rs` 519 -> 276: `commit/block_rewrite.rs` (262). |
 | `933928e0` | Doc citations, the allowlist census, ROADMAP. |
-| (this commit) | This handoff. |
+| `fae6f496` | This handoff. |
 
 **All three are verbatim moves. No behaviour changed.** Line counts are
 `wc -l` at the head of the branch.
