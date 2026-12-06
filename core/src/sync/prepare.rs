@@ -5,281 +5,36 @@
 //!
 //! See `docs/superpowers/specs/2026-05-18-c1-1b-sync-merge-design.md`
 //! §"prepare_merge". The module exposes [`prepare_merge`] (the
-//! orchestrator entry point, re-exported via [`crate::sync`]) and
-//! `tombstone_veto_set` (pure-function veto detector, `pub(crate)` —
-//! kept internal and consumed by `prepare_merge` per record).
+//! orchestrator entry point, re-exported via [`crate::sync`]). Its
+//! helpers live in submodules: `veto` (`tombstone_veto_set`, the
+//! pure-function veto detector consumed per record) and `block_inputs`
+//! (reader keys, envelope decryption, copy-clock pairing).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use zeroize::Zeroize;
-
+mod block_inputs;
 mod completeness;
 mod new_block;
+mod veto;
 
 use crate::crypto::hash::hash as blake3_hash;
-use crate::crypto::kem::{MlKem768Secret, X25519Secret};
-use crate::crypto::secret::Sensitive;
-use crate::crypto::sig::MlDsa65Public;
-use crate::identity::fingerprint::fingerprint;
-use crate::sync::bundle::{compute_manifest_hash, ManifestSnapshot, VaultBundle};
+use crate::sync::bundle::{compute_manifest_hash, VaultBundle};
 use crate::sync::draft::{
-    BlockId, DraftMerge, MergedBlockMeta, RecordCollisionSummary, RecordId, RecordTombstoneVeto,
+    DraftMerge, MergedBlockMeta, RecordCollisionSummary, RecordId, RecordTombstoneVeto,
 };
 use crate::sync::error::SyncError;
 use crate::sync::outcome::DiffPlan;
 use crate::sync::trash_collision;
 use crate::unlock::UnlockedIdentity;
-use crate::vault::block::{decode_block_file, decrypt_block, BlockPlaintext, VectorClockEntry};
+use crate::vault::block::{BlockPlaintext, VectorClockEntry};
 use crate::vault::conflict::{
     clock_relation, conflict_to_vault_error, merge_block, merge_vector_clocks, tick_for_device,
     ClockRelation, ConflictError,
 };
-use crate::vault::orchestrators::read_vault_manifest_full;
 use crate::vault::record::Record;
-
-/// Pure-function veto check: given the local (canonical) record and
-/// the per-copy peer records that share its `record_uuid`, return a
-/// [`RecordTombstoneVeto`] iff any peer copy would tombstone the
-/// record at a timestamp strictly later than the local `last_mod_ms`,
-/// AND the local copy is still live (`!local.tombstone`).
-///
-/// **Why "strictly later":** equality is the C.1.1a §11.3
-/// staleness-filter boundary — a tombstone observed AT the same
-/// instant as the local edit applies under LWW without needing user
-/// veto. Strict-later is the "peer saw my live edit, then deleted,
-/// while I made a newer edit they haven't seen yet" case the user
-/// must adjudicate.
-///
-/// When multiple peers tombstone after the local edit, the returned
-/// veto carries the *latest* peer's `tombstoned_at_ms` and the
-/// best-effort device uuid attached to it. On tied `tombstoned_at_ms`
-/// the lexicographically smallest `device_uuid` wins — the tie-break
-/// is intrinsic so the result is independent of the iteration order
-/// the caller passes peers in. Tests assert there's at most one
-/// canonical peer for the same `record_uuid` in a well-formed bundle
-/// (each copy must be signed by the canonical owner identity — an
-/// attacker forging multiple copies cannot bypass the design).
-///
-/// **Pure:** borrows all inputs, allocates only the returned
-/// [`RecordTombstoneVeto`] (which `clone()`s `local` so the caller
-/// retains ownership).
-///
-/// # Caller-side invariants (not enforced here)
-///
-/// - All peers in `remote_per_copy` are expected to share
-///   `local.record_uuid`. Peers with a different `record_uuid` are
-///   compared timestamps-only and would still trigger a veto, but
-///   that would be a [`prepare_merge`]-side correctness bug rather
-///   than this helper's concern.
-/// - `block_id` is forwarded into the returned veto unchanged.
-#[must_use]
-pub(crate) fn tombstone_veto_set(
-    local: &Record,
-    block_id: BlockId,
-    remote_per_copy: &[&Record],
-) -> Option<RecordTombstoneVeto> {
-    if local.tombstone {
-        return None;
-    }
-    let mut latest: Option<(u64, [u8; 16])> = None;
-    for peer in remote_per_copy {
-        if peer.tombstone && peer.tombstoned_at_ms > local.last_mod_ms {
-            let cand = (
-                peer.tombstoned_at_ms,
-                last_modifier_device(peer).unwrap_or([0u8; 16]),
-            );
-            // Strict-greater timestamp wins; on ties the lexicographically
-            // smaller device_uuid wins. Order-independent.
-            latest = Some(match latest {
-                Some(prev) if prev.0 > cand.0 => prev,
-                Some(prev) if prev.0 == cand.0 && prev.1 <= cand.1 => prev,
-                _ => cand,
-            });
-        }
-    }
-    latest.map(|(at_ms, device)| RecordTombstoneVeto {
-        record_id: local.record_uuid,
-        block_id,
-        local_state: local.clone(),
-        disk_tombstone_at_ms: at_ms,
-        disk_tombstoner_device: device,
-    })
-}
-
-/// Best-effort recovery of the device uuid that performed the last
-/// modification on a record. Records don't carry a record-level
-/// `device_uuid`; the per-field `device_uuid` of the field with the
-/// highest `last_mod` is the closest available signal. Tombstoned
-/// records with empty `fields` return `None`; callers fall back to a
-/// sentinel (the all-zero uuid).
-fn last_modifier_device(record: &Record) -> Option<[u8; 16]> {
-    record
-        .fields
-        .values()
-        .max_by_key(|f| f.last_mod)
-        .map(|f| f.device_uuid)
-}
-
-/// Per-block decryption material derived once per `prepare_merge`
-/// call. Holds the owner card's public-key bytes / fingerprints plus
-/// the reader's secret keys parsed into their typed wrappers. The
-/// `Sensitive` / `MlKem768Secret` fields are zeroized when this struct
-/// drops, so callers shouldn't stash it past the function scope.
-///
-/// All fields are owned (no borrows from `UnlockedIdentity`) so the
-/// owner's `pk_bundle_bytes` survives across the per-block loop without
-/// re-encoding the card each iteration.
-struct BlockReaderKeys {
-    owner_fp: [u8; 16],
-    owner_ed_pk: crate::crypto::sig::Ed25519Public,
-    owner_pq_pk: MlDsa65Public,
-    owner_pk_bundle: Vec<u8>,
-    reader_x_sk: X25519Secret,
-    reader_pq_sk: MlKem768Secret,
-}
-
-/// Derive the owner public-key material + reader secret keys once for
-/// the lifetime of a `prepare_merge` call. The owner card is re-read
-/// from disk (Path B in the C.1.1b plan — VaultBundle does not cache
-/// the owner card today; adding a cache touches the 1a ingest layer,
-/// which is out of scope for Task 8). Returns a [`BlockReaderKeys`]
-/// that holds every input the per-block `decrypt_block` call needs.
-///
-/// Stack-residue discipline: the X25519 secret is copied into a local
-/// `[u8; 32]` so it can be wrapped in [`X25519Secret`] (== `Sensitive<
-/// [u8; 32]>`), then the local stack copy is zeroized before the
-/// function returns — matching the documented `Sensitive::new`
-/// pattern from `crypto::kem::derive_wrap_key`. The ML-KEM-768 secret
-/// is parsed directly from the `Sensitive<Vec<u8>>` exposed bytes; no
-/// intermediate stack copy is made.
-fn derive_block_reader_keys(
-    vault_folder: &Path,
-    identity: &UnlockedIdentity,
-) -> Result<BlockReaderKeys, SyncError> {
-    // Re-load the owner card. Costs one manifest verify-and-decrypt
-    // pass; the IBK is already cached on `identity`, so no Argon2id
-    // re-derivation. The bundle could cache the owner card to skip
-    // this read (plan Path A) — deferred per "out of scope for Task 8".
-    let (owner_card, _manifest, _envelope_bytes) =
-        read_vault_manifest_full(vault_folder, identity, None)?;
-
-    let owner_card_bytes = owner_card
-        .to_canonical_cbor()
-        .map_err(crate::vault::VaultError::from)?;
-    let owner_fp = fingerprint(&owner_card_bytes);
-    let owner_ed_pk = owner_card.ed25519_pk;
-    let owner_pq_pk = MlDsa65Public::from_bytes(&owner_card.ml_dsa_65_pk)
-        .map_err(|e| SyncError::Vault(crate::vault::VaultError::from(e)))?;
-    let owner_pk_bundle = owner_card
-        .pk_bundle_bytes()
-        .map_err(crate::vault::VaultError::from)?;
-
-    let mut x_sk_bytes = *identity.identity.x25519_sk.expose();
-    let reader_x_sk: X25519Secret = Sensitive::new(x_sk_bytes);
-    x_sk_bytes.zeroize();
-    let reader_pq_sk = MlKem768Secret::from_bytes(identity.identity.ml_kem_768_sk.expose())
-        .map_err(|e| {
-            SyncError::Vault(crate::vault::VaultError::from(
-                crate::vault::block::BlockError::from(e),
-            ))
-        })?;
-
-    Ok(BlockReaderKeys {
-        owner_fp,
-        owner_ed_pk,
-        owner_pq_pk,
-        owner_pk_bundle,
-        reader_x_sk,
-        reader_pq_sk,
-    })
-}
-
-/// Decode and AEAD-decrypt one block envelope using the owner's keys
-/// (single-owner v1: author == reader). Pure function over the
-/// pre-derived [`BlockReaderKeys`]; errors are surfaced as
-/// `SyncError::Vault`.
-fn decrypt_block_envelope(
-    envelope_bytes: &[u8],
-    keys: &BlockReaderKeys,
-) -> Result<BlockPlaintext, SyncError> {
-    let block_file = decode_block_file(envelope_bytes)
-        .map_err(|e| SyncError::Vault(crate::vault::VaultError::from(e)))?;
-    let plaintext = decrypt_block(
-        &block_file,
-        &keys.owner_fp,
-        &keys.owner_pk_bundle,
-        &keys.owner_ed_pk,
-        &keys.owner_pq_pk,
-        &keys.owner_fp,
-        &keys.owner_pk_bundle,
-        &keys.reader_x_sk,
-        &keys.reader_pq_sk,
-    )
-    .map_err(|e| SyncError::Vault(crate::vault::VaultError::from(e)))?;
-    Ok(plaintext)
-}
-
-/// Pair a copy block envelope with its parent manifest's
-/// `vector_clock_summary` by matching the envelope's BLAKE3-256
-/// fingerprint against `BlockEntry::fingerprint` on each copy manifest.
-///
-/// **Why fingerprint matching rather than positional index:** the 1a
-/// ingestion layer populates `bundle.copies` (via
-/// [`crate::sync::ingest::ingest_manifest_copies`]) and
-/// `divergence.copy_envelopes` (via
-/// [`crate::sync::ingest::ingest_block_divergence`]) from two
-/// independent filesystem scans — sibling manifest files in the vault
-/// root vs. sibling block files in `blocks/`. The two slices have no
-/// enforced 1:1 positional alignment: a manifest sibling may not have
-/// rewritten this particular block; a block sibling may be an orphan
-/// left by a sync tool whose matching manifest sibling was cleaned up.
-/// Pairing by positional index would silently fold the wrong vector
-/// clock into `merge_block`, producing a structurally wrong merge
-/// without any signal.
-///
-/// `BlockEntry::fingerprint` is the BLAKE3-256 of the complete block
-/// file bytes (the same value `verify_block_fingerprints` checks at
-/// `open_vault` time), so a fingerprint match uniquely identifies the
-/// manifest that authored this envelope.
-///
-/// # Errors
-///
-/// - [`SyncError::InvalidArgument`] if no manifest in `copies` has a
-///   `BlockEntry` for `block_uuid` whose `fingerprint` equals the
-///   envelope's. This is an "orphan block sibling" condition:
-///   structurally, the envelope authenticated through 1a (signed by the
-///   canonical owner) but no authenticated copy manifest references it.
-///   Surfacing the error rather than silently skipping or guessing a
-///   clock keeps the merge result trustworthy — the user can clean
-///   stale block siblings or report a 1a-ingest bug.
-///
-/// # Cost
-///
-/// One BLAKE3-256 of `envelope_bytes` (already verified by 1a on
-/// ingest; redoing it here costs O(envelope size)) plus a linear scan
-/// over `copies × blocks_per_manifest`. Acceptable at v1 scale.
-fn parent_block_clock(
-    envelope_bytes: &[u8],
-    block_uuid: &[u8; 16],
-    copies: &[ManifestSnapshot],
-) -> Result<Vec<VectorClockEntry>, SyncError> {
-    let envelope_fp = *blake3_hash(envelope_bytes).as_bytes();
-    for copy in copies {
-        for entry in &copy.manifest.blocks {
-            if entry.block_uuid == *block_uuid && entry.fingerprint == envelope_fp {
-                return Ok(entry.vector_clock_summary.clone());
-            }
-        }
-    }
-    Err(SyncError::InvalidArgument {
-        detail: format!(
-            "orphan block sibling for block_uuid {block_uuid:02x?}: no copy manifest \
-             in bundle.copies has a BlockEntry whose fingerprint matches the supplied \
-             envelope; either a stale block file on disk or a 1a-ingest data shape bug",
-        ),
-    })
-}
+use block_inputs::{decrypt_block_envelope, derive_block_reader_keys, parent_block_clock};
+use veto::tombstone_veto_set;
 
 /// Lift a merge-layer error: a clock overflow keeps its typed
 /// `VaultError::ClockOverflow`, anything else is a structural bundle error.
