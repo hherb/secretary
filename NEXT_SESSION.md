@@ -1,1 +1,1 @@
-docs/handoffs/2026-12-06-sync-file-splits-shipped.md
+docs/handoffs/2026-12-06-ffi-runner-strip-shipped.md
