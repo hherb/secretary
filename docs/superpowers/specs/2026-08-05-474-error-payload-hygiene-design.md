@@ -260,7 +260,9 @@ survey behind it was not exhaustive. As shipped, `InvalidArgument` is still
 `{ detail: String }` (`sync/error.rs:28`) and **is** a Section-3 allowlist
 entry. It has **ten** construction sites across **four** files
 (`sync/error.rs:110` test, `sync/prepare.rs:237,294,394,449`,
-`sync/state.rs:55,60`, `sync/commit/write.rs:311,318,333`), and
+`sync/state.rs:55,60`, `sync/commit/write.rs:311,318,333`; line numbers
+as shipped, the sites have since moved and grown, and the allowlist entry
+holds the current census), and
 `prepare.rs:449` passes `format!("merge_block: {e}")` over a `ConflictError`
 — not a literal, so the `&'static str` rewrite was never available. The
 allowlist entry carries the full survey and the reasoning for why that

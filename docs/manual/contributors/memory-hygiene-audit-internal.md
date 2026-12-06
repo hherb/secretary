@@ -570,7 +570,7 @@ frozen-adjacent code for zero gain) — with one deliberate exception:
 44 ADJACENT rows here but was converted anyway; see "A 50th conversion"
 above. The dominant ADJACENT shape, seen
 repeatedly across `crypto/kem.rs::decap`, `crypto/sig.rs`,
-`sync/prepare.rs`, `sync/commit/write.rs`,
+`sync/prepare/block_inputs.rs`, `sync/commit/block_rewrite.rs`,
 `vault/repair/orchestration.rs`, and `vault/device_slot.rs`:
 
 ```rust
@@ -1988,11 +1988,11 @@ site:
   ([core/src/sync/](../../../core/src/sync/)). The two new sites that
   copy secret keys out of `Sensitive<...>` wrappers for per-block AEAD
   decryption and signing both follow the pattern verbatim:
-  - [sync/prepare.rs#L169](../../../core/src/sync/prepare.rs#L169) —
+  - [sync/prepare/block_inputs.rs#L74](../../../core/src/sync/prepare/block_inputs.rs#L74) —
     `let mut x_sk_bytes = *identity.identity.x25519_sk.expose(); let
     reader_x_sk: X25519Secret = Sensitive::new(x_sk_bytes);
     x_sk_bytes.zeroize();`
-  - [sync/commit/write.rs#L237](../../../core/src/sync/commit/write.rs#L237) —
+  - [sync/commit/block_rewrite.rs#L64](../../../core/src/sync/commit/block_rewrite.rs#L64) —
     the parallel `ed_sk_bytes.zeroize()` pattern for the author's
     Ed25519 secret key.
 
