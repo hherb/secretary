@@ -1353,7 +1353,7 @@ own repeated warning against exactly that shortcut:
   `CanonicalValue::Text(&str)`. `canonical_sort_entries` is **not**
   thereby dead — saying so would be its own overclaim. One production
   caller remains, `sync::state::SyncState::to_canonical_cbor`
-  (`core/src/sync/state.rs:107`), which sorts a two-key
+  (`core/src/sync/state.rs:145`), which sorts a two-key
   `(device_uuid, counter)` vector-clock entry map on the way to
   OS-keystore persistence: sync metadata, not decrypted vault content, a
   different exposure class from the block name and one no slice has yet
