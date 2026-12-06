@@ -18,7 +18,9 @@
 //! Sibling-file split per `feedback_split_files_proactively`: the
 //! single-file form crossed the 500-line soft cap once Task 11 landed.
 //! `apply.rs` is the pure-helper concept; `write.rs` is the disk-
-//! mutation concept. Each is one concept under the cap.
+//! mutation concept; `block_rewrite.rs` is the per-block half of the
+//! write (owner key bag, written clocks, re-encrypt of one block). Each
+//! is one concept under the cap.
 //!
 //! See `docs/superpowers/specs/2026-05-18-c1-1b-sync-merge-design.md`
 //! §"commit_with_decisions".
@@ -26,6 +28,7 @@
 #![forbid(unsafe_code)]
 
 mod apply;
+mod block_rewrite;
 mod write;
 
 pub use write::commit_with_decisions;

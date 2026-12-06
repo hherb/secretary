@@ -1,5 +1,6 @@
 //! Unit tests for conflict-copy ingestion (moved verbatim from `ingest.rs`).
 
+use super::manifest_copies::{authenticate_manifest_envelope, enumerate_manifest_siblings};
 use super::*;
 
 /// Synthesizes minimal owner public keys for the rejection-arm

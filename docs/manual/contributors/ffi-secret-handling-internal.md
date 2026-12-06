@@ -239,7 +239,7 @@ discipline from the memory-hygiene memo.
 
 Three sites worth flagging for contributors modifying the bridge:
 
-1. [`sync/prepare.rs:169`](../../../core/src/sync/prepare.rs#L169) —
+1. [`sync/prepare/block_inputs.rs:74`](../../../core/src/sync/prepare/block_inputs.rs#L74) —
    not bridge code, but the sync layer (Sub-project C) was written
    after the memory-hygiene audit and follows the exact pattern:
    ```rust
@@ -251,7 +251,7 @@ Three sites worth flagging for contributors modifying the bridge:
    handling should also read the sync-layer call sites to see the
    pattern enforced cross-module.
 
-2. [`sync/commit/write.rs:237`](../../../core/src/sync/commit/write.rs#L237) —
+2. [`sync/commit/block_rewrite.rs:64`](../../../core/src/sync/commit/block_rewrite.rs#L64) —
    the parallel `ed_sk_bytes.zeroize()` pattern for the author's
    Ed25519 secret key.
 

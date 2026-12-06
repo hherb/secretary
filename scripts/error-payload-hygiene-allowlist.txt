@@ -246,19 +246,26 @@ ffi/secretary-ffi-bridge/src/error/detail.rs	E4	impl GatedDetail for secretary_c
 #   own variants carry only a `CborFault` or a `&'static str` field hint, and
 #   that this same guard scans and passes cleanly today.
 #
-# sync/error.rs — InvalidArgument (10 constructions across FOUR files:
-# sync/error.rs:110 test, sync/prepare.rs:237,294,394,449 — 4 sites,
-# sync/state.rs:55,60 — 2 sites, sync/commit/write.rs:311,318,333 — 3
-# sites):
-#   Every real producer passes a fixed string literal, a `&'static str`
-#   context hint, or a `[u8; 16]` block_uuid rendered via `{:02x?}`
-#   (prepare.rs:237,294,394 and all three commit/write.rs sites), EXCEPT
-#   prepare.rs:449, which passes `format!("merge_block: {e}")` where
+# sync/error.rs — InvalidArgument (14 constructions across EIGHT files,
+# re-censused at the #777/#784 split, which moved sites between files and
+# changed no producer; the header said "10 across FOUR" until then, stale
+# since #759 added a producer, with #781 and #783 adding more. RE-MEASURE
+# with `grep -rn 'InvalidArgument {' core/src/sync`, minus the variant's own
+# declaration and every `matches!` pattern — including a pattern arm on its
+# own line, which carries no `matches!` text: `{ .. })` at
+# prepare/new_block.rs:75. Sites: sync/error.rs:124 test; sync/state.rs:55,60;
+# sync/prepare.rs:44,176; sync/prepare/block_inputs.rs:171;
+# sync/prepare/new_block.rs:36,47; sync/commit/apply.rs:94;
+# sync/commit/write.rs:157,184; sync/commit/block_rewrite.rs:132,182,196):
+#   Every real producer passes a fixed string literal, a `&str` name hint
+#   whose two call sites are literals (block_rewrite.rs:132's `what`), or a
+#   `[u8; 16]` block or record uuid rendered via `{:02x?}`, EXCEPT
+#   prepare.rs:44, which passes `format!("merge_block: {e}")` where
 #   `e: ConflictError` (core/src/vault/conflict.rs) — a core-gated enum with
 #   exactly two variants (BlockUuidMismatch, ClockOverflow), both carrying
 #   only `[u8; 16]` fields, that this same guard scans and passes cleanly
 #   today. No vault plaintext (record field values, block contents) is in
-#   scope at any of these ten call sites.
+#   scope at any of these thirteen production call sites.
 #
 # vault/mod.rs — RestoreVerificationFailed (4 constructions, one file:
 # core/src/vault/orchestrators.rs:2510,2520,2551,2559; no test
@@ -293,7 +300,7 @@ ffi/secretary-ffi-bridge/src/error/detail.rs	E4	impl GatedDetail for secretary_c
 
 core/src/sync/error.rs	E1	#[error("SyncState CBOR decode failed: {detail}")]	SyncState holds only vault_uuid + vector-clock entries; producers pass literals or the classified CborFault
 core/src/sync/error.rs	E1	#[error("SyncState CBOR encode failed: {detail}")]	SyncState holds only vault_uuid + vector-clock entries; producers pass literals or format!({err}) over the core-gated, clean CanonicalError
-core/src/sync/error.rs	E1	#[error("invalid argument: {detail}")]	producers pass literals, block_uuid arrays, or format!({e}) over the core-gated, clean ConflictError
+core/src/sync/error.rs	E1	#[error("invalid argument: {detail}")]	producers pass literals, a &str name hint whose call sites are literals, block or record uuid arrays, or format!({e}) over the core-gated, clean ConflictError
 core/src/vault/mod.rs	E1	#[error("trashed block {block_uuid:?} failed verification: {detail}")]	producers pass literals plus format!({e}) over other core-gated, already-scanned errors
 core/src/vault/mod.rs	E1	#[error("repair rejected for block {block_uuid:02x?}: {detail}")]	producers pass literals plus format!({e}) over other core-gated, already-scanned errors
 # =============================================================================

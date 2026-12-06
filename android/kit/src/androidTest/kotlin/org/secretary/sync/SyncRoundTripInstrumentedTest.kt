@@ -34,7 +34,8 @@ class SyncRoundTripInstrumentedTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
 
     // nowMs only stamps merge timestamps (`last_mod_ms`) in the commit/write path
-    // (core/src/sync/commit/write.rs). Pinned to the golden vault's clock domain for determinism.
+    // (core/src/sync/commit/write.rs and block_rewrite.rs). Pinned to the golden vault's clock
+    // domain for determinism.
     private val mergeClockMs = 2_000_000_000_000uL
 
     private val toClean = mutableListOf<File>()

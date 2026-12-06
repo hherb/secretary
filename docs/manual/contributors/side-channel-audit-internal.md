@@ -260,10 +260,12 @@ per dalek's documented invariants) and `ml-kem` 0.2 (RustCrypto FIPS
   table` error class and the surrounding well-formedness code in
   [core/src/vault/block.rs](../../../core/src/vault/block.rs).
 - Sync orchestration cross-checks (added in C.1.1a, post-audit):
-  [core/src/sync/ingest.rs](../../../core/src/sync/ingest.rs)
-  authenticates sibling envelopes against the canonical owner
-  identity via the same fingerprint primitives, applying identical
-  non-CT-is-acceptable reasoning.
+  [core/src/sync/ingest.rs](../../../core/src/sync/ingest.rs) (block
+  siblings) and
+  [ingest/manifest_copies.rs](../../../core/src/sync/ingest/manifest_copies.rs)
+  (manifest siblings) authenticate sibling envelopes against the
+  canonical owner identity via the same fingerprint primitives,
+  applying identical non-CT-is-acceptable reasoning.
 
 **Why `==` is acceptable here:** `Fingerprint = [u8; 16]` is a
 **public** value by design. Fingerprints are derived from BLAKE3 of
@@ -457,8 +459,8 @@ Rust code that handles secret material. A spot re-verification:
 - **Sub-project C (`core/src/sync/`)** introduces additional sites
   that copy secret bytes out of `Sensitive`-wrapped sources for
   per-block AEAD decryption and signing (see
-  [`prepare.rs#L169`](../../../core/src/sync/prepare.rs#L169) and
-  [`commit/write.rs#L237`](../../../core/src/sync/commit/write.rs#L237)
+  [`prepare/block_inputs.rs#L74`](../../../core/src/sync/prepare/block_inputs.rs#L74) and
+  [`commit/block_rewrite.rs#L64`](../../../core/src/sync/commit/block_rewrite.rs#L64)
   for the X25519 and Ed25519 secret-key copy-then-wrap-then-zeroize
   sites). These follow the established `bind → wrap → zeroize`
   pattern from the memory-hygiene memo's stack-residue table. No

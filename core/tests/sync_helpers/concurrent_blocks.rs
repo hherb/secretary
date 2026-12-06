@@ -21,9 +21,9 @@ use super::*;
 /// This drives the C.1.1a ingest layer to emit a non-empty
 /// `bundle.diverging_blocks` (because the canonical + sibling
 /// `vector_clock_summary` for the same block_uuid are concurrent) and
-/// `prepare_merge`'s [`crate::sync::parent_block_clock`] fingerprint
-/// match to bind each block envelope to the correct manifest's
-/// per-block clock.
+/// `prepare_merge`'s `parent_block_clock` (`sync/prepare/block_inputs.rs`)
+/// fingerprint match to bind each block envelope to the correct
+/// manifest's per-block clock.
 ///
 /// The post-fixture vault opens cleanly: D6 only checks the CANONICAL
 /// manifest's `BlockEntry.fingerprint` against the on-disk file at

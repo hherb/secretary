@@ -49,7 +49,7 @@ fn prepare_merge_on_two_concurrent_manifests_returns_draft_with_no_vetoes() {
         counter: 1,
     }];
     // The sibling filename MUST start with the canonical manifest name —
-    // [`crate::sync::ingest::enumerate_manifest_siblings`] uses that
+    // `crate::sync::ingest::manifest_copies::enumerate_manifest_siblings` uses that
     // prefix as its discovery heuristic; ".sync-conflict-from-device-bb"
     // mirrors the Syncthing naming convention used in `sync_ingest.rs`.
     let (folder, _tmp) = sync_helpers::fresh_vault_two_concurrent_manifests(
