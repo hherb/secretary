@@ -69,7 +69,10 @@ README.md needed no change.
    cites updated. Untracked but over 500 too: `vault/orchestrators.rs`
    3011, `vault/conflict.rs` 2114, `unlock/bundle.rs` 2065,
    `unlock/mod.rs` 671 (check for an issue before filing).
-4. **Carried over:** #795, #796, #797, #791, #792, #786, #787 part 1, #780,
+4. **New: #806**, eight dev-scope npm Dependabot alerts (`cross-spawn`,
+   one critical; `minimatch`) in `desktop/` and `browser/extension/`
+   lockfiles, raised 2026-12-06 and seen on this session's push.
+5. **Carried over:** #795, #796, #797, #791, #792, #786, #787 part 1, #780,
    #782, #768-#771, #753-#756, #736, #734, #740-#742, #747 / #748, #738,
    #731, #649, #683, #677, #668 / #693, #699 / #701-#705, #763.
 
