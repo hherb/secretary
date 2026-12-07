@@ -168,9 +168,10 @@ cargo clippy --release --workspace --tests -- -D warnings
 # `use crate::crypto::secret::Sensitive;` to `{SecretBytes, Sensitive}` made a
 # neighbouring explicit `[SecretBytes](crate::crypto::secret::SecretBytes)`
 # link redundant in the same stroke).
-# The second form checks private and pub(crate) doc comments too (#799); CI
-# runs both, since neither is a superset of the other. A `[[memory-name]]`
-# marker in a doc comment is an unresolved link under it.
+# The second form checks private and pub(crate) doc comments too (#799). It
+# has caught everything the first does so far (a public item linking to a
+# private one warns in both), but rustdoc promises no superset, so CI runs
+# both. A `[[memory-name]]` marker in a doc comment is an unresolved link.
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --workspace --document-private-items
 

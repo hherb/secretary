@@ -134,8 +134,9 @@ jobs:
         run: cargo doc --no-deps --locked --workspace
       # The step above documents public items only, so a broken link in a
       # private or pub(crate) item's doc comment was never checked (#799).
-      # Not a superset of the public pass: a public item linking to a private
-      # one warns only there, so both run.
+      # Every warning seen so far fires in this pass too (a public item linking
+      # to a private one warns in both, measured on 1.97.0), but rustdoc does
+      # not promise that, so the public step stays as a backstop.
       - name: cargo doc --no-deps --workspace --document-private-items
         run: cargo doc --no-deps --locked --workspace --document-private-items
 
