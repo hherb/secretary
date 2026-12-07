@@ -1332,8 +1332,9 @@ own repeated warning against exactly that shortcut:
   .expose().to_vec())` — a single documented boundary copy (device secret
   handed back to the caller as the public `SecretBytes` type), unrelated to
   the CBOR codec boundary this section covers.
-- **`identity/card.rs:562` `pair.clone()`, inside `encode_map`.**
-  `ContactCard` carries only public key material, a display name, and a
+- **`identity/card/encode.rs`'s `encode_map`** (cited here as
+  `identity/card.rs:562` `pair.clone()` before #602 moved its body onto
+  `encode_canonical_map` and #625 split the file). `ContactCard` carries only public key material, a display name, and a
   self-signature — no secret keys, by construction (see the type's own
   field list). Out of scope: there is no secret content to leak.
 - **`vault/canonical/legacy.rs:32` `pair.clone()`, inside

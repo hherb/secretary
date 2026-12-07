@@ -122,8 +122,8 @@ pub enum CardError {
     /// The bytes parsed as CBOR but did not match the §6 card shape — wrong
     /// CBOR major type in a known position, a non-text map key, an integer
     /// outside range. The payload is a fixed structural description chosen
-    /// from a closed set of literals in this module; it is `&'static str` so
-    /// it provably cannot carry card content.
+    /// from a closed set of literals in `decode.rs`; it is `&'static str`
+    /// so it provably cannot carry card content.
     #[error("malformed contact card: {0}")]
     Malformed(&'static str),
 

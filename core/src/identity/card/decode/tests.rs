@@ -398,9 +398,10 @@ fn duplicate_field_names_the_spec_key_as_a_static_str() {
     ));
     // Built with raw `ciborium` rather than `encode_map`: since #602 the
     // card's own encoder REFUSES to emit a duplicate key, which is the
-    // point of `card_encode_path_rejects_a_duplicate_key` below. Hostile
-    // bytes are not something a sanctioned encoder should be able to
-    // produce, so they are assembled here instead — the same way
+    // point of `card_encode_path_rejects_a_duplicate_key` in
+    // `encode/tests.rs`. Hostile bytes are not something a sanctioned
+    // encoder should be able to produce, so they are assembled here
+    // instead — the same way
     // `core/tests/identity.rs::card_parse_rejects_duplicate_keys` has
     // always built its own. Key order is irrelevant to this test:
     // `from_canonical_cbor` documents that it tolerates non-§6 order.

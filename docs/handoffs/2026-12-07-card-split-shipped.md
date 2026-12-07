@@ -45,8 +45,9 @@ rustfmt re-joined after the dedent, one doc link given an explicit target
 modules' tests reach them.
 
 **Deviation from the issue:** it proposed `CardError` in `error.rs`. Tried
-and measured: the payload guard then failed on `vault/mod.rs:156`
-(`Card(#[from] crate::identity::card::CardError)`), because it credits a
+and measured: the payload guard then failed on `vault/mod.rs:156` (the
+`#[error]` line it reports for the `Card(#[from]
+crate::identity::card::CardError)` variant at 157), because it credits a
 path-qualified payload only when the enum is declared at that module path
 and does not follow `pub use`. So `CardError` and its mapping stay in
 `mod.rs`. Fail-closed, so not a guard bug; not filed. Same trap for #556 and
@@ -57,8 +58,12 @@ Doc citations updated where they name the file or a line: `dedupe.rs`,
 `scratch.rs`, `docs/threat-model.md`, the memory-hygiene memo (two),
 `conformance_lib` `canonical.py` (stale `card.rs:228-249`), `codec/card.py`,
 `wire/card.py`, `sections/value_type_discipline.py`. Prose shorthand like
-`card.rs::from_canonical_cbor` (about 30 sites, mostly `conformance_lib`
-comments and CLAUDE.md history) was left; it still names the module.
+`card.rs::from_canonical_cbor` (about 45 sites in live files: 18 in
+`conformance_lib`, 7 in the memo, 6 in `core/tests`, 5 in CLAUDE.md, 4 each
+in ROADMAP and `unlock/bundle.rs`) was left; it still names the module. The
+PR #808 review fixed two missed full-path citations
+(`vault/rule_tokens/mod.rs`, the memo's `encode_map` row) and three stale
+"below"/"this module" cross-references in the moved files.
 
 **Gates** (by exit code):
 

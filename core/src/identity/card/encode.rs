@@ -141,7 +141,7 @@ pub(super) fn encode_map(entries: &[(Value, Value)]) -> Result<Vec<u8>, CardErro
     // Byte-preserving, and proven so rather than argued: the body this
     // replaced survives verbatim as the `#[cfg(test)]` oracle
     // `vault::canonical::dedupe::encode_map_allowing_duplicates` (imported
-    // by the test module below under its `encode_via_value_map` alias), and
+    // by `encode/tests.rs` under its `encode_via_value_map` alias), and
     // `signed_bytes` / `to_canonical_cbor` / `pk_bundle_bytes` are each
     // asserted byte-identical against it. `Value::Map` and
     // `encode_canonical_map`'s borrowing `BorrowedCanonicalMap` both emit a

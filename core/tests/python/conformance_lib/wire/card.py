@@ -70,9 +70,10 @@ def parse_and_verify_card(card_bytes: bytes) -> dict[str, Any]:
     # `is_integer` BEFORE the value comparison, and a type check on
     # `created_at`, which had none at all. Python's `bool` subclasses `int`, so
     # `True != 1` is `False` and a CBOR `true` parsed here as v1 while
-    # `identity/card/decode.rs`'s `take_u8` matches `Value::Integer` alone and
-    # rejects it. The same defect as #669's `codec/` sites, in the same two shapes:
-    # a bare `!= 1` comparison (M1) and a position with no check at all (M2).
+    # `identity/card/decode.rs`'s `take_u8` matches `Value::Integer` alone
+    # and rejects it. The same defect as #669's `codec/` sites, in the same
+    # two shapes: a bare `!= 1` comparison (M1) and a position with no check
+    # at all (M2).
     if not is_integer(decoded["card_version"]) or decoded["card_version"] != 1:
         raise ParseError(f"card_version {decoded['card_version']!r}")
     if not is_integer(decoded["created_at"]) or decoded["created_at"] < 0:
