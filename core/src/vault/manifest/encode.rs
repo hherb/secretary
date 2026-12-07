@@ -144,7 +144,7 @@ pub fn encode_manifest(manifest: &Manifest) -> Result<SecretBytes, ManifestError
 /// The execution half of this already exists and is cited rather than
 /// duplicated: `canonical::value`'s
 /// `uint_is_byte_identical_across_every_head_boundary`
-/// (`core/src/vault/canonical/value.rs:374`) encodes
+/// (`core/src/vault/canonical/value/tests.rs`) encodes
 /// `Value::Integer(u.into())` and `CanonicalValue::Uint(u)` at all 11
 /// CBOR head boundaries through `u64::MAX` and asserts the bytes are
 /// equal. It runs on every `cargo test`.
