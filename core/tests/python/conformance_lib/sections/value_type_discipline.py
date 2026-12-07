@@ -628,7 +628,8 @@ def _wire_issues() -> tuple[list[str], int]:
         _expect_named_rejection(
             "wire/card", key,
             lambda k=key: parse_and_verify_card(_cbor_sub(card_base, (k,), True)),
-            "`identity/card.rs`'s `take_u8`/`take_u64` match `Value::Integer` alone",
+            "`identity/card/decode.rs`'s `take_u8`/`take_u64` match "
+            "`Value::Integer` alone",
         )
     return issues, checked
 

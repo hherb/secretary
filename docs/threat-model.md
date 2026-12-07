@@ -174,7 +174,7 @@ Each defense in §3 must correspond to either a specific test or a specific desi
 - **format_version rejection (block + manifest)** → `core/tests/vault.rs::corruption_format_version_rejected` for the block path; manifest-level enforcement is at `core/src/vault/manifest/decode/mod.rs:375-376` (body sentinel) plus `core/src/vault/manifest/header.rs:111-112` (42-byte header), and is exercised by every full-vault-open test. (This citation read `core/src/vault/manifest.rs:701-702` until #564 split that file into a directory module. It was correct when written in 2026-05-02's `e4b3d9c9` and had already drifted onto an unrelated function before the split — a line-number citation in `docs/` that `spec_test_name_freshness.py` cannot see, because that script checks test *names*.)
 - **suite_id rejection (v1-only)** → `core/tests/vault.rs::corruption_suite_id_rejected`. (Mixed-suite-IDs are explicitly *not* a v1 feature; see §3.5.)
 - **Display-name DoS cap on parse + encode + signed_bytes** → normative in
-  [crypto-design.md](crypto-design.md) §6; `core/src/identity/card.rs` tests
+  [crypto-design.md](crypto-design.md) §6; `core/src/identity/card/{decode,encode}/tests.rs` tests
   `from_canonical_cbor_rejects_oversize_display_name`,
   `from_canonical_cbor_accepts_display_name_at_cap`, `to_canonical_cbor_rejects_oversize_display_name`,
   `to_canonical_cbor_accepts_display_name_at_cap`, `signed_bytes_rejects_oversize_display_name`

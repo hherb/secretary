@@ -196,7 +196,7 @@ impl Drop for CborScratch {
 /// `ciborium::de::from_reader` one: none of the five spell that anymore, so
 /// that grep now shows only the two sites that deliberately stay on plain
 /// `from_reader`, each carrying a comment saying why its input provably
-/// holds no secret (`identity/card.rs`, `sync/state.rs`), plus test code
+/// holds no secret (`identity/card/decode.rs`, `sync/state.rs`), plus test code
 /// and prose.
 ///
 /// Takes an already-materialized `&[u8]` rather than a generic

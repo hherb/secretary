@@ -165,8 +165,9 @@ fn check_value(value: &Value) -> Result<(), CanonicalError> {
     }
 }
 
-/// The pre-#602 `identity::card::encode_map` body: sort by encoded key
-/// bytes, emit an owned `Value::Map`, **without** the duplicate-key check.
+/// The pre-#602 `identity::card::encode_map` body (that function is now
+/// `identity::card::encode::encode_map`): sort by encoded key bytes, emit an
+/// owned `Value::Map`, **without** the duplicate-key check.
 ///
 /// Test-only, and it exists for the two jobs a checked encoder structurally
 /// cannot do:
