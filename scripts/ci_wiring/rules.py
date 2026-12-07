@@ -71,6 +71,12 @@ REQUIRED_STEPS: tuple[RequiredStep, ...] = (
     ),
     # Without the env pair this step documents and denies nothing.
     RequiredStep(LINT_YML, "doc", "cargo doc --no-deps --locked --workspace", {"RUSTDOCFLAGS": "-D warnings"}),
+    RequiredStep(
+        LINT_YML,
+        "doc",
+        "cargo doc --no-deps --locked --workspace --document-private-items",
+        {"RUSTDOCFLAGS": "-D warnings"},
+    ),
     RequiredStep(LINT_YML, "lean-binding", "bash ffi/scripts/check-lean-binding.sh --self-test"),
     RequiredStep(LINT_YML, "lean-binding", "bash ffi/scripts/check-lean-binding.sh"),
     RequiredStep(

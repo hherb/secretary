@@ -16,17 +16,17 @@ use crate::vault::record::{RecordError, UnknownValue};
 
 /// Borrows rather than consumes throughout this whole helper family (#547
 /// Task 7b): every caller holds `v`/`k` as a reference into the
-/// [`SecretValueTree`] `decode_manifest` **itself** holds — not one of
-/// `decode_manifest`'s callers, as an earlier version of this comment
-/// said (#547 Task 8 review — corrected here rather than silently
-/// reworded). No caller of `decode_manifest` holds a `SecretValueTree` at
-/// all; `manifest.rs` has exactly one root, owned by `decode_manifest`
-/// (see `parse_manifest_map`'s doc). That phrasing was carried over from
-/// `record.rs`, which genuinely has two `SecretValueTree`-related sites
-/// across its decode call chain — `manifest.rs` does not share that
-/// shape. Every scalar `take_*` clones out of the
-/// borrowed tree into a genuinely OWNED, plain (non-zeroizing) return
-/// value — `String`, `[u8; N]`, `u8`/`u16`/`u32`/`u64` — one added copy
+/// [`SecretValueTree`](crate::cbor::SecretValueTree) `decode_manifest`
+/// **itself** holds — not one of `decode_manifest`'s callers, as an
+/// earlier version of this comment said (#547 Task 8 review — corrected
+/// here rather than silently reworded). No caller of `decode_manifest`
+/// holds a `SecretValueTree` at all; `manifest.rs` has exactly one root,
+/// owned by `decode_manifest` (see `parse_manifest_map`'s doc). That
+/// phrasing was carried over from `record.rs`, which genuinely has two
+/// `SecretValueTree`-related sites across its decode call chain —
+/// `manifest.rs` does not share that shape. Every scalar `take_*` clones
+/// out of the borrowed tree into a genuinely OWNED, plain (non-zeroizing)
+/// return value — `String`, `[u8; N]`, `u8`/`u16`/`u32`/`u64` — one added copy
 /// per call relative to the pre-Task-7b owning version, which moved the
 /// value out instead. The SOURCE is covered from that point on (the
 /// enclosing `SecretValueTree` wipes it on drop); the destination here is
@@ -128,7 +128,8 @@ fn take_integer_i128(v: &Value, field: &'static str) -> Result<i128, ManifestErr
 /// tightening of the unknown-value invariant fires here too.
 ///
 /// Borrows rather than consumes (#547 Task 7b): every caller now holds
-/// `v` as a reference into a [`SecretValueTree`] (directly for
+/// `v` as a reference into a
+/// [`SecretValueTree`](crate::cbor::SecretValueTree) (directly for
 /// `parse_manifest_map`, or transitively via a parent entry map for
 /// `parse_block_entry` / `parse_trash_entry`) and cannot hand over
 /// ownership without first cloning the whole subtree. Unlike every

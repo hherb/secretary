@@ -76,9 +76,10 @@ pub struct ManifestFile {
 /// This is the bytes-from-`magic`-through-`aead_tag`-inclusive range.
 /// The role-tag prefix `"secretary-v1-manifest-sig"` is added by
 /// [`crate::crypto::sig::sign`] / [`crate::crypto::sig::verify`] via
-/// [`SigRole::Manifest`] — DO NOT prepend it here, or both halves of
-/// the hybrid signature would double-tag and round-trip verify would
-/// break. Same discipline as [`crate::vault::block::signed_message_bytes`].
+/// [`crate::crypto::sig::SigRole::Manifest`] — DO NOT prepend it here, or
+/// both halves of the hybrid signature would double-tag and round-trip
+/// verify would break. Same discipline as
+/// `crate::vault::block::signed_message_bytes`.
 ///
 /// Takes the four signed-range fields directly (rather than a
 /// `&ManifestFile`) so `sign_manifest` doesn't need to fabricate a

@@ -3,7 +3,7 @@
 //! Centralizes patterns shared by the opaque-handle modules
 //! ([`crate::identity`], [`crate::create`]) so the discipline lives in
 //! one place. The module is declared `mod sync_helpers` (not `pub mod`)
-//! in [`crate::lib`], so nothing here leaks past the bridge crate boundary.
+//! in `lib.rs`, so nothing here leaks past the bridge crate boundary.
 
 use std::sync::{Mutex, MutexGuard, PoisonError};
 

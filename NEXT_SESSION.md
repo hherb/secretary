@@ -1,1 +1,1 @@
-docs/handoffs/2026-12-06-ffi-runner-strip-shipped.md
+docs/handoffs/2026-12-07-state-split-private-rustdoc-shipped.md

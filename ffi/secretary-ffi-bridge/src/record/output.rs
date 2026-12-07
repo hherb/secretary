@@ -1,6 +1,6 @@
 //! [`BlockReadOutput`] — container handle for one block's decrypted records.
 //!
-//! Holds owned [`Record`](super::Record)s; [`BlockReadOutput::wipe`]
+//! Holds owned [`Record`]s; [`BlockReadOutput::wipe`]
 //! cascades wipe to every contained record + field. Uses the simpler
 //! `Mutex<Option<Inner>>` (not `Arc<Mutex<Option<...>>>`) because there
 //! is no shared-clone access pattern at this level — the foreign

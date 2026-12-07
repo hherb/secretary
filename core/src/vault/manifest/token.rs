@@ -14,10 +14,10 @@
 //! `ciborium`'s reader performs no EOF check, so Rust's parse discards them
 //! before the §4.3 step-4 comparison and `classify_non_canonical` has
 //! nothing in the body to point at — it can only ever say
-//! [`Self::NonCanonicalUnclassified`]. `conformance.py` names them exactly.
-//! There is therefore no `trailing_bytes` token, and Python's raise carries
-//! the coarse one; its own message stays specific, so no human loses a
-//! diagnostic.
+//! [`RuleToken::NonCanonicalUnclassified`]. `conformance.py` names them
+//! exactly. There is therefore no `trailing_bytes` token, and Python's raise
+//! carries the coarse one; its own message stays specific, so no human loses
+//! a diagnostic.
 //!
 //! [`ManifestError`]: super::ManifestError
 

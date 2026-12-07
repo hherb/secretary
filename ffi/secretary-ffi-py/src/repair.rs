@@ -296,7 +296,7 @@ pub(crate) fn repair_with_recovery(
 ///
 /// `device_secret` is wrapped in a `SecretBytes` at function entry, and
 /// the 32-byte array built from it is a `Sensitive<[u8; 32]>` via
-/// [`array32_into_or_value_error`](crate::errors::array32_into_or_value_error).
+/// [`array32_into_or_value_error`].
 /// `Drop` covers the wipe of both on every exit path — normal return, an
 /// early `ValueError`, or an unwinding panic inside the bridge call
 /// (#513) — with no manual `.zeroize()` call anywhere in this function.

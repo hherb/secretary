@@ -463,8 +463,8 @@ pub enum BlockError {
     CanonicalDuplicateKey { index: usize },
 }
 
-/// Lift a [`CanonicalError`] from the shared
-/// [`crate::vault::canonical`] helpers into the block-layer error
+/// Lift a `CanonicalError` from the shared
+/// `crate::vault::canonical` helpers into the block-layer error
 /// surface, preserving the pre-extraction variant shape verbatim. The
 /// public [`BlockError`] surface stays bit-identical to its
 /// pre-refactor shape so existing pattern-matches on
@@ -478,7 +478,7 @@ pub enum BlockError {
 /// That "bit-identical" claim is no longer exactly true, and deliberately
 /// so: the surface has since gained exactly one variant beyond the
 /// pre-refactor shape, [`BlockError::CanonicalSizeBoundExceeded`], because
-/// [`CanonicalError::CapacityBoundExceeded`] did not exist before this
+/// `CanonicalError::CapacityBoundExceeded` did not exist before this
 /// module did (see its doc). `BlockError` is not `#[non_exhaustive]`, so
 /// this is a real, compiler-checked surface change, not a documentation
 /// gap — unlike [`RecordError`]'s sibling impl in `record.rs`, nothing

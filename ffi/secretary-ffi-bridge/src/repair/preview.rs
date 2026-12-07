@@ -11,7 +11,7 @@
 //! [`super::FfiApprovedWidening`] set to hand to a `repair_vault_with_*`
 //! call.
 //!
-//! Each arm passes the exact same [`baseline_provider`](super::orchestration::baseline_provider)
+//! Each arm passes the exact same [`baseline_provider`]
 //! as its `repair_vault_with_*` counterpart — the §10 fail-closed posture
 //! documented on that helper applies identically here: a caller must
 //! never be shown a "safe to adopt" preview for a vault whose committed

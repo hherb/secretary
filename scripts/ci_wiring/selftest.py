@@ -93,6 +93,10 @@ CONTROLS: tuple[tuple[str, Edit | None, str | None], ...] = (
     ("P2 step commented out", one(REPLAY_STEP, "".join("#" + l + "\n" for l in REPLAY_STEP.splitlines())), NO_STEP),
     ("P3 command renamed", one("--test y", "--test z"), NO_STEP),
     ("P4 command only echoed", one("cargo test --features x\n", "echo cargo test --features x\n"), NO_STEP),
+    # A required command is a prefix of another row's (the public rustdoc step
+    # of the private one, each guard of its `--self-test` twin), so a prefix
+    # match would let one step satisfy both rows.
+    ("P30 command only extended", one("--test y", "--test y --extra"), NO_STEP),
     ("P5 step `if: false`", one(LINUX_IF, "if: false"), STEP_CONDITION),
     ("P6 Linux gate on a row that is not linux_only", one(PLAIN_RUN, f"        {LINUX_IF}\n{PLAIN_RUN}"), STEP_CONDITION),
     ("P7 step continue-on-error expression",
