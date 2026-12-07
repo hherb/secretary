@@ -278,7 +278,7 @@ mod tests {
     /// `last_mod_ms` parameter doubles as the synthetic clock anchor;
     /// `created_at_ms` is set 1000 ms earlier (well-formed under the
     /// `tombstoned_at_ms ≤ last_mod_ms` invariant — see
-    /// `core/src/vault/record.rs` §"Invariants on well-formed records").
+    /// `core/src/vault/record/mod.rs` §"Invariants on well-formed records").
     fn dummy_record(uuid: u8, last_mod_ms: u64) -> Record {
         Record {
             record_uuid: [uuid; 16],
