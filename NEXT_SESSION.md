@@ -1,1 +1,1 @@
-docs/handoffs/2026-12-07-state-split-private-rustdoc-shipped.md
+docs/handoffs/2026-12-07-canonical-value-split-shipped.md
