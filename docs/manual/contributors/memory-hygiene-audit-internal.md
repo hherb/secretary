@@ -1155,7 +1155,7 @@ the same reason*. This paragraph existed to deny that reading, so the
 convergence is stated outright rather than left for a reader to infer
 from the table's unchanged shape.
 
-`identity/card.rs`'s own `from_canonical_cbor` (`ContactCard`) and
+`identity/card/decode.rs`'s `from_canonical_cbor` (`ContactCard`) and
 `sync/state.rs`'s `SyncState::from_canonical_cbor` are deliberately outside
 this list: neither carries secret material — the Contact Card is public
 key + display-name material meant to be shared, and `SyncState` carries only
@@ -1576,10 +1576,10 @@ encode-side re-parse; the surviving manifest site is
 doc comment names returns SIX rows against five call sites — the sixth
 row is that doc comment itself. Two call sites deliberately stay on
 plain `ciborium::de::from_reader`, each with a comment stating why its
-input provably holds no secret: `identity/card.rs`'s `ContactCard` decode
-(public key material + a display name, meant to be shared) and
-`sync/state.rs`'s `SyncState` decode (`vault_uuid` / `device_uuid` /
-vector-clock counters only).
+input provably holds no secret: `identity/card/decode.rs`'s
+`ContactCard` decode (public key material + a display name, meant to be
+shared) and `sync/state.rs`'s `SyncState` decode (`vault_uuid` /
+`device_uuid` / vector-clock counters only).
 
 ### The bundle's encode side: elimination, not a wrap (#569, partial)
 

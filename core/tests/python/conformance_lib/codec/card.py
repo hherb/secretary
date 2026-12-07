@@ -27,8 +27,8 @@ from conformance_lib.codec.scanner import _decode_head, _scan_map_entries
 from conformance_lib.codec.well_formed import walk_body
 
 # crypto-design §6, the source of this figure. Never a bare literal at a call
-# site -- the spec states it and `core/src/identity/card.rs` holds the Rust
-# constant, so a third spelling is a third thing to keep in step.
+# site -- the spec states it and `core/src/identity/card/mod.rs` holds the
+# Rust constant, so a third spelling is a third thing to keep in step.
 MAX_DISPLAY_NAME_BYTES = 4096
 
 # §6 fixed-size fields, in bytes. Public because `wire/card.py` -- the §8

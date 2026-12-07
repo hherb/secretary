@@ -89,7 +89,7 @@ def encode_pk_bundle(
     ml_dsa_65_pk: bytes,
 ) -> bytes:
     """Canonical-CBOR pk bundle as per `card::pk_bundle_bytes`
-    (card.rs:228-249). Map with the four §6 pk-field text keys.
+    (`identity/card/encode.rs`). Map with the four §6 pk-field text keys.
     """
     return encode_canonical_map(
         [
