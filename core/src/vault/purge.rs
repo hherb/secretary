@@ -29,9 +29,9 @@ use crate::vault::{OpenVault, VaultError};
 /// `was_shared` is `true` iff at least one recipient's fingerprint
 /// differs from `owner_fp` — i.e. the block was ever readable by anyone
 /// other than the owner. `recipient_count` is simply the table length.
-/// Pure and I/O-free by design: the caller
-/// is responsible for sourcing `recipients` from an on-disk block file
-/// and `owner_fp` from the owner's contact card.
+/// Pure and I/O-free by design: the caller is responsible for sourcing
+/// `recipients` from an on-disk block file and `owner_fp` from the
+/// owner's contact card.
 pub(crate) fn classify_recipients(
     recipients: &[RecipientWrap],
     owner_fp: &[u8; 16],

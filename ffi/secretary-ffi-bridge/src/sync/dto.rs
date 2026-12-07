@@ -94,7 +94,8 @@ impl VetoDecisionDto {
     }
 }
 
-/// 16-byte hex → `[u8; 16]`; typed error otherwise (exactly 16 bytes / 32 hex chars).
+/// 16-byte hex → `[u8; 16]`; typed error otherwise (exactly 16 bytes /
+/// 32 hex chars).
 pub(crate) fn hex_to_16(s: &str) -> Result<[u8; 16], FfiVaultError> {
     let bytes = hex::decode(s).map_err(|_| FfiVaultError::SyncFailed {
         detail: detail::literal("invalid record_uuid hex"),
