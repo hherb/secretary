@@ -45,7 +45,8 @@ pub(crate) fn rebuild_record(
         // `SecretBytes` payloads compare via `subtle::ConstantTimeEq`), so the
         // unchanged-value gate adds no value-dependent timing side channel.
         // A clock at or before the death clock is one the merge treats as
-        // dead (`conflict/record/rules.rs`'s staleness filter), so it is never kept.
+        // dead (`conflict/record/rules.rs`'s staleness filter), so it is
+        // never kept.
         let (last_mod, field_device_uuid, unknown) = match prior_field {
             Some(p) if p.value == value && (death == 0 || p.last_mod > death) => {
                 (p.last_mod, p.device_uuid, p.unknown.clone())

@@ -246,8 +246,8 @@ fn tombstoned_record() -> Record {
 /// (higher `last_mod`) and records a `FieldCollision`; because neither side
 /// tombstones, the per-record veto pass raises NO veto. This is the input
 /// `stage_concurrent_veto_vault`'s tombstone sibling cannot produce (see the
-/// `if tombstone` arm in `core/src/vault/conflict/record.rs`, which returns an empty
-/// collision set), and is exactly what #190/#192 need.
+/// `if tombstone` arm in `core/src/vault/conflict/record.rs`, which returns
+/// an empty collision set), and is exactly what #190/#192 need.
 fn collision_sibling_record() -> Record {
     let mut fields = BTreeMap::new();
     fields.insert(
