@@ -18,16 +18,16 @@ was already gone).
 
 | File | Lines | Holds |
 |---|---|---|
-| `block/mod.rs` | 362 | module doc (with a new "Layout" section), constants, `KEY_*`, the in-memory types, the size assertions, re-exports |
+| `block/mod.rs` | 361 | module doc (with a new "Layout" section), constants, `KEY_*`, the in-memory types, the size assertions, re-exports |
 | `block/error.rs` | 387 | `BlockError`, `From<CanonicalError>` |
-| `block/header.rs` | 361 | §6.1 header and §6.2 recipient table codecs; `read_u16_be` / `read_u32_be` / `read_u64_be` / `read_array` (now `pub(super)`, `file.rs` uses them) |
-| `block/plaintext.rs` | 388 | §6.3 `encode_plaintext` / `decode_plaintext` and their private helpers |
+| `block/header.rs` | 361 | §6.1 header and §6.2 recipient table codecs; `read_u16_be` / `read_u32_be` / `read_u64_be` / `read_array` (all but `read_u64_be` now `pub(super)`; `file.rs` uses those three) |
+| `block/plaintext.rs` | 390 | §6.3 `encode_plaintext` / `decode_plaintext` and their private helpers |
 | `block/file.rs` | 200 | AEAD body section, signature suffix, `encode_block_file` / `decode_block_file` |
 | `block/seal.rs` | 340 | `verify_block_signature`, `encrypt_block`, `decrypt_block`, `build_body_aad`, `signed_message_bytes` |
 | `block/error/tests.rs` | 38 | 2 tests: `From<CanonicalError>` mapping |
 | `block/header/tests.rs` | 93 | 1 test: header and plaintext round-trip smoke |
 | `block/seal/tests.rs` | 374 | 3 tests: whole-file round-trip, two `decrypt_block` rejections |
-| `block/plaintext/tests.rs` | 356 | 4 tests: the retained #547 round-trip oracle, #586 duplicate-key pair |
+| `block/plaintext/tests.rs` | 356 | 4 tests: the retained #547 round-trip oracle, the #558/#565 wrapped-bytes check, #586 duplicate-key pair |
 | `block/plaintext/tests/decode.rs` | 392 | 4 tests: nested non-canonical record, duplicate-key index, the two wipe checks |
 | `block/plaintext/tests/well_formed.rs` | 84 | 4 tests: the #666 walk-first tests |
 
@@ -40,7 +40,7 @@ ranges of `git show HEAD:core/src/vault/block.rs`, asserting every range
 boundary, and dedented the tests. Checked as a line multiset against the old
 file. The only differences: `use`/`mod` lines, new module-doc headers,
 removed section banners, rustfmt re-joins after the dedent, `pub(super)` on
-the four readers, and comments whose referent moved:
+three of the four readers, and comments whose referent moved:
 `plaintext.rs` (three "the `From<CanonicalError>` impl above" now say "in
 `error.rs`"; "the test module below" now says `plaintext/tests.rs`),
 `error.rs` ("in this file" became "in this module"; "impl above" became
@@ -119,14 +119,40 @@ README.md needed no change. ROADMAP has the entry.
 - None new in code: production bodies are unchanged, and the #547 oracle
   test (`block_encode_matches_the_round_trip_path_byte_for_byte`) and the
   golden vault both pass.
-- The read helpers widened from private to `pub(super)` (visible inside
-  `block/` only). No caller outside `block/` can reach them.
+- Three read helpers widened from private to `pub(super)` (visible inside
+  `block/` only); `read_u64_be` stays private, since only `header.rs` calls it. No caller outside `block/` can reach them.
 - The remote branch `origin/fix/802-dalek-curve25519-advisory` still
   exists; `git push origin --delete fix/802-dalek-curve25519-advisory` if
   wanted.
 - Carried over: `scripts/ci_wiring/rules.py`'s two pre-existing ruff
   findings (TRY004, I001; not a gate, not defects); the #728 strip/`ld`
   root cause is upstream and unreported; `sync/prepare.rs` is 483 lines.
+
+- **CodeQL alert #320 moves with the code.** The `CodeQL` check (not a
+  required context) is red on this PR with one "Hard-coded cryptographic
+  value" alert at `block/seal.rs:138`, the `[0u8; BLOCK_CONTENT_KEY_LEN]`
+  buffer that `rng.fill_bytes` fills on the next line. It is alert #320,
+  open on `main` since 2026-09-09 at the old `block.rs:1816`, re-reported at
+  the new path. Not changed in code: the site is provably adjacent, and
+  CLAUDE.md says not to convert those to `Sensitive::build`. After merge,
+  #320 will likely close as fixed and a new alert open at `seal.rs:138`;
+  triage or dismiss it then (a security decision, left to you).
+
+## (3a) PR #814 review round
+
+Two reviewers (verbatim move; comment accuracy) found no code change beyond
+the claimed categories. Fixed: a stale `block.rs:1008` citation in
+`plaintext/tests/decode.rs` (wrong even before the split), the code-span
+`super::record::encode` in `error.rs` (now `crate::vault::record::encode`),
+a stray blank line in `mod.rs`'s module doc, `read_u64_be` back to private,
+"readers the other wire decoders share" now "three of them shared with
+`file.rs`", three "in the test module" pointers now naming
+`plaintext/tests/decode.rs`, `plaintext/tests.rs`'s module doc listing all
+four of its tests, and the over-long comment lines this PR's edits left
+(reflowed). The memory-hygiene memo's `block/plaintext.rs:139` became `:140`,
+since the pointer edits moved `decode_plaintext` down a line. The
+side-channel memo's two `seal.rs#L...` lines stay long: each is one
+markdown link.
 
 ## (4) How to resume
 

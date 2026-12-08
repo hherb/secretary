@@ -28,7 +28,7 @@ pub enum BlockError {
     /// type either way, since `decode_value` is `decode`'s own map-parsing
     /// core.
     ///
-    /// DECODE-ONLY as of #547 Task 5: `super::record::encode` has no
+    /// DECODE-ONLY as of #547 Task 5: `crate::vault::record::encode` has no
     /// production caller in this module any more (`plaintext_to_canonical`
     /// calls the infallible `record_to_canonical` directly), so
     /// [`encode_plaintext`] can no longer return this variant — its only

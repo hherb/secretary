@@ -208,16 +208,16 @@ fn a_non_canonical_nested_record_is_still_rejected() {
     );
 }
 
-/// The #474 sibling the issue does not name: `block.rs:1008` reads a map
-/// key from decrypted block plaintext. Unlike `record.rs`'s `<record>`-
-/// level test, this fixture is a bare 2-entry map (not a full
-/// canonical-sorted entry list with a duplicate appended), so there is
-/// no sort to reason about: `cbor_map_bytes_unsorted` serialises the
-/// two entries in the exact order given and `parse_plaintext_map`
-/// decodes them in that same order. Entry 0 (`block_name` = "payroll")
-/// is the first sighting of the key and inserts cleanly; entry 1
-/// (`block_name` = "payroll-dup") is the duplicate and is where the
-/// error fires, landing at index 1.
+/// The #474 sibling the issue does not name: `plaintext.rs`'s
+/// `parse_plaintext_map` reads a map key from decrypted block plaintext.
+/// Unlike `record.rs`'s `<record>`-level test, this fixture is a bare
+/// 2-entry map (not a full canonical-sorted entry list with a duplicate
+/// appended), so there is no sort to reason about:
+/// `cbor_map_bytes_unsorted` serialises the two entries in the exact order
+/// given and `parse_plaintext_map` decodes them in that same order.
+/// Entry 0 (`block_name` = "payroll") is the first sighting of the key and
+/// inserts cleanly; entry 1 (`block_name` = "payroll-dup") is the
+/// duplicate and is where the error fires, landing at index 1.
 #[test]
 fn duplicate_key_in_block_plaintext_reports_index_not_the_key() {
     let entries: Vec<(Value, Value)> = vec![

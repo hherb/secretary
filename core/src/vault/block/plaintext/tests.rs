@@ -1,5 +1,5 @@
-//! Plaintext encode tests: the #547 round-trip oracle and the #586
-//! duplicate-key pair.
+//! Plaintext encode tests: the #547 round-trip oracle, the #558/#565
+//! wrapped-bytes check and the #586 duplicate-key pair.
 
 use ciborium::Value;
 

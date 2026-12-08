@@ -187,9 +187,10 @@ impl Drop for CborScratch {
 /// crate. As of Task 1 (#561) it had **zero** production callers; Task 2
 /// wired in the first ones. `grep -rn "cbor::from_secret_reader(" core/src`
 /// now shows five production call sites routed through this function
-/// (`unlock/bundle.rs`, `vault/block/plaintext.rs`, `vault/manifest/decode/mod.rs`,
-/// `vault/record/{mod,decode}.rs`) — the grep itself returns six rows, the
-/// sixth being this very doc comment, so count call sites rather than rows.
+/// (`unlock/bundle.rs`, `vault/block/plaintext.rs`,
+/// `vault/manifest/decode/mod.rs`, `vault/record/{mod,decode}.rs`) — the
+/// grep itself returns six rows, the sixth being this very doc comment, so
+/// count call sites rather than rows.
 /// It was SIX production sites until #569 path 2 deleted
 /// `manifest::encode::unknown_value_inner`, whose encode-side re-parse was
 /// the manifest module's second — note that's a grep for the NEW call, not the old

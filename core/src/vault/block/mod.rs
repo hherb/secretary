@@ -67,13 +67,12 @@
 //! what §6.1 spells out (currently just the vector clock). Any change to
 //! the header shape requires a `format_version` bump, which v1 readers
 //! reject (see [`BlockError::UnsupportedFormatVersion`]).
-
 //!
 //! ## Layout (#563)
 //!
 //! - `error.rs` — [`BlockError`] and its `From<CanonicalError>` lift.
 //! - `header.rs` — the §6.1 binary header and §6.2 recipient table codecs,
-//!   plus the big-endian byte readers the other wire decoders share.
+//!   plus the big-endian byte readers, three of them shared with `file.rs`.
 //! - `plaintext.rs` — the §6.3 canonical-CBOR plaintext codec.
 //! - `file.rs` — the AEAD body section, the signature suffix, and the
 //!   whole-[`BlockFile`] wire codec.

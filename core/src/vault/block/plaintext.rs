@@ -129,8 +129,9 @@ fn plaintext_to_canonical(plaintext: &BlockPlaintext) -> CanonicalMap<'_> {
 ///    the WHOLE plaintext, which is what makes rule 7's per-record check
 ///    unnecessary: a non-canonical nested record changes what this
 ///    whole-document re-encode produces, so it still gets caught here. See
-///    `a_non_canonical_nested_record_is_still_rejected` in the test module
-///    for the test that discharges this claim rather than just arguing it.
+///    `a_non_canonical_nested_record_is_still_rejected` in
+///    `plaintext/tests/decode.rs` for the test that discharges this claim
+///    rather than just arguing it.
 ///
 /// Forward-compat unknown keys are preserved into [`BlockPlaintext::unknown`].
 /// Cross-checking the plaintext's `block_uuid` against a sibling header
@@ -190,8 +191,9 @@ pub fn decode_plaintext(bytes: &[u8]) -> Result<BlockPlaintext, BlockError> {
     // map key order, and non-shortest length / integer prefixes — for
     // NESTED records too, now that `take_records` below no longer runs
     // `record::decode`'s own per-record byte check (#547 Task 6): see
-    // `a_non_canonical_nested_record_is_still_rejected` in the test module,
-    // which proves this whole-plaintext check subsumes it.
+    // `a_non_canonical_nested_record_is_still_rejected` in
+    // `plaintext/tests/decode.rs`, which proves this whole-plaintext check
+    // subsumes it.
     //
     // `re_encoded` is a full re-encoding of the decrypted block plaintext —
     // every record and field value it holds — and was previously freed
@@ -300,8 +302,8 @@ fn parse_plaintext_map(map: &[(Value, Value)]) -> Result<BlockPlaintext, BlockEr
 /// [`decode_plaintext`]'s own whole-plaintext re-encode-and-compare (which
 /// covers every record subtree, because a record's canonical bytes are
 /// embedded inline in the block's canonical bytes) subsumes it; see
-/// `a_non_canonical_nested_record_is_still_rejected` in the test module for
-/// the proof.
+/// `a_non_canonical_nested_record_is_still_rejected` in
+/// `plaintext/tests/decode.rs` for the proof.
 fn take_records(v: &Value) -> Result<Vec<Record>, BlockError> {
     let items = match v {
         Value::Array(a) => a,

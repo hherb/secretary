@@ -174,7 +174,8 @@ def verify_block_and_manifest(
                     f" expected={want.get('tags')!r}"
                 )
             # tombstone is omitted on the wire when False; defensively
-            # treat absent == False (matches `record/decode.rs`'s `tombstone.unwrap_or(false)`).
+            # treat absent == False (matches `record/decode.rs`'s
+            # `tombstone.unwrap_or(false)`).
             got_tomb = bool(got.get("tombstone", False))
             want_tomb = bool(want.get("tombstone", False))
             if got_tomb != want_tomb:

@@ -1071,7 +1071,7 @@ grepping every production (non-`#[cfg(test)]`) call site of
 | Root | Call site | Direction |
 |---|---|---|
 | `record/` | `record::decode` (`record/decode.rs:37`) | decode |
-| `block/` | `block::decode_plaintext` (`block/plaintext.rs:139`) | decode |
+| `block/` | `block::decode_plaintext` (`block/plaintext.rs:140`) | decode |
 | `unlock/bundle.rs` | `IdentityBundle::from_canonical_cbor` (`bundle.rs:398`, `SecretEntries`) | decode |
 | `manifest/` | `decode_manifest` (`manifest/decode/mod.rs`) | decode |
 
@@ -1105,8 +1105,8 @@ does not reproduce its own claim: the bare `grep -rn
 secret_tree/` returns **ten** rows on the committed tree, not four — the
 four production sites in the table above, one test-fixture call
 (`bundle.rs:1091`, `wipe_fixture()`, inside `#[cfg(test)] mod tests`), and
-five doc-comment mentions (`bundle.rs:1175`, `block/plaintext/tests/decode.rs:252`,
-`record/decode/tests/canonical.rs:282`, `:296`,
+five doc-comment mentions (`bundle.rs:1175`,
+`block/plaintext/tests/decode.rs:252`, `record/decode/tests/canonical.rs:282`, `:296`,
 `manifest/decode/tests.rs`,
 `decode_manifest_wipes_its_parsed_tree_on_an_early_return`). Anchored to the
 shape a real construction site actually has — every production call binds

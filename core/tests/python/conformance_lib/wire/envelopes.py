@@ -192,7 +192,8 @@ def manifest_aead_aad(file: ManifestFile) -> bytes:
 
 
 def block_signed_range(parsed: ParsedBlockFile, raw_bytes: bytes) -> bytes:
-    """Bytes from `magic` through `aead_tag` inclusive (`block/seal.rs`'s `signed_message_bytes`).
+    """Bytes from `magic` through `aead_tag` inclusive (`block/seal.rs`'s
+    `signed_message_bytes`).
 
     The block file lays out: header (variable, depends on vector_clock
     count) || recipient_table || aead_nonce(24) || aead_ct_len(4)

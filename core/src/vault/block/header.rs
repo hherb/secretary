@@ -1,5 +1,5 @@
 //! The §6.1 binary header and §6.2 recipient table codecs, and the
-//! big-endian byte readers the other wire decoders share.
+//! big-endian byte readers, three of them shared with `file.rs`.
 
 use crate::crypto::kem::HybridWrap;
 use crate::version::{FORMAT_VERSION, MAGIC, SUITE_ID};
@@ -167,7 +167,7 @@ pub(super) fn read_u32_be(bytes: &[u8], pos: &mut usize) -> Result<u32, BlockErr
     Ok(u32::from_be_bytes(arr))
 }
 
-pub(super) fn read_u64_be(bytes: &[u8], pos: &mut usize) -> Result<u64, BlockError> {
+fn read_u64_be(bytes: &[u8], pos: &mut usize) -> Result<u64, BlockError> {
     let arr = read_array::<8>(bytes, pos)?;
     Ok(u64::from_be_bytes(arr))
 }
