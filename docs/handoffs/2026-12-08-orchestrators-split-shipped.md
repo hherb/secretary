@@ -12,20 +12,21 @@ code" comments on #563 and on #688 (its duplicate); local branch
 | SHA | What |
 |---|---|
 | `8a9c2c62` | #809: `vault/orchestrators.rs` (3011 lines) split into `vault/orchestrators/`, plus citation updates. |
-| next commit | ROADMAP entry and this handoff. |
+| `ff068967` | ROADMAP entry and this handoff. |
+| next commit | `/finalcheck` review fixes: comments only. These cover the `share.rs` "step 7 below" pointer, the `mod.rs`/`resign.rs`/`tests.rs` module docs, stale "§9 line 430" / "§4.2 line 205" / `card.rs::verify_self` citations, `conflict.rs`'s "private `tick_clock`", revoke's recipient lookup added to the side-channel memo, and the citations re-anchored after those edits moved lines. |
 
 **#809.** Layout, by role:
 
 | File | Lines | Holds |
 |---|---|---|
-| `orchestrators/mod.rs` | 140 | module doc (with a new "Layout" section), filenames and subdirectories, `format_uuid_hyphenated`, re-exports |
+| `orchestrators/mod.rs` | 144 | module doc (with a new "Layout" section), filenames and subdirectories (bar `TRASH_SUBDIR`, in `trash.rs`), `format_uuid_hyphenated`, re-exports |
 | `orchestrators/create.rs` | 277 | `create_vault`, `ensure_empty_directory`, `build_owner_card_from_bundle` |
 | `orchestrators/open.rs` | 283 | `Unlocker`, `OpenVault`, `unlock_vault_identity`, `open_vault`, `read_vault_manifest`, `read_vault_manifest_full` |
 | `orchestrators/verify.rs` | 313 | `verify_block_fingerprints`, `read_verified_block_file` (now `pub(super)`), `read_and_verify_manifest`, `ensure_not_rollback` |
-| `orchestrators/resign.rs` | 127 | `tick_clock`, `resign_and_write_manifest` |
+| `orchestrators/resign.rs` | 129 | `tick_clock`, `resign_and_write_manifest` |
 | `orchestrators/save.rs` | 229 | `save_block` |
 | `orchestrators/rekey/mod.rs` | 352 | `AuthorSigner`, `BlockRekey`, `rewrite_block_with_recipients` |
-| `orchestrators/rekey/share.rs` | 288 | `share_block` |
+| `orchestrators/rekey/share.rs` | 290 | `share_block` |
 | `orchestrators/rekey/revoke.rs` | 204 | `revoke_block_recipient` |
 | `orchestrators/trash.rs` | 169 | `TRASH_SUBDIR`, `trash_block` |
 | `orchestrators/contacts.rs` | 123 | `scan_verified_contact_cards`, `resolve_recipient_uuids` |
@@ -51,9 +52,11 @@ trimmed it. Checked as a line multiset against the old file. The only
 differences: `use`/`mod` lines, new module docs, removed section banners,
 three rustfmt re-joins after the dedent, `pub(super)` on
 `read_verified_block_file`, the removed `mod orchestrator_tests {` wrapper,
-and the module doc's `VaultError` link (now `[..](super::VaultError)`, since
-`mod.rs` no longer imports it). Every "above"/"below" comment still points
-within its own function or file.
+the module doc's two `VaultError` links (now `[..](super::VaultError)`,
+since `mod.rs` no longer imports it), and the three `open.rs` doc links
+below. One "below" did not survive: `share.rs`'s step-4 comment pointed at
+"step 7 below", which lives in `rekey/mod.rs` (it was already wrong on
+main, where the engine sat above `share_block`); the review fix names it.
 
 **Rustdoc trap hit:** three links in `open.rs` (`manifest::decode_manifest_file`,
 `decrypt_manifest_body`, `is_rollback`) relied on an import only the doc
@@ -62,8 +65,8 @@ text used; they now say `crate::vault::manifest::…`.
 Citations updated, each re-checked against the line it now names:
 CLAUDE.md (three: `open.rs::open_vault`, `verify.rs::read_verified_block_file`,
 "the five writers in `orchestrators/`"), the payload-guard allowlist
-(three comment rows: `create.rs:35,48`, `restore.rs:241,251,282,290`,
-`mod.rs:129`), the memory-hygiene memo (rows 5 and 6; row 6 named
+(one data row, `create.rs:35,48`, and two comment blocks,
+`restore.rs:241,251,282,290` and `mod.rs:133`), the memory-hygiene memo (rows 5 and 6; row 6 named
 `share_block`, though the stack copy has lived in
 `rewrite_block_with_recipients` since #377), the side-channel memo (§4's
 three bullets; all four old line numbers were already stale and were
@@ -130,8 +133,8 @@ README.md needed no change. ROADMAP has the entry.
   first event plus an empty drain, not the late watch registration #616
   assumes. The fix that suggests is looping `poll` until a deadline. Not
   done here (out of scope).
-- `core/src/vault/conflict.rs:146` calls `tick_clock` "private"; it is
-  `pub(crate)` (and was before this split). Prose only, left alone.
+- Fixed in the review round: `core/src/vault/conflict.rs` called
+  `tick_clock` "private" in two doc comments; it is `pub(crate)`.
 - Carried over: the remote branch
   `origin/fix/802-dalek-curve25519-advisory` still exists;
   `scripts/ci_wiring/rules.py`'s two ruff findings (TRY004, I001; not a

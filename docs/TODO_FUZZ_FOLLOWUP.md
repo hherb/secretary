@@ -72,7 +72,7 @@ Outcome:
    defense-in-depth.
 2. While reading the `contact_card` decoder during triage, a real
    peer-supplied DoS surface was found: `display_name` was unbounded
-   variable-length CBOR text, and the orchestrator at
+   variable-length CBOR text, and the orchestrator helpers at
    [core/src/vault/orchestrators/contacts.rs](../core/src/vault/orchestrators/contacts.rs)
    reads contact-card bytes off disk where any of those files could
    have been written by a sync peer. A hostile peer's card with a

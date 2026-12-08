@@ -151,8 +151,8 @@ pub fn create_vault(
 
     // Step 3: re-parse vault.toml to recover `vault_uuid` and the
     // 32-byte Argon2id `salt`. Both are needed for the manifest's
-    // `kdf_params` mirror (§4.2 line 205) and the manifest header
-    // (§4.1). We do not thread these through `CreatedVault`'s API to
+    // `kdf_params` mirror (§4.2) and the manifest header (§4.1). We
+    // do not thread these through `CreatedVault`'s API to
     // keep that struct's surface stable across PR-B; parsing the
     // 8-field TOML once is cheap. Any malformed-TOML failure here is
     // a bug in `unlock::create_vault`, not user input — but using the

@@ -72,10 +72,10 @@ use crate::vault::VaultError;
 ///   so subsequent calls chain off the new state.
 ///
 /// Atomic-write ordering matches `save_block`: block first, manifest
-/// second, mirroring `docs/vault-format.md` §9 line 430. A crash
-/// between leaves a fresh block whose recipients exceed the manifest's
-/// view — recoverable on next open by trimming the orphan or retrying
-/// the share.
+/// second, mirroring `docs/vault-format.md` §9. A crash between leaves
+/// a fresh block whose recipients exceed the manifest's view —
+/// recoverable on next open by trimming the orphan or retrying the
+/// share.
 ///
 /// Parameter notes:
 ///
@@ -170,10 +170,11 @@ pub fn share_block(
         });
     }
 
-    // Step 4: PR-B single-owner restriction. The decrypt path at step
-    // 7 below uses `open.identity.{x25519_sk, ml_kem_768_sk}` as the
-    // reader-side decap material while passing `author_fp` as the
-    // reader-side fingerprint into `decrypt_block`. That pairing is
+    // Step 4: PR-B single-owner restriction. The decrypt at step 7 of
+    // `rewrite_block_with_recipients` (`rekey/mod.rs`) uses
+    // `open.identity.{x25519_sk, ml_kem_768_sk}` as the reader-side
+    // decap material while passing `author_fp` as the reader-side
+    // fingerprint into `decrypt_block`. That pairing is
     // sound only when the calling owner IS the author. A mismatched
     // (open.identity, author_card) tuple would yield a cryptic
     // KemError or AeadFailure deep in the decrypt path; surfacing
@@ -183,8 +184,9 @@ pub fn share_block(
     // author-recipient → mint a fresh authored block under the caller's
     // own identity) is a future PR that lifts this restriction. When
     // that PR lands, the reader-side fingerprint passed into
-    // `decrypt_block` at step 7 must change from `author_fp` to the
-    // calling owner's fingerprint (the fingerprint of `open.owner_card`),
+    // `decrypt_block` at that step 7 must change from `author_fp` to
+    // the calling owner's fingerprint (the fingerprint of
+    // `open.owner_card`),
     // and this `contact_uuid == user_uuid` guard must be replaced with a
     // path-selector argument distinguishing "extend recipients in place"
     // (current behaviour) from "fork into a new authored block" (new

@@ -1,5 +1,7 @@
-//! The two steps every mutating orchestrator ends with: tick a vector clock,
-//! then re-sign and atomically write the manifest.
+//! The tick-then-re-sign sequence the manifest writers share: tick a
+//! vector clock, then re-sign and atomically write the manifest. Save,
+//! trash, restore, purge and repair use both helpers; the re-key engine
+//! (`rekey/mod.rs`) ticks with [`tick_clock`] but re-signs inline.
 
 use std::path::Path;
 

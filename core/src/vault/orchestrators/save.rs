@@ -23,8 +23,8 @@ use crate::vault::{BlockEntry, BlockHeader, BlockPlaintext, RecipientPublicKeys,
 /// Updates the in-memory `OpenVault.manifest` and `OpenVault.manifest_file`,
 /// then re-writes both `blocks/<uuid>.cbor.enc` and `manifest.cbor.enc`
 /// atomically. The block file is written FIRST and the manifest SECOND
-/// (`docs/vault-format.md` §9 line 430): a crash between leaves a fresh
-/// orphan block plus a stale manifest — recoverable on next open by either
+/// (`docs/vault-format.md` §9): a crash between leaves a fresh orphan
+/// block plus a stale manifest — recoverable on next open by either
 /// retrying the save or trimming the orphan.
 ///
 /// Recipients are public-key holders who can decrypt the block. The

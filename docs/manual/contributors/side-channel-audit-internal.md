@@ -246,10 +246,12 @@ constant-time arithmetic per dalek's documented invariants) and
   `author_fp != block_file.author_fingerprint` cross-check before a
   re-key; mirrored in `revoke_block_recipient` at
   [rekey/revoke.rs#L105](../../../core/src/vault/orchestrators/rekey/revoke.rs#L105).
-- [core/src/vault/orchestrators/rekey/share.rs#L217](../../../core/src/vault/orchestrators/rekey/share.rs#L217),
-  [#L249](../../../core/src/vault/orchestrators/rekey/share.rs#L249) —
+- [core/src/vault/orchestrators/rekey/share.rs#L219](../../../core/src/vault/orchestrators/rekey/share.rs#L219),
+  [#L251](../../../core/src/vault/orchestrators/rekey/share.rs#L251) —
   recipient-table lookup `.any(|w| w.recipient_fingerprint == ...)`
-  and `.find(|(fp, _)| *fp == wrap.recipient_fingerprint)`.
+  and `.find(|(fp, _)| *fp == wrap.recipient_fingerprint)`; the
+  `.find` is mirrored in `revoke_block_recipient` at
+  [rekey/revoke.rs#L151](../../../core/src/vault/orchestrators/rekey/revoke.rs#L151).
 - [core/src/vault/block/seal.rs#L267](../../../core/src/vault/block/seal.rs#L267) —
   `block.author_fingerprint != sender_card_fingerprint` cross-check.
 - [core/src/vault/block/seal.rs#L293](../../../core/src/vault/block/seal.rs#L293) —

@@ -338,7 +338,7 @@ fn rewrite_block_with_recipients(
     let manifest_bytes = manifest::encode_manifest_file(&new_manifest_file)?;
 
     // Step 17: atomic-write manifest (block-first → manifest-second
-    // ordering matches save_block + §9 line 430).
+    // ordering matches save_block + §9).
     let manifest_path = folder.join(MANIFEST_FILENAME);
     io::write_atomic(&manifest_path, &manifest_bytes).map_err(|e| VaultError::Io {
         context: "failed to write manifest.cbor.enc after block re-key",

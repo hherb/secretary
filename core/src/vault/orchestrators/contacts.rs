@@ -58,8 +58,8 @@ pub(crate) fn scan_verified_contact_cards(folder: &Path) -> Result<Vec<ContactCa
             // the card's `contact_uuid` for the manifest's recipient
             // table. `from_canonical_cbor` only parses; it does not
             // verify the embedded Ed25519 ∧ ML-DSA-65 self-signature
-            // (see card.rs::verify_self). Without this check, an
-            // attacker with write access to `contacts/` could plant a
+            // (see `identity/card`'s `verify_self`). Without this check,
+            // an attacker with write access to `contacts/` could plant a
             // forged card matching a wrap's fingerprint and mint a
             // `contact_uuid` of their choice into the manifest. The
             // block plaintext is still gated by the §6.1 hybrid

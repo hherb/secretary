@@ -1,7 +1,7 @@
-//! Crate-internal smoke tests for the orchestrator's helpers.
-//! End-to-end coverage lives in `core/tests/create_vault.rs` —
-//! these tests pin the helper invariants that don't need a real
-//! filesystem to exercise.
+//! Crate-internal unit tests for `format_uuid_hyphenated`,
+//! `verify_block_fingerprints` and the `Unlocker::DeviceSecret` open
+//! path; the filesystem tests run against a tempdir copy of
+//! `golden_vault_001`.
 
 use std::path::{Path, PathBuf};
 
@@ -38,10 +38,10 @@ fn format_uuid_hyphenated_known_pattern() {
 // ------------------------------------------------------------------
 //
 // These tests exercise the read-time fingerprint check that
-// `open_vault` will call (Task 5) to detect partial-commit
-// corruption. We materialise the `golden_vault_001` fixture into a
-// tempdir per test so the corruption test can mutate block files
-// without affecting the on-disk reference vector.
+// `open_vault` runs (through `session_state`) to detect
+// partial-commit corruption. We materialise the `golden_vault_001`
+// fixture into a tempdir per test so the corruption test can mutate
+// block files without affecting the on-disk reference vector.
 
 /// Materialise `core/tests/data/golden_vault_001` into a tempdir,
 /// open it, and return `(folder, _tmp_guard, manifest)`.

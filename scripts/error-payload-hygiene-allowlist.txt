@@ -290,7 +290,7 @@ ffi/secretary-ffi-bridge/src/error/detail.rs	E4	impl GatedDetail for secretary_c
 #   `VaultError` (remapping `MissingRecipientCard`) — all three core-gated,
 #   already scanned by this same guard; :247 passes a `Vec<String>` built by
 #   mapping `[u8; 16]` recipient UUIDs through `format_uuid_hyphenated`
-#   (core/src/vault/orchestrators/mod.rs:129 — hex digits and hyphens only, no
+#   (core/src/vault/orchestrators/mod.rs:133 — hex digits and hyphens only, no
 #   lookup into any secret or plaintext table). orchestration.rs's 3 sites —
 #   MISSING from this file's account until this correction — pass a fixed
 #   string literal (:458) or the same `format_uuid_hyphenated`-mapped

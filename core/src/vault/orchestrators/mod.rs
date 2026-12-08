@@ -1,8 +1,9 @@
-//! PR-B orchestrators (`create_vault`, `open_vault`, `save_block`, `share_block`).
+//! The vault orchestrators: create, open, save, share, revoke, trash and
+//! restore.
 //!
 //! These functions compose `unlock::*`, `manifest::*`, `block::*`,
-//! `identity::card::*`, and `vault::io::*` into the four user-visible
-//! vault operations. They are the only place inside the crate where:
+//! `identity::card::*`, and `vault::io::*` into the user-visible vault
+//! operations. They are the only place inside the crate where:
 //!   1. Multiple lower-layer steps are sequenced under a single error
 //!      type ([`VaultError`](super::VaultError)); and
 //!   2. Disk I/O happens in support of the format. Unit-level pure
@@ -14,18 +15,21 @@
 //! inherited from [`super::io::write_atomic`].
 //!
 //! Split out of `vault/mod.rs` per the review on PR #5: keeping the
-//! orchestrator surface in its own file lets `mod.rs` stay focused on
-//! module wiring and the [`VaultError`](super::VaultError) umbrella.
+//! orchestrator surface in its own module lets `vault/mod.rs` stay
+//! focused on module wiring and the [`VaultError`](super::VaultError)
+//! umbrella.
 //!
 //! ## Layout (#809)
 //!
 //! This file holds the on-disk names (filenames, subdirectories, the
-//! block-file extension), [`format_uuid_hyphenated`], and the re-exports.
-//! The orchestrators live one per role:
+//! block-file extension; `TRASH_SUBDIR` is in `trash.rs`),
+//! [`format_uuid_hyphenated`], and the re-exports. The orchestrators
+//! live one per role:
 //!
 //! - `create.rs`: [`create_vault`].
-//! - `open.rs`: [`Unlocker`], [`OpenVault`], [`open_vault`] and the
-//!   read-only manifest readers.
+//! - `open.rs`: [`Unlocker`], [`OpenVault`], [`open_vault`], the
+//!   read-only manifest readers, and [`unlock_vault_identity`], which
+//!   repair also uses.
 //! - `verify.rs`: block fingerprints, manifest verification, the §10
 //!   rollback refusal, and the VL-2 `read_verified_block_file`.
 //! - `resign.rs`: [`tick_clock`] and [`resign_and_write_manifest`].
