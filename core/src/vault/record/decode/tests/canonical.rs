@@ -1,4 +1,5 @@
-//! Decoder tests: strict canonical-input rejection.
+//! Decoder tests: strict canonical-input rejection and the decode-path wipe
+//! checks.
 
 use crate::vault::record::test_support::*;
 use crate::vault::record::*;

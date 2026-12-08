@@ -92,7 +92,7 @@ pub fn decode(bytes: &[u8]) -> Result<Record, RecordError> {
 // `From<CanonicalError> for RecordError` impl in `error.rs` for how its
 // `FloatRejected` / `TagRejected` errors map back to the record-layer
 // variants without changing the public surface. The byte-walk projection
-// (formerly this module's private `walk_fault_to_record_error`) now lives
+// (formerly the `record` module's private `walk_fault_to_record_error`) now lives
 // in `canonical::walk::walk_first_item_checked`, which routes through the
 // same `From` impl — see `decode`'s call site above.
 

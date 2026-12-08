@@ -878,9 +878,9 @@ now says **a default value is written by omission**. Load-bearing:
   `RecursionLimit`, under the same token. Those 49 were the pre-#667 WALK's
   own faults, a truncation or bad head later in byte order than the 257th
   level, not ciborium's: `record::decode` runs `walk_first_item` BEFORE the
-  ciborium parse (`core/src/vault/record/decode.rs`), so a fault the walk found was
-  always reported first -- ciborium never ran on them at all, which is the
-  conclusive reason. Its `Io` always carries `offset: None` (`classify_de`)
+  ciborium parse (`core/src/vault/record/decode.rs`), so a fault the walk
+  found was always reported first -- ciborium never ran on them at all,
+  which is the conclusive reason. Its `Io` always carries `offset: None` (`classify_de`)
   where these carried `Some(..)`, corroborating it for the `Io` inputs only.
 - **Python HAD one traversal and two entry points; since #641/#691 it has
   ONE entry point, `walk_body`, and `reject_excessive_nesting` no longer

@@ -81,8 +81,9 @@ def section_record_unknown_subtree_canonicality() -> tuple[bool, list[str]]:
     # One splice closure serves both sites only because both needles are the
     # same width. The Rust ground-truth twin asserts this
     # (`assert_eq!(RECORD_BASE.len(), FIELD_BASE.len())` in
-    # `core/src/vault/record/tests/forward_compat.rs`); assert it here too so the hardcoded width
-    # below cannot drift from the needles it is meant to match (#595).
+    # `core/src/vault/record/tests/forward_compat.rs`); assert it here too so
+    # the hardcoded width below cannot drift from the needles it is meant to
+    # match (#595).
     assert len(record_base) == len(field_base), (
         "both needles must be the same width, or one splice closure cannot "
         "serve both sites"

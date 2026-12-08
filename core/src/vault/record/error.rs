@@ -81,7 +81,8 @@ pub enum RecordError {
     /// byte-identically. (An earlier version of this sentence said
     /// duplicate keys "sort adjacently", which describes a sort that does
     /// not occur; the ordered-`Vec` property is the real mechanism, and is
-    /// the one `manifest/decode/mod.rs` and `decode/tests.rs` state.)
+    /// the one `manifest/decode/mod.rs` and `manifest/decode/tests.rs`
+    /// state.)
     ///
     /// Carries the map LEVEL and the offending entry's ordinal, never the
     /// key itself: at the `"fields"` level the key is a decrypted user field
@@ -186,7 +187,8 @@ pub enum RecordError {
 /// because `CanonicalError::CapacityBoundExceeded` did not exist before
 /// this module did (see its doc). `RecordError` is not `#[non_exhaustive]`,
 /// so this is a real, compiler-checked surface change, not a documentation
-/// gap: `manifest.rs`'s `record_error_to_cbor_fault` — an exhaustive match
+/// gap: `manifest/decode/extract.rs`'s `record_error_to_cbor_fault` (in
+/// `manifest.rs` until #564) — an exhaustive match
 /// over every `RecordError` variant with no wildcard, by design — needed
 /// (and got) a matching arm added in the same commit that added this
 /// variant.

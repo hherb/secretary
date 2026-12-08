@@ -22,7 +22,7 @@ was already gone).
 | `record/error.rs` | 205 | `RecordError`, `From<CanonicalError>` |
 | `record/encode.rs` | 149 | `encode`, `record_to_canonical`, `field_to_canonical` |
 | `record/decode.rs` | 436 | `decode`, `decode_value`, `parse_record_map`, `parse_field_map`, `take_*` |
-| `record/test_support/mod.rs` | 273 | construction and raw-CBOR helpers, the retained #547 owned-encoder oracle (`#[cfg(test)]`) |
+| `record/test_support/mod.rs` | 274 | construction and raw-CBOR helpers, the retained #547 owned-encoder oracle (`#[cfg(test)]`) |
 | `record/test_support/random.rs` | 229 | `TombstoneState`, `random_record` (re-exported for `block.rs`'s tests) |
 | `record/encode/tests.rs` | 108 | 3 tests: oracle byte-identity, #586 duplicate-key pair |
 | `record/decode/tests.rs` | 328 | 14 tests: absent-vs-default, schema rejections |
@@ -56,6 +56,21 @@ sites, the `RecordFieldValue` link, the encode-path link; its as-of-writing
 `conformance_lib/sections/record_canonicality.py`. "Above"/"below"
 pointers that crossed a file boundary now name the file. Prose shorthand
 `record.rs` in comments, historical plans/specs and handoffs was left.
+
+**PR review fixes (finalcheck), comments and docs only:**
+
+- `rule_tokens/mod.rs` no longer calls `record.rs` "over 3,000 lines".
+- The `items_after_test_module` reason for the re-export's placement in
+  `record/mod.rs` is gone. The lint fires only on an inline test module,
+  measured on a throwaway crate.
+- Pointers that lost their referent in the move are fixed:
+  - `error.rs`: `manifest/decode/tests.rs`, and `manifest.rs`'s function
+    is now in `manifest/decode/extract.rs`
+  - `test_support/mod.rs`, `random.rs`, `decode.rs:96`
+- The memo citation is now `record/mod.rs:223-229` (it was one line off),
+  and its encode-path claim is marked historical.
+- The payload guard N12 label now cites `vault/record/error.rs:57`.
+- Over-wide edited lines are reflowed.
 
 **Gates** (by exit code):
 

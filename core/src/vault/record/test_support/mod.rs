@@ -7,12 +7,12 @@ mod random;
 pub(crate) use random::{random_record, TombstoneState};
 
 // `canonical_sort_entries` / `encode_canonical_map` have no production
-// caller left in the `record` module after #547 Task 4 (NOT `block.rs` either, as
-// of #547 Task 5, which gave that file the same treatment this one got
-// in Task 4 — which is why both stay `pub` on `crate::vault::canonical`
-// rather than being deleted). Both still have real production callers
-// elsewhere in the crate, so their non-dead-code status does not
-// depend on the `pub` path or on this test module. Per ruling R11: an
+// caller left in the `record` module after #547 Task 4 (NOT `block.rs`
+// either, as of #547 Task 5, which gave that file the same treatment the
+// `record` module got in Task 4 — which is why both stay `pub` on
+// `crate::vault::canonical` rather than being deleted). Both still have real
+// production callers elsewhere in the crate, so their non-dead-code status
+// does not depend on the `pub` path or on these test fixtures. Per ruling R11: an
 // enumeration of the specific call sites is deliberately not kept
 // here — it is a cached `grep` result, invalidated by any future task,
 // and nothing checks it; it has been written wrong more than once. Read

@@ -11,11 +11,12 @@ use crate::vault::record::*;
 /// unconstructible by a caller of `random_record` rather than merely
 /// undocumented.
 ///
-/// `pub(crate)`, re-exported from `record/mod.rs` (#547 Task 5 fix round 1): a caller
-/// needs to name these variants to drive [`random_record`], and
-/// `block.rs`'s own differential test is exactly that caller — see the
-/// re-export's doc for why widening this (same-crate, `#[cfg(test)]`
-/// only) is safe.
+/// `pub(crate)`, re-exported through `test_support/mod.rs` and then
+/// `record/mod.rs` (#547 Task 5 fix round 1): a caller needs to name these
+/// variants to drive [`random_record`], and `block.rs`'s own differential
+/// test is exactly that caller — see the comment on the `record/mod.rs`
+/// re-export for why widening this (same-crate, `#[cfg(test)]` only) is
+/// safe.
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum TombstoneState {
     /// Never tombstoned: `tombstone == false`, `tombstoned_at_ms == 0`
@@ -61,13 +62,13 @@ pub(crate) enum TombstoneState {
 /// `secret_panic_safety.rs`'s `getrandom_fill` for the same
 /// already-documented substitution.
 ///
-/// `pub(crate)`, re-exported from `record/mod.rs` (#547 Task 5 fix round 1): originally
-/// `block.rs`'s own differential test duplicated a much smaller,
-/// ASCII-only local generator rather than reuse this one, on the theory
-/// that "record.rs's fixture already covers record-level edge cases
-/// exhaustively." Review caught the category error — that duplicate
-/// compared *parse-then-reserialize* against *inline embedding*, a
-/// different transformation from the one THIS fixture is built to
+/// `pub(crate)`, re-exported through `test_support/mod.rs` and then
+/// `record/mod.rs` (#547 Task 5 fix round 1): originally `block.rs`'s own
+/// differential test duplicated a much smaller, ASCII-only local generator
+/// rather than reuse this one, on the theory that "record.rs's fixture
+/// already covers record-level edge cases exhaustively." Review caught the
+/// category error — that duplicate compared *parse-then-reserialize*
+/// against *inline embedding*, a different transformation from the one THIS fixture is built to
 /// stress (`record_to_canonical` vs. the owned encoder), so this
 /// fixture's adversarial properties (the byte-length-vs-char-count
 /// multi-byte key pair, the 23/24-byte boundary pair, unknowns, tags,
