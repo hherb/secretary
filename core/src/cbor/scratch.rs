@@ -188,9 +188,9 @@ impl Drop for CborScratch {
 /// wired in the first ones. `grep -rn "cbor::from_secret_reader(" core/src`
 /// now shows five production call sites routed through this function
 /// (`unlock/bundle.rs`, `vault/block.rs`, `vault/manifest/decode/mod.rs`,
-/// `vault/record.rs` x2) — the grep itself returns six rows, the sixth
-/// being this very doc comment, so count call sites rather than rows. It
-/// was SIX production sites until #569 path 2 deleted
+/// `vault/record/{mod,decode}.rs`) — the grep itself returns six rows, the
+/// sixth being this very doc comment, so count call sites rather than rows.
+/// It was SIX production sites until #569 path 2 deleted
 /// `manifest::encode::unknown_value_inner`, whose encode-side re-parse was
 /// the manifest module's second — note that's a grep for the NEW call, not the old
 /// `ciborium::de::from_reader` one: none of the five spell that anymore, so

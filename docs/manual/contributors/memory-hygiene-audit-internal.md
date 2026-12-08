@@ -1070,7 +1070,7 @@ grepping every production (non-`#[cfg(test)]`) call site of
 
 | Root | Call site | Direction |
 |---|---|---|
-| `record.rs` | `record::decode` (`record.rs:683`) | decode |
+| `record/` | `record::decode` (`record/decode.rs:37`) | decode |
 | `block.rs` | `block::decode_plaintext` (`block.rs:1061`) | decode |
 | `unlock/bundle.rs` | `IdentityBundle::from_canonical_cbor` (`bundle.rs:398`, `SecretEntries`) | decode |
 | `manifest/` | `decode_manifest` (`manifest/decode/mod.rs`) | decode |
@@ -1106,7 +1106,7 @@ secret_tree/` returns **ten** rows on the committed tree, not four — the
 four production sites in the table above, one test-fixture call
 (`bundle.rs:1091`, `wipe_fixture()`, inside `#[cfg(test)] mod tests`), and
 five doc-comment mentions (`bundle.rs:1175`, `block.rs:2983`,
-`record.rs:2355`, `record.rs:2369`,
+`record/decode/tests/canonical.rs:282`, `:296`,
 `manifest/decode/tests.rs`,
 `decode_manifest_wipes_its_parsed_tree_on_an_early_return`). Anchored to the
 shape a real construction site actually has — every production call binds
@@ -1454,9 +1454,10 @@ it was judged out of this slice's scope rather than because it was missed:
 - **`UnknownValue` has no `Zeroize` impl**
   (`#[derive(Debug, Clone, PartialEq)]` only). Every clone made of a
   `Value` before wrapping it in `UnknownValue` — `record.rs`'s direct
-  `UnknownValue(v.clone())` (it owns the type, so it constructs directly;
-  `record.rs:753`, `:878`), and `block.rs`'s and the manifest decoder's
-  serialise-then-reparse round trip through `value_to_unknown` (neither
+  `UnknownValue(v.clone())` (it owns the type, so it constructs
+  directly; `record/decode.rs:222`, `:347`), and `block.rs`'s and the
+  manifest decoder's serialise-then-reparse round trip through
+  `value_to_unknown` (neither
   owns `UnknownValue`'s private field; the manifest ENCODE side's
   `unknown_value_inner`, once named here as a third, was deleted by #569
   path 2) — escapes the enclosing `SecretValueTree` uncovered, by design of the
@@ -1844,7 +1845,7 @@ discussion. It was picked up in a follow-up pass while the FFI
 surface had not yet shipped, which kept the cost of the public-API
 change low.
 
-[core/src/vault/record.rs:407-413](../../../core/src/vault/record.rs#L407-L413)
+[core/src/vault/record/mod.rs:223-229](../../../core/src/vault/record/mod.rs#L223-L229)
 now reads:
 
 ```rust
@@ -1885,10 +1886,12 @@ What changed for callers:
 
 What is *not* covered (residual exposure on the codec boundary):
 
-The encode path in
-[core/src/vault/record.rs](../../../core/src/vault/record.rs) calls
-`s.expose().to_owned()` / `b.expose().to_vec()` to copy the secret
-bytes into a `ciborium::Value::{Text, Bytes}` before serialization.
+As of this section's writing (since closed by #547; see "Resolved:
+canonical-CBOR codec-boundary residue" above, and
+[core/src/vault/record/encode.rs](../../../core/src/vault/record/encode.rs),
+which now borrows), the encode path called `s.expose().to_owned()` /
+`b.expose().to_vec()` to copy the secret bytes into a
+`ciborium::Value::{Text, Bytes}` before serialization.
 `ciborium::Value` is **not** zeroize-on-drop, and the plaintext CBOR
 buffer produced by `encode_canonical_map` is a plain `Vec<u8>`.
 Symmetrically, on the decode path the inner `String` / `Vec<u8>`

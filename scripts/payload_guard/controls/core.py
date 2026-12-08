@@ -851,7 +851,7 @@ NEGATIVE_CONTROLS: list[tuple[str, str]] = [
         "N12 a placeholder capturing a real module-level `const` is "
         "data-free by definition — compile-time evaluated, so it cannot "
         "carry runtime content regardless of its declared type (the live "
-        "vault/record.rs:155 shape: one placeholder is a genuine field, "
+        "vault/record/error.rs:57 shape: one placeholder is a genuine field, "
         "the other is a const)",
         '''
         pub const RECORD_UUID_LEN: usize = 16;
