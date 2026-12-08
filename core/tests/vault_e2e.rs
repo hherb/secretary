@@ -18,9 +18,9 @@
 //!    error for a header whose declared `vector_clock_count` exceeds
 //!    the trailing-byte budget. Proves the §6.1 count field is bound
 //!    against actual entry bytes at decode time. Note:
-//!    [`BlockError::VectorClockCountMismatch`] (block.rs:779) is
-//!    structurally unreachable from external bytes — it's a
-//!    defence-in-depth check on an internal invariant (the loop body
+//!    [`BlockError::VectorClockCountMismatch`] (`block/header.rs`,
+//!    `decode_header`) is structurally unreachable from external bytes —
+//!    it's a defence-in-depth check on an internal invariant (the loop body
 //!    drives both sides of the equality). The user-facing rejection
 //!    for "declared count exceeds available bytes" is
 //!    [`BlockError::Truncated`], which is what we pin here.
@@ -82,11 +82,12 @@ fn vector_clock_duplicate_device_rejected() {
     // Two vector_clock entries with IDENTICAL device_uuid. They are
     // already "sorted" (equal entries are non-strict-ascending), so the
     // decoder reaches the windows() walk that distinguishes Equal from
-    // Less and emits VectorClockDuplicateDevice (block.rs:793).
+    // Less and emits VectorClockDuplicateDevice (`block/header.rs`,
+    // `decode_header`).
     //
     // We hand-assemble because encode_header rejects duplicates before
-    // emission (block.rs:671) — the encoder's own dedup check is a
-    // separate gate that we cannot use here.
+    // emission (`block/header.rs`, `encode_header`) — the encoder's own
+    // dedup check is a separate gate that we cannot use here.
     let mut bytes = header_prefix_with_count(2);
     // Entry #1: device_uuid = 0x33.., counter = 1
     bytes.extend_from_slice(&[0x33; 16]);
@@ -111,17 +112,18 @@ fn vector_clock_duplicate_device_rejected() {
 fn vector_clock_count_truncated_rejected() {
     // Header declares 2 entries (48 bytes) but only 1 entry's worth of
     // bytes (24) follows. The decoder's truncation guard
-    // (block.rs:758-764) trips before any per-entry parse: it computes
-    // `needed = count * 24`, checks `available = bytes.len() - pos`,
-    // and emits `Truncated { needed: 48, got: 24 }` when the budget
-    // is short.
+    // (`block/header.rs`, `decode_header`) trips before any per-entry
+    // parse: it computes `needed = count * 24`, checks
+    // `available = bytes.len() - pos`, and emits
+    // `Truncated { needed: 48, got: 24 }` when the budget is short.
     //
     // The §6.1 invariant "declared count matches actual entries" is
     // also tracked by `BlockError::VectorClockCountMismatch`
-    // (block.rs:779), but that variant is *defence-in-depth* on an
-    // internal invariant (the loop body drives both sides of the
-    // equality check) and cannot be reached from external bytes. The
-    // dispositive external error is `Truncated`, which is what we pin.
+    // (`block/header.rs`, `decode_header`), but that variant is
+    // *defence-in-depth* on an internal invariant (the loop body drives
+    // both sides of the equality check) and cannot be reached from
+    // external bytes. The dispositive external error is `Truncated`,
+    // which is what we pin.
     let mut bytes = header_prefix_with_count(2);
     bytes.extend_from_slice(&[0x33; 16]);
     bytes.extend_from_slice(&1u64.to_be_bytes());

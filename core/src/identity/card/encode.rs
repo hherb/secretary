@@ -59,7 +59,7 @@ impl ContactCard {
     /// byte-identical output — see the `pk_bundle_matches_card_subset`
     /// test.
     ///
-    /// Existing call sites under `core/src/vault/block.rs` smoke tests,
+    /// Existing call sites under `core/src/vault/block/`'s smoke tests,
     /// `core/tests/vault.rs::pk_bundle_for`, and `core/tests/proptest.rs`
     /// currently form `pk_bundle` by raw byte-concat in the same field
     /// order. Migrating those to this method is a follow-up commit; the

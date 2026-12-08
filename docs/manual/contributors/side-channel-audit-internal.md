@@ -250,15 +250,15 @@ constant-time arithmetic per dalek's documented invariants) and
   [#L1310](../../../core/src/vault/orchestrators.rs#L1310) —
   recipient-table lookup `.any(|w| w.recipient_fingerprint == ...)`
   and `.find(|(fp, _)| *fp == wrap.recipient_fingerprint)`.
-- [core/src/vault/block.rs#L1747](../../../core/src/vault/block.rs#L1747) —
+- [core/src/vault/block/seal.rs#L267](../../../core/src/vault/block/seal.rs#L267) —
   `block.author_fingerprint != sender_card_fingerprint` cross-check.
-- [core/src/vault/block.rs#L1773](../../../core/src/vault/block.rs#L1773) —
+- [core/src/vault/block/seal.rs#L293](../../../core/src/vault/block/seal.rs#L293) —
   reader entry lookup
   `.find(|r| &r.recipient_fingerprint == reader_card_fingerprint)`.
 - Duplicate-fingerprint well-formedness check on adjacent sorted
   entries — see the `duplicate recipient fingerprint in recipient
   table` error class and the surrounding well-formedness code in
-  [core/src/vault/block.rs](../../../core/src/vault/block.rs).
+  [core/src/vault/block/header.rs](../../../core/src/vault/block/header.rs).
 - Sync orchestration cross-checks (added in C.1.1a, post-audit):
   [core/src/sync/ingest.rs](../../../core/src/sync/ingest.rs) (block
   siblings) and

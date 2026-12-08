@@ -162,8 +162,8 @@ pattern used elsewhere in the crate
 | 4 | `core/src/unlock/mod.rs::open_with_recovery` | `ibk_arr: [u8; 32]` after `Sensitive::new(ibk_arr)` | `ibk_arr.zeroize()` |
 | 5 | `core/src/vault/orchestrators.rs::save_block` | author Ed25519 SK temp `*expose()` | bind to `ed_sk_bytes`, zeroize after move |
 | 6 | `core/src/vault/orchestrators.rs::share_block` | reader X25519 SK temp `*expose()` | bind to `x_sk_bytes`, zeroize after move |
-| 7 | `core/src/vault/block.rs::encrypt_block` | BCK key temp `*bck.expose()` | bind to `bck_key_bytes`, zeroize after move |
-| 8 | `core/src/vault/block.rs::decrypt_block` | BCK key temp `*bck.expose()` | bind to `bck_key_bytes`, zeroize after move |
+| 7 | `core/src/vault/block/seal.rs::encrypt_block` | BCK key temp `*bck.expose()` | bind to `bck_key_bytes`, zeroize after move |
+| 8 | `core/src/vault/block/seal.rs::decrypt_block` | BCK key temp `*bck.expose()` | bind to `bck_key_bytes`, zeroize after move |
 | 9 | `core/src/crypto/kem.rs::encap` | X25519 shared-secret bytes from `ss_x_raw.to_bytes()` | bind to `ss_x_bytes`, zeroize after move |
 | 10 | `core/src/crypto/kem.rs::decap` | X25519 shared-secret bytes + recipient SK deref-copy | bind both, zeroize each after move |
 | 11 | `core/src/unlock/mnemonic.rs::generate` | `full: [u8; 33]` from `bip.to_entropy_array()` | bind `mut`, `full.zeroize()` after copy |
@@ -1071,7 +1071,7 @@ grepping every production (non-`#[cfg(test)]`) call site of
 | Root | Call site | Direction |
 |---|---|---|
 | `record/` | `record::decode` (`record/decode.rs:37`) | decode |
-| `block.rs` | `block::decode_plaintext` (`block.rs:1061`) | decode |
+| `block/` | `block::decode_plaintext` (`block/plaintext.rs:140`) | decode |
 | `unlock/bundle.rs` | `IdentityBundle::from_canonical_cbor` (`bundle.rs:398`, `SecretEntries`) | decode |
 | `manifest/` | `decode_manifest` (`manifest/decode/mod.rs`) | decode |
 
@@ -1105,8 +1105,8 @@ does not reproduce its own claim: the bare `grep -rn
 secret_tree/` returns **ten** rows on the committed tree, not four — the
 four production sites in the table above, one test-fixture call
 (`bundle.rs:1091`, `wipe_fixture()`, inside `#[cfg(test)] mod tests`), and
-five doc-comment mentions (`bundle.rs:1175`, `block.rs:2983`,
-`record/decode/tests/canonical.rs:282`, `:296`,
+five doc-comment mentions (`bundle.rs:1175`,
+`block/plaintext/tests/decode.rs:252`, `record/decode/tests/canonical.rs:282`, `:296`,
 `manifest/decode/tests.rs`,
 `decode_manifest_wipes_its_parsed_tree_on_an_early_return`). Anchored to the
 shape a real construction site actually has — every production call binds
