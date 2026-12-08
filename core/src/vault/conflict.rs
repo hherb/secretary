@@ -143,9 +143,9 @@ pub fn clock_relation(local: &[VectorClockEntry], incoming: &[VectorClockEntry])
 ///
 /// Pure function. Does **not** apply `+1` for any "merging device" —
 /// that is the caller's (`tick_for_device` for [`merge_block`] and the
-/// sync commit, `super::orchestrators`'s private `tick_clock` for the vault
-/// writers). The merge primitive here only computes the join in the
-/// lattice of vector clocks.
+/// sync commit, `super::orchestrators`'s crate-internal `tick_clock`
+/// for the vault writers). The merge primitive here only computes the
+/// join in the lattice of vector clocks.
 ///
 /// Properties (proved by `core/tests/proptest.rs` in a subsequent
 /// commit):
@@ -936,8 +936,8 @@ pub(crate) fn conflict_to_vault_error(e: ConflictError) -> super::VaultError {
 /// result is sorted ascending by `device_uuid` to keep the §6.1
 /// wire-format invariant in the in-memory representation.
 ///
-/// Mirrors the orchestrator layer's private `tick_clock` but is pure
-/// (takes `clock` by value, returns a new `Vec`) and produces a
+/// Mirrors the orchestrator layer's crate-internal `tick_clock` but is
+/// pure (takes `clock` by value, returns a new `Vec`) and produces a
 /// layer-local error rather than `VaultError` so this module stays
 /// independent of the umbrella enum. Four callers: [`merge_block`]'s
 /// concurrent arm, `sync::prepare`'s once-per-merge N-way tick (#751), and

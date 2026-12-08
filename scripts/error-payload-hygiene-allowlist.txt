@@ -195,7 +195,7 @@ core/src/vault/mod.rs	E1	#[error("vault I/O error ({context}): {source}")]	io::E
 #     variants") is stated in its own entry below.
 # =============================================================================
 
-ffi/secretary-ffi-bridge/src/error/detail.rs	E4	impl GatedDetail for std::io::Error	CARRIER, not a fixed-format type: Display renders whatever it was built with. Core's own io::Error uses (Section 2) are OS-returned or literal-payload (path + errno, disclosed; or a fixed string with no runtime content — core/src/vault/io.rs:62, core/src/vault/orchestrators.rs:143,156). Inside ffi/secretary-ffi-bridge/src/ (this guard's own scan root) the payload argument of every io::Error::new / io::Error::other call is now itself a rule-E3 candidate (#487: the second argument of new, the first of other) — a hand-rolled format! there fails CI in the author's own PR, same as any other gated field. repair/orchestration.rs:144-149, the one site that used to hand-roll a format! embedding StateError's Display (E4-gated below) plus the state-dir path (disclosed, same class as core Section 2), now routes through detail::io_gated_with_path_and_advice — the ONLY io-minting constructor in the module. (This row named detail::io_gated_with_path / detail::io_gated until the #500 final review: #496 RETIRED that pair once this site moved off the leading-context ordering and nothing else called them, and detail.rs:340-342 records the retirement. The line citation was stale by the same edit.) That DISCHARGES this entry's former trigger — "re-review on any NEW io::Error construction site in ffi/secretary-ffi-bridge/src/" — for the in-root half: a new hand-rolled site there is now a CI failure, not a silent gap needing manual re-review. cli/src/daemon.rs:424 remains the one residual: a same-shape site outside every scan root entirely, unreachable from any gated fold, tracked by #494 (this branch closes #487; not a live exposure today, since the bridge never calls into cli/src/daemon.rs)
+ffi/secretary-ffi-bridge/src/error/detail.rs	E4	impl GatedDetail for std::io::Error	CARRIER, not a fixed-format type: Display renders whatever it was built with. Core's own io::Error uses (Section 2) are OS-returned or literal-payload (path + errno, disclosed; or a fixed string with no runtime content — core/src/vault/io.rs:62, core/src/vault/orchestrators/create.rs:35,48). Inside ffi/secretary-ffi-bridge/src/ (this guard's own scan root) the payload argument of every io::Error::new / io::Error::other call is now itself a rule-E3 candidate (#487: the second argument of new, the first of other) — a hand-rolled format! there fails CI in the author's own PR, same as any other gated field. repair/orchestration.rs:144-149, the one site that used to hand-roll a format! embedding StateError's Display (E4-gated below) plus the state-dir path (disclosed, same class as core Section 2), now routes through detail::io_gated_with_path_and_advice — the ONLY io-minting constructor in the module. (This row named detail::io_gated_with_path / detail::io_gated until the #500 final review: #496 RETIRED that pair once this site moved off the leading-context ordering and nothing else called them, and detail.rs:340-342 records the retirement. The line citation was stale by the same edit.) That DISCHARGES this entry's former trigger — "re-review on any NEW io::Error construction site in ffi/secretary-ffi-bridge/src/" — for the in-root half: a new hand-rolled site there is now a CI failure, not a silent gap needing manual re-review. cli/src/daemon.rs:424 remains the one residual: a same-shape site outside every scan root entirely, unreachable from any gated fold, tracked by #494 (this branch closes #487; not a live exposure today, since the bridge never calls into cli/src/daemon.rs)
 ffi/secretary-ffi-bridge/src/error/detail.rs	E4	impl GatedDetail for std::num::ParseIntError	std renders fixed phrases ("invalid digit found in string"); the parsed input is never echoed. IntErrorKind is #[non_exhaustive]; re-review on a rust-toolchain.toml bump
 ffi/secretary-ffi-bridge/src/error/detail.rs	E4	impl GatedDetail for std::str::ParseBoolError	std renders a fixed phrase ("provided string was not `true` or `false`"); input never echoed; re-review on a rust-toolchain.toml bump
 ffi/secretary-ffi-bridge/src/error/detail.rs	E4	impl GatedDetail for secretary_cli::state::StateError	all 5 arms are secret-free: Io renders an OS errno (state.rs mints no custom io::Error); Decode/Encode render core-gated SyncError; LockfileHeld renders a host-local <state-dir>/<hex>.lock path (disclosed class, per core Section 2); VaultUuidMismatch renders two vault-UUID hex strings (vault.toml is cleartext, vault-format §2). Re-verify if cli adds variants
@@ -268,12 +268,12 @@ ffi/secretary-ffi-bridge/src/error/detail.rs	E4	impl GatedDetail for secretary_c
 #   scope at any of these thirteen production call sites.
 #
 # vault/mod.rs — RestoreVerificationFailed (4 constructions, one file:
-# core/src/vault/orchestrators.rs:2510,2520,2551,2559; no test
+# core/src/vault/orchestrators/restore.rs:241,251,282,290; no test
 # construction):
 #   All four sites are inside `restore_block`. Each passes a fixed string
 #   literal, a `{:?}`-rendered `[u8; 16]` block_uuid, or `format!("...: {e}")`
-#   over `BlockError` (from `block::decode_block_file` at :2520 /
-#   `block::decrypt_block` at :2551) — a core-gated error this same guard
+#   over `BlockError` (from `block::decode_block_file` at :251 /
+#   `block::decrypt_block` at :282) — a core-gated error this same guard
 #   already scans, so a leak reaching BlockError's own Display would already
 #   be a separate, un-allowlisted violation of its own.
 #
@@ -290,7 +290,7 @@ ffi/secretary-ffi-bridge/src/error/detail.rs	E4	impl GatedDetail for secretary_c
 #   `VaultError` (remapping `MissingRecipientCard`) — all three core-gated,
 #   already scanned by this same guard; :247 passes a `Vec<String>` built by
 #   mapping `[u8; 16]` recipient UUIDs through `format_uuid_hyphenated`
-#   (core/src/vault/orchestrators.rs:114 — hex digits and hyphens only, no
+#   (core/src/vault/orchestrators/mod.rs:133 — hex digits and hyphens only, no
 #   lookup into any secret or plaintext table). orchestration.rs's 3 sites —
 #   MISSING from this file's account until this correction — pass a fixed
 #   string literal (:458) or the same `format_uuid_hyphenated`-mapped

@@ -160,8 +160,8 @@ pattern used elsewhere in the crate
 | 2 | `core/src/unlock/mod.rs::create_vault` (the `ibk` slot moved to `create_vault_unchecked` when `create_vault` became a floor-check wrapper; converted again in 2026-08-11's Task 6) | `ibk: [u8; 32]` after `Sensitive::new(ibk)` | `ibk.zeroize()` (replaces a SECURITY note that acknowledged but didn't apply the fix) |
 | 3 | `core/src/unlock/mod.rs::open_with_password` | `ibk_arr: [u8; 32]` after `Sensitive::new(ibk_arr)` | `ibk_arr.zeroize()` |
 | 4 | `core/src/unlock/mod.rs::open_with_recovery` | `ibk_arr: [u8; 32]` after `Sensitive::new(ibk_arr)` | `ibk_arr.zeroize()` |
-| 5 | `core/src/vault/orchestrators.rs::save_block` | author Ed25519 SK temp `*expose()` | bind to `ed_sk_bytes`, zeroize after move |
-| 6 | `core/src/vault/orchestrators.rs::share_block` | reader X25519 SK temp `*expose()` | bind to `x_sk_bytes`, zeroize after move |
+| 5 | `core/src/vault/orchestrators/save.rs::save_block` | author Ed25519 SK temp `*expose()` | bind to `ed_sk_bytes`, zeroize after move |
+| 6 | `core/src/vault/orchestrators/rekey/mod.rs::rewrite_block_with_recipients` (the re-key engine behind `share_block` and `revoke_block_recipient`) | reader X25519 SK temp `*expose()` | bind to `x_sk_bytes`, zeroize after move |
 | 7 | `core/src/vault/block/seal.rs::encrypt_block` | BCK key temp `*bck.expose()` | bind to `bck_key_bytes`, zeroize after move |
 | 8 | `core/src/vault/block/seal.rs::decrypt_block` | BCK key temp `*bck.expose()` | bind to `bck_key_bytes`, zeroize after move |
 | 9 | `core/src/crypto/kem.rs::encap` | X25519 shared-secret bytes from `ss_x_raw.to_bytes()` | bind to `ss_x_bytes`, zeroize after move |

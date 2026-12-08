@@ -1,1 +1,1 @@
-docs/handoffs/2026-12-08-block-split-shipped.md
+docs/handoffs/2026-12-08-orchestrators-split-shipped.md

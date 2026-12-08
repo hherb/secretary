@@ -240,16 +240,18 @@ constant-time arithmetic per dalek's documented invariants) and
 "tamper with recipient table" (binds via AEAD AAD on the block).
 
 **Production paths (all `==` on `[u8; 16]`):**
-- [core/src/vault/orchestrators.rs#L751](../../../core/src/vault/orchestrators.rs#L751) —
+- [core/src/vault/orchestrators/verify.rs#L227](../../../core/src/vault/orchestrators/verify.rs#L227) —
   `manifest_file.author_fingerprint != owner_fp` (open-vault path).
-- [core/src/vault/orchestrators.rs#L1227](../../../core/src/vault/orchestrators.rs#L1227) —
-  `author_fp != block_file.author_fingerprint` cross-check on the
-  read-block path; mirrored in `share_block` at the §1840–1904
-  recipient-resolution block.
-- [core/src/vault/orchestrators.rs#L1278](../../../core/src/vault/orchestrators.rs#L1278),
-  [#L1310](../../../core/src/vault/orchestrators.rs#L1310) —
+- [core/src/vault/orchestrators/rekey/share.rs#L166](../../../core/src/vault/orchestrators/rekey/share.rs#L166) —
+  `author_fp != block_file.author_fingerprint` cross-check before a
+  re-key; mirrored in `revoke_block_recipient` at
+  [rekey/revoke.rs#L105](../../../core/src/vault/orchestrators/rekey/revoke.rs#L105).
+- [core/src/vault/orchestrators/rekey/share.rs#L219](../../../core/src/vault/orchestrators/rekey/share.rs#L219),
+  [#L251](../../../core/src/vault/orchestrators/rekey/share.rs#L251) —
   recipient-table lookup `.any(|w| w.recipient_fingerprint == ...)`
-  and `.find(|(fp, _)| *fp == wrap.recipient_fingerprint)`.
+  and `.find(|(fp, _)| *fp == wrap.recipient_fingerprint)`; the
+  `.find` is mirrored in `revoke_block_recipient` at
+  [rekey/revoke.rs#L151](../../../core/src/vault/orchestrators/rekey/revoke.rs#L151).
 - [core/src/vault/block/seal.rs#L267](../../../core/src/vault/block/seal.rs#L267) —
   `block.author_fingerprint != sender_card_fingerprint` cross-check.
 - [core/src/vault/block/seal.rs#L293](../../../core/src/vault/block/seal.rs#L293) —
