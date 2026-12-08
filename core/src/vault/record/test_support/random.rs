@@ -65,16 +65,15 @@ pub(crate) enum TombstoneState {
 /// `pub(crate)`, re-exported through `test_support/mod.rs` and then
 /// `record/mod.rs` (#547 Task 5 fix round 1): originally `block.rs`'s own
 /// differential test duplicated a much smaller, ASCII-only local generator
-/// rather than reuse this one, on the theory that "record.rs's fixture
-/// already covers record-level edge cases exhaustively." Review caught the
-/// category error — that duplicate compared *parse-then-reserialize*
-/// against *inline embedding*, a different transformation from the one THIS fixture is built to
-/// stress (`record_to_canonical` vs. the owned encoder), so this
-/// fixture's adversarial properties (the byte-length-vs-char-count
-/// multi-byte key pair, the 23/24-byte boundary pair, unknowns, tags,
-/// non-`Live` tombstone states) never actually ran through the block
-/// path. One shared generator so the two cannot drift, per the
-/// original task brief's stated preference.
+/// rather than reuse this one, on the theory that "record.rs's fixture already
+/// covers record-level edge cases exhaustively." Review caught the category
+/// error — that duplicate compared *parse-then-reserialize* against *inline
+/// embedding*, a different transformation from the one THIS fixture is built to
+/// stress (`record_to_canonical` vs. the owned encoder), so this fixture's
+/// adversarial properties (the byte-length-vs-char-count multi-byte key pair,
+/// the 23/24-byte boundary pair, unknowns, tags, non-`Live` tombstone states)
+/// never actually ran through the block path. One shared generator so the two
+/// cannot drift, per the original task brief's stated preference.
 pub(crate) fn random_record(
     rng: &mut impl rand_core::RngCore,
     tags_present: bool,
