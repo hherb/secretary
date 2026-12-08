@@ -261,7 +261,7 @@ ffi/secretary-ffi-bridge/src/error/detail.rs	E4	impl GatedDetail for secretary_c
 #   whose two call sites are literals (block_rewrite.rs:132's `what`), or a
 #   `[u8; 16]` block or record uuid rendered via `{:02x?}`, EXCEPT
 #   prepare.rs:44, which passes `format!("merge_block: {e}")` where
-#   `e: ConflictError` (core/src/vault/conflict.rs) — a core-gated enum with
+#   `e: ConflictError` (core/src/vault/conflict/error.rs) — a core-gated enum with
 #   exactly two variants (BlockUuidMismatch, ClockOverflow), both carrying
 #   only `[u8; 16]` fields, that this same guard scans and passes cleanly
 #   today. No vault plaintext (record field values, block contents) is in
@@ -283,7 +283,7 @@ ffi/secretary-ffi-bridge/src/error/detail.rs	E4	impl GatedDetail for secretary_c
 #   classify.rs's 8 sites (repair_vault's per-block gate checks), by
 #   pattern: :126,132,300 pass a fixed string literal; :159 passes
 #   `format!("clock relation {relation:?}: ...")` where `relation:
-#   ClockRelation` is a FIELDLESS enum (core/src/vault/conflict.rs:69) whose
+#   ClockRelation` is a FIELDLESS enum (core/src/vault/conflict/clock.rs:25) whose
 #   `{:?}` renders only a bare variant name; :120 and :179 pass
 #   `format!("...: {e}")` over `BlockError` (from `block::decode_block_file`
 #   / `block::decrypt_block` respectively); :193 passes the same over

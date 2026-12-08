@@ -246,7 +246,7 @@ fn tombstoned_record() -> Record {
 /// (higher `last_mod`) and records a `FieldCollision`; because neither side
 /// tombstones, the per-record veto pass raises NO veto. This is the input
 /// `stage_concurrent_veto_vault`'s tombstone sibling cannot produce (see the
-/// `if tombstone` arm in `core/src/vault/conflict.rs`, which returns an empty
+/// `if tombstone` arm in `core/src/vault/conflict/record.rs`, which returns an empty
 /// collision set), and is exactly what #190/#192 need.
 fn collision_sibling_record() -> Record {
     let mut fields = BTreeMap::new();
@@ -625,7 +625,7 @@ fn collect_files(folder: &Path, out: &mut Vec<PathBuf>) {
 /// Collision note: the reused `stage_concurrent_veto_vault` fixture
 /// stages a tombstone-vs-live divergence. `merge_record` returns an
 /// empty `collisions` set whenever the merge resolves to a tombstone
-/// (see `core/src/vault/conflict.rs` — the `if tombstone` arm), so this
+/// (see `core/src/vault/conflict/record.rs` — the `if tombstone` arm), so this
 /// fixture yields a veto but no field-level collision. The
 /// `collisions`-population path is therefore left to be covered at the
 /// bridge/desktop layer with a non-tombstone concurrent-edit fixture.

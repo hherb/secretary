@@ -2,7 +2,7 @@
 
 The non-obvious part is `tombstoned_at_ms`, the record-level death clock
 that closes the associativity gap naive tombstone-on-tie semantics leave
-open. The Rust equivalent is `core/src/vault/conflict.rs`; the two are
+open. The Rust equivalent is `core/src/vault/conflict/`; the two are
 required to agree bit-for-bit on `conflict_kat.json`.
 """
 
@@ -78,7 +78,7 @@ def py_merge_unknown_map(local_unk: dict, remote_unk: dict) -> dict:
 def py_clamp_death_clock(rec: dict) -> int:
     """Canonicalise a record's `tombstoned_at_ms` to the §11.5 invariant
     before the lattice join in `py_merge_record`. Mirrors Rust's
-    `clamp_death_clock` in `core/src/vault/conflict.rs`.
+    `clamp_death_clock` in `core/src/vault/conflict/record.rs`.
 
     Returns `tombstoned_at_ms` clamped to `[0, last_mod_ms]`. For
     tombstoned inputs (`tombstone == true`), additionally enforces
@@ -234,7 +234,7 @@ def py_merge_record(local: dict, remote: dict) -> tuple[dict, list[dict]]:
     # (lex-larger canonical-CBOR bytes on collisions, single-side
     # preservation) on every outcome. Not subject to the §11.3
     # identity-metadata override — see the §11.3 carve-out and the
-    # rationale at the override site in `core/src/vault/conflict.rs`.
+    # rationale at the override site in `core/src/vault/conflict/record.rs`.
     local_unknown = local.get("unknown_hex", {})
     remote_unknown = remote.get("unknown_hex", {})
     unknown = py_merge_unknown_map(local_unknown, remote_unknown)

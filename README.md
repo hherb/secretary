@@ -155,7 +155,7 @@ Repository initialized April 2026. Sub-project A — the cryptographic foundatio
 | Block file format (record CBOR, header, recipients, AEAD, hybrid sig) | ✅ Complete (PR #3) |
 | Manifest layer + atomic writes + high-level orchestrators | ✅ Complete (PR #5) |
 | `golden_vault_001/` end-to-end §15 conformance fixture (full crypto) | ✅ Complete (PR #5) |
-| CRDT merge primitives (`conflict.rs`: `merge_record`, `merge_block`, `clock_relation`, `merge_vector_clocks`) + record-level `tombstoned_at_ms` death-clock for full-domain associativity + commutativity / associativity / idempotence proptests | ✅ Complete (PR-C) |
+| CRDT merge primitives (`conflict/`: `merge_record`, `merge_block`, `clock_relation`, `merge_vector_clocks`) + record-level `tombstoned_at_ms` death-clock for full-domain associativity + commutativity / associativity / idempotence proptests | ✅ Complete (PR-C) |
 | CRDT polish: bidirectional defensive death-clock clamp + tag-canonicalisation on LWW-clone path + clean-room Python `py_merge_unknown_map` for record-level `unknown` + 11-vector `conflict_kat.json` cross-language replay + well-formedness Property L proptest | ✅ Complete (PR #9) |
 | Coverage-guided fuzz harness (`cargo-fuzz` over seven wire-format decoders, NiceGUI dashboard, cross-language differential-replay protocol) | ✅ Complete (PR #8); first artifacts triaged + `display_name` DoS-bound (PR #11); live monitor telemetry (PR #12) |
 | Cryptography primer for users / contributors (13 chapters) | ✅ Complete (PR #10) |

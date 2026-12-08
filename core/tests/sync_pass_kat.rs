@@ -19,7 +19,7 @@
 //! `sync_once` (core/src/sync/once.rs:84) calls
 //! `clock_relation(&state.highest_vector_clock_seen, &disk_clock)` — local
 //! FIRST, disk (incoming) SECOND. The [`ClockRelation`] variants are named
-//! from the incoming (disk) perspective (core/src/vault/conflict.rs:53-88), so:
+//! from the incoming (disk) perspective (core/src/vault/conflict/clock.rs:9-44), so:
 //!
 //! - `Equal` -> NothingToDo (once.rs:87)
 //! - `IncomingDominates` -> AppliedAutomatically (once.rs:88; disk > local)

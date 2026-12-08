@@ -285,7 +285,7 @@ fn seed_baseline_with_live_x() -> Baseline {
 /// Setup: A edits X live at now_ms=100; B tombstones X at now_ms=200.
 /// Because the tombstone's death clock (`tombstoned_at_ms=200`) is
 /// strictly later than A's edit (`last_mod=100`), the record-level death
-/// clock in `conflict.rs::merge_record` makes the tombstone win the
+/// clock in `conflict/record.rs::merge_record` makes the tombstone win the
 /// merge **in either direction** (`decide_tombstone` → `*TombstoneWins`
 /// when `T_d ≥ T_l`, symmetric over which side is local/remote).
 ///
