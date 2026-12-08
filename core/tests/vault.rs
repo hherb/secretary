@@ -18,8 +18,8 @@
 //!
 //! All tests are deterministic ([`ChaCha20Rng`] with fixed seed bytes;
 //! [`bundle::generate`] consumes the RNG to derive the four `(sk, pk)`
-//! pairs). The Task-3/4/5 smoke tests inside `core/src/vault/block.rs`'s
-//! `mod tests` are intentionally minimal; this file delivers the rest.
+//! pairs). The Task-3/4/5 smoke tests under `core/src/vault/block/`
+//! (`header/tests.rs`, `seal/tests.rs`) are intentionally minimal; this file delivers the rest.
 
 #![forbid(unsafe_code)]
 
@@ -98,7 +98,7 @@ fn make_identity(seed: u8) -> IdentityBundle {
 
 /// Ad-hoc concatenation of the four public keys to form an opaque
 /// `pk_bundle` byte string. Mirrors the smoke tests in
-/// `core/src/vault/block.rs`. [`kem::encap`] / [`kem::decap`] treat the
+/// `core/src/vault/block/seal/tests.rs`. [`kem::encap`] / [`kem::decap`] treat the
 /// bundle opaquely (HKDF-bound only), so any deterministic byte string
 /// round-trips. Replace with `ContactCard::pk_bundle_bytes()` once that
 /// helper lands (deferred at Task 4).
@@ -1127,7 +1127,7 @@ fn decode_rejects_vector_clock_unsorted() {
 // orchestrator-level test fixtures (envisaged in PR-B's higher-level
 // vault wrappers). Today the cross-check is exercised manually by the
 // `smoke_block_header_and_plaintext_roundtrip` test in
-// `core/src/vault/block.rs` (which asserts the invariant directly rather
+// `core/src/vault/block/header/tests.rs` (which asserts the invariant directly rather
 // than going through `decrypt_block`). Revisit once PR-B's full
 // orchestrators land, at which point flipping the plaintext block_uuid
 // becomes a one-liner via the higher-level builder.

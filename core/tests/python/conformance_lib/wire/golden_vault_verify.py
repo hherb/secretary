@@ -174,7 +174,7 @@ def verify_block_and_manifest(
                     f" expected={want.get('tags')!r}"
                 )
             # tombstone is omitted on the wire when False; defensively
-            # treat absent == False (matches block.rs:408-410).
+            # treat absent == False (matches `record/decode.rs`'s `tombstone.unwrap_or(false)`).
             got_tomb = bool(got.get("tombstone", False))
             want_tomb = bool(want.get("tombstone", False))
             if got_tomb != want_tomb:
@@ -320,7 +320,7 @@ def verify_block_and_manifest(
                 f" expected (BLAKE3-256 of block file)={actual_block_fp!r}"
             )
         # Recipients in the manifest are USER UUIDs (not card
-        # fingerprints) -- block.rs:333-338 + manifest.rs:336-338.
+        # fingerprints) -- vault-format.md §4.2 `recipients`.
         # The owner is the only recipient in this fixture.
         recipients = b0.get("recipients") or []
         if len(recipients) != 1 or recipients[0] != expected_owner_uuid:

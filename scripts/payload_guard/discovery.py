@@ -1089,7 +1089,7 @@ def _discover_tier_inputs(
     ROOT (#480): discover every thiserror enum, type alias, and const across
     THE WHOLE `sources` list before classifying anything — a field in
     vault/mod.rs can reference an enum defined in vault/record.rs, and a
-    format string in vault/block.rs can capture a const imported from
+    format string in vault/block/error.rs can capture a const imported from
     crypto/kem.rs, so a per-file-only discovery pass would miss the
     cross-file case entirely.
 

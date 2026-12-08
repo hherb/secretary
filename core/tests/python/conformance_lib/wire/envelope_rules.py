@@ -20,7 +20,7 @@ every one of these distinctions as a variant.
 Each class declares `token` itself rather than inheriting it, so Section
 RTS can require that of every verdict class these modules define.
 
-Only distinctions `core/src/vault/block.rs` or `core/src/unlock/bundle_file.rs`
+Only distinctions `core/src/vault/block/` or `core/src/unlock/bundle_file.rs`
 also draws are drawn here -- the vocabulary's standing rule that a token may
 only draw a distinction both implementations can make.  The bundle parser
 reuses the block classes where the two Rust enums draw the same distinction
