@@ -2143,8 +2143,8 @@ replaced was true when written and false for two slices after. The recipe is
 check itself** — note the word "remaining" above: run literally, the grep
 leaves SIX production sites, not three, because `legacy.rs` (x3),
 `value.rs` and `dedupe.rs` are themselves production `into_writer` callers.
-`unlock/bundle.rs`'s `canonical_key_cmp` is the one plausible falsifier and
-is `#[cfg(test)]`.
+`unlock/bundle/encode.rs`'s `canonical_key_cmp` is the one plausible
+falsifier and is `#[cfg(test)]`.
 
 **The v1 SENTINELS were the fourth member of that family, closed by #587,
 and the interesting part is where it declines to follow #600/#602.**
