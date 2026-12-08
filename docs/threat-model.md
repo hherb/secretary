@@ -192,7 +192,7 @@ Each defense in §3 must correspond to either a specific test or a specific desi
 ### CRDT merge invariants (§11; PR #7 + #9)
 
 - **Per-record / per-block CRDT merge KAT (11 vectors)** → `core/tests/data/conflict_kat.json` replayed by `core/tests/conflict.rs::kat_replays_match_rust_merge` (Rust) and the clean-room Python `py_merge_record` + `py_merge_unknown_map` in [core/tests/python/conformance.py](../core/tests/python/conformance.py).
-- **Death-clock staleness invariant (§11.3)** → property baked into `core/src/vault/conflict.rs::merge_record`; integration tests in `core/tests/conflict.rs` (e.g. `mixed_tombstone_tie_takes_tombstone_side_tags`); KAT vectors include `concurrent_tombstone_wins_preserves_live_unknown` and the resurrection-preserves-death-clock case.
+- **Death-clock staleness invariant (§11.3)** → property baked into `core/src/vault/conflict/record.rs::merge_record`; integration tests in `core/tests/conflict.rs` (e.g. `mixed_tombstone_tie_takes_tombstone_side_tags`); KAT vectors include `concurrent_tombstone_wins_preserves_live_unknown` and the resurrection-preserves-death-clock case.
 - **CRDT properties (full record domain, arbitrary tombstone histories, arbitrary `unknown`)** → `core/tests/proptest.rs::crdt_merge_record_commutativity`, `_associativity`, `_idempotence`, `_well_formed_under_arbitrary_inputs` (Property L; well-formedness on every output, including LWW-clone path).
 
 ### §15 cross-language conformance (Phase A.5 / PR #5)

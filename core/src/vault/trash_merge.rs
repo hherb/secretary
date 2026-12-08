@@ -5,7 +5,7 @@
 //! is the block-level analog of the record-level CRDT merge in
 //! [`super::conflict`]; it lives in its own module because it is a distinct
 //! concept (block tombstone lifecycle, not record field LWW) and because
-//! `conflict.rs` is already large.
+//! the `conflict` module is already large.
 //!
 //! It also holds §11.6's live-vs-trash collision rule
 //! ([`resolve_trash_collision`], [`needs_trashed_clock`]), which decides a

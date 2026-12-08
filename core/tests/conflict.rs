@@ -2,8 +2,8 @@
 //!
 //! Exercises the public CRDT-merge API end-to-end via realistic
 //! multi-record / multi-clock / multi-edit scenarios. The narrow,
-//! property-of-one-helper coverage lives in `core/src/vault/conflict.rs`'s
-//! inline `mod tests`; this file delivers the cross-helper scenarios
+//! property-of-one-helper coverage lives in the `tests` modules under
+//! `core/src/vault/conflict/`; this file delivers the cross-helper scenarios
 //! that simulate Sub-project C's call patterns.
 //!
 //! Scenarios covered:

@@ -1027,7 +1027,7 @@ Whenever you touch a verification or KDF site, preserve the "both halves" proper
 
 ### CRDT merge: vector clocks + record-level death clock
 
-`core/src/vault/conflict.rs` is the merge layer. The non-obvious bit is `tombstoned_at_ms` — a record-level death clock that closes the associativity gap that naive tombstone-on-tie semantics leave open. Four `proptest` properties (commutativity, associativity, idempotence, well-formedness) hold over the full record domain, including arbitrary tombstone-and-resurrection histories and arbitrary `unknown` keys. The Python clean-room equivalent lives in `conformance_lib/merge/records.py` as `py_merge_record` / `py_merge_unknown_map` (#593; it was `conformance.py` before the split).
+`core/src/vault/conflict/` is the merge layer. The non-obvious bit is `tombstoned_at_ms` — a record-level death clock that closes the associativity gap that naive tombstone-on-tie semantics leave open. Four `proptest` properties (commutativity, associativity, idempotence, well-formedness) hold over the full record domain, including arbitrary tombstone-and-resurrection histories and arbitrary `unknown` keys. The Python clean-room equivalent lives in `conformance_lib/merge/records.py` as `py_merge_record` / `py_merge_unknown_map` (#593; it was `conformance.py` before the split).
 
 If a CRDT change requires the proptests to weaken, that's a design problem. Push back; don't relax the property.
 
