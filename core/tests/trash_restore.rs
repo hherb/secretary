@@ -15,8 +15,8 @@
 //! `#[cfg(test)] mod tests` unit tests in `orchestrators.rs`. We pivot
 //! to integration tests here because the unit-test approach would need
 //! ~150 LOC of `make_fast_vault` machinery duplicated into the inline
-//! module, and `core/src/vault/orchestrators.rs` is already well past
-//! the project's 500-LOC threshold. The behavioural coverage is the
+//! module, and `core/src/vault/orchestrators.rs` was already well past
+//! the project's 500-LOC threshold (it became a directory module in #809). The behavioural coverage is the
 //! same; the difference is which crate boundary the tests live behind.
 
 #![forbid(unsafe_code)]
