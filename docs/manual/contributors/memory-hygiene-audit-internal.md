@@ -1075,9 +1075,10 @@ grepping every production (non-`#[cfg(test)]`) call site of
 | `unlock/bundle/` | `IdentityBundle::from_canonical_cbor` (`bundle/decode.rs:46`, `SecretEntries`) | decode |
 | `manifest/` | `decode_manifest` (`manifest/decode/mod.rs`) | decode |
 
-**Line numbers refreshed 2026-08-29 (manifest-closeout slice), each by
-re-reading its enclosing function rather than by re-running a line-number
-grep** — the discipline this section's own next paragraph records being
+**Line numbers refreshed 2026-08-29 (manifest-closeout slice), and the
+`record/`, `block/` and `unlock/bundle/` rows again 2026-12-09 (#543),
+each by re-reading its enclosing function rather than by re-running a
+line-number grep** — the discipline this section's own next paragraph records being
 violated. The manifest row's *path* changed too: #564 split the 4273-line
 `core/src/vault/manifest.rs` into the directory module
 `core/src/vault/manifest/`, so every `manifest.rs` citation below that is
@@ -1102,12 +1103,14 @@ re-verified — and the reproduction itself needs re-verifying before you
 trust it, because a prior version of this paragraph named a command that
 does not reproduce its own claim: the bare `grep -rn
 "SecretValueTree::new\|SecretEntries::new" core/src | grep -v
-secret_tree/` returns **ten** rows on the committed tree, not four — the
-four production sites in the table above, one test-fixture call
-(`bundle/decode/tests/hygiene.rs:24`, `wipe_fixture()`, `#[cfg(test)]`), and
-five doc-comment mentions (`bundle/encode/tests.rs:61`,
-`block/plaintext/tests/decode.rs:252`, `record/decode/tests/canonical.rs:282`, `:296`,
-`manifest/decode/tests.rs`,
+secret_tree/` returns **eleven** rows on the committed tree (re-measured
+at the #543 split), not four — the four production sites in the table
+above, one test-fixture call (`bundle/decode/tests/hygiene.rs:24`,
+`wipe_fixture()`, `#[cfg(test)]`), one test-module construction
+(`vault/record_walk_tests.rs:74`, `#[cfg(test)]`), and five doc-comment
+mentions (`bundle/encode/tests.rs:61`, `block/plaintext/tests/decode.rs:252`,
+`record/decode/tests/canonical.rs:283`, `:297`, and
+`manifest/decode/tests.rs:100`, in
 `decode_manifest_wipes_its_parsed_tree_on_an_early_return`). Anchored to the
 shape a real construction site actually has — every production call binds
 its result to a local with `let` (`let parsed =
@@ -1116,7 +1119,7 @@ while the test fixture returns its value directly with no binding and
 every doc-comment hit is prose, never a `let` statement — `grep -rnE "let
 .* = (SecretValueTree|SecretEntries)::new\(" core/src | grep -v
 secret_tree/` returns exactly the four rows above and nothing for
-`unknown_value_inner`. (Since #667 it also returns a fifth, test-only row:
+`unknown_value_inner`. (Since #641 it also returns a fifth, test-only row:
 `vault/record_walk_tests.rs:74`, a `#[cfg(test)]` module, re-measured at
 the #543 split.) During this task the row's CITATION was refreshed (line
 723 → 748) without re-verifying the underlying FACT, which made a stale
@@ -1305,18 +1308,19 @@ own repeated warning against exactly that shortcut:
   test-module fixture builders (now in `bundle/decode/tests.rs`) and its
   `owned_*_for_test` mirrors in `record.rs`) live inside `#[cfg(test)] mod
   tests` and never compile into `cargo build --release`.
-- **`unlock/bundle.rs::generate` (`ml_kem_768_sk`/`ml_dsa_65_sk`,
-  `bundle/mod.rs:275-276` since #543).** A single, documented copy at key-*generation* time
-  (not the encode/decode residue class this section is about): the PQC
-  modules wrap their secrets in module-private newtypes, the bundle wants
-  a uniform `Sensitive<Vec<u8>>` across all four keys, and the source
-  wrapper's `SecretBytes` is dropped (zeroized) at the end of the same
-  function. Pre-existing, out of scope for #547/#548.
-- **`unlock/bundle.rs::to_canonical_cbor` — CLOSED BY ELIMINATION, not by a
-  wrap.** This bullet used to read: "(`x25519_sk`/`ed25519_sk`.
-  `.expose().to_vec()`, lines 307/323). This IS a copy of secret-key
-  material into a `Value::Bytes`, but it is immediately wrapped in
-  `SecretEntries::new(entries)` on the very next statement — this is
+- **`unlock/bundle/mod.rs::generate` (`ml_kem_768_sk`/`ml_dsa_65_sk`,
+  lines 275-276; `unlock/bundle.rs` before #543).** A single, documented
+  copy at key-*generation* time (not the encode/decode residue class this
+  section is about): the PQC modules wrap their secrets in module-private
+  newtypes, the bundle wants a uniform `Sensitive<Vec<u8>>` across all
+  four keys, and the source wrapper's `SecretBytes` is dropped (zeroized)
+  at the end of the same function. Pre-existing, out of scope for
+  #547/#548.
+- **`unlock/bundle/encode.rs::to_canonical_cbor` (`unlock/bundle.rs` before
+  #543) — CLOSED BY ELIMINATION, not by a wrap.** This bullet used to
+  read: "(`x25519_sk`/`ed25519_sk`. `.expose().to_vec()`, lines 307/323).
+  This IS a copy of secret-key material into a `Value::Bytes`, but it is
+  immediately wrapped in `SecretEntries::new(entries)` on the very next statement — this is
   Mechanism B applied to the bundle's own encode side (#542/#548), not an
   uncovered residue." That described Mechanism B (wrap-then-wipe) covering
   a copy that genuinely existed at the time. The cbor-residue-closeout
@@ -1437,9 +1441,9 @@ it was judged out of this slice's scope rather than because it was missed:
     length reject, which is where a 2400-byte ML-KEM-768 SECRET key stored
     under `ml_kem_768_pk` (expects 1184) would land.
 
-  All six `bundle.rs` helpers now wipe the rejected value (or wrap it
-  before the length check, the pattern `take_fixed_bytes_into` already
-  used). The non-string-key arm also now wipes the map **KEY**, which it
+  All six helpers (in `unlock/bundle/take.rs` since #543) now wipe the
+  rejected value (or wrap it before the length check, the pattern
+  `take_fixed_bytes_into` already used). The non-string-key arm also now wipes the map **KEY**, which it
   did not: it wiped `v` and dropped `k` intact, in the one arm whose shape
   check guarantees `k` is some non-text `Value` — `Value::Bytes` among
   them. One arm of the class was filed as **#566** and read as open here:

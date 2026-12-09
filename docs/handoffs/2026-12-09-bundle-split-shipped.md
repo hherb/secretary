@@ -43,7 +43,14 @@ explicit, and `canonical_key_cmp` called through `encode::`.
 
 Comment fixes in the moved code: `card.rs::from_canonical_cbor` /
 `card.rs::take_u64` now name `identity/card/decode.rs`; "card.rs's twin"
-now `identity::card`'s; a test doc cited `bundle.rs:435`.
+now `identity::card`'s; a test doc cited `bundle.rs:435`. The PR #817
+review found five more that the split had made positional or stale: a
+`grep` recipe naming the deleted `unlock/bundle.rs` (`decode/tests.rs`),
+"the DECODE side below" (`encode.rs`, now `decode.rs`), "used here" on the
+`KEY_*` constants (`mod.rs`), "the test module" for `canonical_key_cmp`'s
+caller (`encode.rs`, now `decode/tests.rs`), and two pre-existing
+references to a trailing wipe block `from_canonical_cbor` no longer has
+(`decode.rs`, `decode/tests.rs`).
 
 Citations updated: CLAUDE.md (`canonical_key_cmp`), `cbor/scratch.rs`,
 `manifest/decode/mod.rs`, `manifest/token/tests/vocabulary.rs`, and the
@@ -53,7 +60,11 @@ memory-hygiene memo (Debug/struct links, the #513 rows 7/8/8a, the
 paragraph, the `generate` line numbers). While there, the memo's root table
 had stale `record/decode.rs:37` / `block/plaintext.rs:140` (now 60 / 166)
 and its "anchored grep returns exactly the four rows" claim missed
-`vault/record_walk_tests.rs:74` (test-only, since #667); all re-measured.
+`vault/record_walk_tests.rs:74` (test-only, since #641); all re-measured.
+The review round also corrected the bare-grep count (ten -> eleven rows;
+the same test row), `canonical.rs:282`/`:296` -> `:283`/`:297`, gave
+`manifest/decode/tests.rs` its line (`:100`), and repointed three memo
+bullet headings still naming `unlock/bundle.rs`.
 Left: `canonical/size.rs`'s and `manifest/decode/mod.rs`'s historical
 `bundle.rs` mentions, plans, specs, handoffs and audits. README has no
 file-level bundle pointer, so no change.

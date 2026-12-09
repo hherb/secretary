@@ -7,18 +7,20 @@ use rand_chacha::{rand_core::SeedableRng, ChaCha20Rng};
 
 mod hygiene;
 
-// #518: the `.ok_or(BundleError::MissingField(_))?` chain in the struct
-// construction returns BEFORE the explicit wipe block below it, leaving
-// whichever secret keys were already decoded on the stack.
-// `Option<[u8; N]>` is `Copy`, so struct construction copied rather than
-// moved them out.
+// #518: pre-fix, the `.ok_or(BundleError::MissingField(_))?` chain in the
+// struct construction returned BEFORE the explicit wipe block that then
+// followed it, leaving whichever secret keys were already decoded on the
+// stack. `Option<[u8; N]>` is `Copy`, so struct construction copied rather
+// than moved them out.
 //
 // As in mnemonic.rs, this pins the path and its error variant, not the
 // wipe itself — a dead stack frame is not observable from safe Rust
 // (spec §5.4). Do not read a passing error-variant match here as
-// evidence the memory was zeroed. No pre-existing test in this file or
-// in `core/tests/` covered `MissingField` before this one (checked via
-// `grep -rn MissingField core/tests/ core/src/unlock/bundle.rs`).
+// evidence the memory was zeroed. No pre-existing test in the bundle
+// module or in `core/tests/` covered `MissingField` before this one
+// (checked at #518, when the module was the single file `bundle.rs`;
+// the equivalent today is
+// `grep -rn MissingField core/tests/ core/src/unlock/bundle/`).
 #[test]
 fn from_canonical_cbor_reports_the_missing_field_and_takes_the_early_return() {
     // Build a valid, full-shape bundle, then drop `ed25519_sk` from its

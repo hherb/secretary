@@ -57,9 +57,9 @@ impl IdentityBundle {
         // `Option<[u8; N]>` locals left no such coverage: `Option<[u8; N]>`
         // is `Copy`, so the struct construction below copied rather than
         // moved them out, leaving whichever key was already decoded sitting
-        // on the stack when a later field's `?` returned early. See the
-        // wipe block at the end of this function for what remains covered
-        // there.
+        // on the stack when a later field's `?` returned early. (The
+        // trailing wipe block this function once had is gone; these
+        // wrappers replaced it.)
         //
         // The two `Vec`-typed ML-KEM / ML-DSA slots were missed by #518's
         // first pass and are covered here for the same reason. They are a

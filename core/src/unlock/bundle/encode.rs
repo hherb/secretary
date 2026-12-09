@@ -52,8 +52,8 @@ impl IdentityBundle {
         // encode, then wiped by `SecretEntries::drop`. Wiping is the fallback
         // mechanism; a copy that never exists needs no wipe and cannot be
         // missed by a future caller (#569). `SecretEntries` remains on the
-        // DECODE side below, where ciborium's parser owns the allocation and
-        // elimination is not available.
+        // DECODE side (`decode.rs`), where ciborium's parser owns the
+        // allocation and elimination is not available.
         //
         // Push order is irrelevant: `CanonicalMap`'s `Serialize` imposes the
         // RFC 8949 4.2.1 order at serialise time.
@@ -147,7 +147,7 @@ fn canonical_error_to_bundle_error(e: CanonicalError) -> BundleError {
 }
 
 /// Compute the canonical CBOR sort order for two map keys. Test-only: lets
-/// the test module build deliberately non-canonical maps that are then
+/// `decode/tests.rs` build deliberately non-canonical maps that are then
 /// sorted (or deliberately not sorted) to exercise the strict-decoder
 /// branches. Production encode (#569) does the sorting itself inside
 /// [`CanonicalMap`](crate::vault::canonical::CanonicalMap)'s `Serialize`

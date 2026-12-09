@@ -86,7 +86,7 @@ pub const USER_UUID_LEN: usize = 16;
 /// See module docs for the full rationale.
 pub const BUNDLE_ML_DSA_65_SK_LEN: usize = ML_DSA_65_SEED_LEN;
 
-// CBOR map keys (§5). String literals only used here; centralised so a typo
+// CBOR map keys (§5). Used only within `unlock::bundle`; centralised so a typo
 // becomes a compile-time fix rather than a silent encoding drift.
 const KEY_USER_UUID: &str = "user_uuid";
 const KEY_DISPLAY_NAME: &str = "display_name";
