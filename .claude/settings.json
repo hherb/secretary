@@ -1,0 +1,32 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git:*)",
+      "Bash(gh:*)",
+      "Bash(cargo:*)",
+      "Bash(uv:*)",
+      "Bash(pnpm:*)",
+      "Bash(jq:*)",
+      "Bash(shellcheck:*)",
+      "Bash(actionlint:*)",
+      "Bash(sleep:*)",
+      "Bash(echo:*)",
+      "Bash(scripts/techdebt-loop.sh:*)",
+      "Bash(scripts/techdebt-gate.sh:*)",
+      "Bash(bash scripts/tests/techdebt-loop-test.sh:*)",
+      "Bash(bash ffi/secretary-ffi-uniffi/tests/swift/run_conformance.sh:*)",
+      "Bash(bash ffi/secretary-ffi-uniffi/tests/kotlin/run_conformance.sh:*)"
+    ],
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git push --force-with-lease:*)",
+      "Bash(git push -f:*)",
+      "Bash(gh repo delete:*)",
+      "Bash(gh repo edit:*)",
+      "Bash(gh secret:*)"
+    ],
+    "additionalDirectories": [
+      "~/.secretary-loop"
+    ]
+  }
+}
