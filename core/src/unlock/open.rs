@@ -84,10 +84,6 @@ pub fn open_with_password(
     )
 }
 
-// ---------------------------------------------------------------------------
-// open_with_recovery (§4 Recovery KEK unlock path)
-// ---------------------------------------------------------------------------
-
 pub fn open_with_recovery(
     vault_toml_bytes: &[u8],
     identity_bundle_bytes: &[u8],

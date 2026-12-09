@@ -306,7 +306,7 @@ cross-check).
   a wrong KEK produces a MAC mismatch that surfaces as
   `UnlockError::WrongPasswordOrCorrupt`. This collapses "wrong
   password" with "corrupt vault" by design (per
-  [core/src/unlock/open.rs:53-60](../../../core/src/unlock/open.rs#L53-L60)),
+  [core/src/unlock/open.rs:49-60](../../../core/src/unlock/open.rs#L49-L60)),
   matching the AEAD model.
 - Cross-checks at unlock time
   ([core/src/unlock/open.rs:41](../../../core/src/unlock/open.rs#L41)):

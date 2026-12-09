@@ -18,9 +18,9 @@ split adds sibling files.
 
 | File | Lines | Holds |
 |---|---|---|
-| `unlock/mod.rs` | 184 | module doc (new "Layout" section), `pub mod` list, `UnlockError`, the AEAD-mapping note, `CreatedVault` / `UnlockedIdentity` + redacting `Debug`, `compose_aad`, `decrypt_bundle_to_identity`, `vault_toml_not_utf8` |
+| `unlock/mod.rs` | 185 | module doc (new "Layout" section), `pub mod` list, `UnlockError`, the AEAD-mapping note, `CreatedVault` / `UnlockedIdentity` + redacting `Debug`, `compose_aad`, `decrypt_bundle_to_identity`, `vault_toml_not_utf8` |
 | `unlock/create.rs` | 199 | `create_vault`, `create_vault_unchecked` |
-| `unlock/open.rs` | 145 | `open_with_password`, `open_with_recovery` |
+| `unlock/open.rs` | 141 | `open_with_password`, `open_with_recovery` |
 | `unlock/create_tests.rs` | 172 | the 8 round-trip tests, still `unlock::create_tests::*` |
 
 `create` and `open` are private modules re-exported with `pub use`, so every

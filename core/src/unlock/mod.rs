@@ -93,7 +93,7 @@ pub enum UnlockError {
 // position-specific and must be mapped explicitly.
 
 // ---------------------------------------------------------------------------
-// create_vault output types
+// Output types: create_vault (CreatedVault) and the open paths (UnlockedIdentity)
 // ---------------------------------------------------------------------------
 
 pub struct CreatedVault {
