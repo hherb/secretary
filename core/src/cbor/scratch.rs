@@ -187,7 +187,7 @@ impl Drop for CborScratch {
 /// crate. As of Task 1 (#561) it had **zero** production callers; Task 2
 /// wired in the first ones. `grep -rn "cbor::from_secret_reader(" core/src`
 /// now shows five production call sites routed through this function
-/// (`unlock/bundle.rs`, `vault/block/plaintext.rs`,
+/// (`unlock/bundle/decode.rs`, `vault/block/plaintext.rs`,
 /// `vault/manifest/decode/mod.rs`, `vault/record/{mod,decode}.rs`) — the
 /// grep itself returns six rows, the sixth being this very doc comment, so
 /// count call sites rather than rows.

@@ -295,11 +295,12 @@ pub fn decode_manifest(bytes: &[u8]) -> Result<Manifest, ManifestError> {
 /// stay references into the caller's still-alive `SecretValueTree` for the
 /// full duration of this call, including every nested helper it invokes.
 /// A `?` anywhere below therefore does not need a `wipe_leaked_value` call
-/// the way `bundle.rs`'s `take_next`-yielded entries do: there is no
-/// "yielded, now-unprotected" value to leak, because nothing is ever taken
-/// out of the tree by value. (Checked deliberately, per #547 Task 7b's
-/// brief, against the same fall-through shape Task 7 found in
-/// `bundle.rs` — it does not recur here, for the reason just given.)
+/// the way `unlock/bundle/decode.rs`'s `take_next`-yielded entries do: there
+/// is no "yielded, now-unprotected" value to leak, because nothing is ever
+/// taken out of the tree by value. (Checked deliberately, per #547 Task 7b's
+/// brief, against the same fall-through shape Task 7 found in the
+/// then-single-file `bundle.rs` — it does not recur here, for the reason
+/// just given.)
 /// Whatever this function — or any callee — returns early from,
 /// `decode_manifest`'s `SecretValueTree` still covers everything, wherever
 /// in the tree it sits, the moment it drops.

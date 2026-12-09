@@ -90,8 +90,9 @@ fn rule4_is_ordered_not_phase_dependent() {
 /// that the card is the only decoder rejecting an unrecognised key outright
 /// — which is what this doc claimed until #698's review.
 /// `IdentityBundle::from_canonical_cbor` rejects them too
-/// (`BundleError::UnknownField { index }`, `core/src/unlock/bundle.rs`);
-/// the bundle is fully specified, so an unknown field signals suite drift.
+/// (`BundleError::UnknownField { index }`,
+/// `core/src/unlock/bundle/decode.rs`); the bundle is fully specified, so an
+/// unknown field signals suite drift.
 /// The manifest, record and block plaintext are the ones carrying
 /// forward-compat `unknown` bags.
 ///
