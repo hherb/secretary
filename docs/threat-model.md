@@ -185,7 +185,7 @@ Each defense in §3 must correspond to either a specific test or a specific desi
   which carries a second copy of the check, so deleting the parse-layer
   check leaves every one of them green — measured. The discriminator is
   phase, not variant.
-- **Argon2id v1 floor enforcement (creation-time)** → `core/src/unlock/mod.rs::create_vault_rejects_sub_floor_argon2_params` (unit) + `core/tests/create_vault.rs` (integration, `WeakKdfParams` via `create_vault`). The open path is *not* floor-gated; a downgraded `vault.toml` is instead defeated by (a) `core/tests/unlock.rs::open_with_password_downgraded_kdf_params_fails` (different KEK → AEAD fail) and (b) `core/tests/open_vault_neg.rs::open_vault_kdf_params_mismatch_rejected` (signed-manifest `[kdf]` cross-check).
+- **Argon2id v1 floor enforcement (creation-time)** → `core/src/unlock/create_tests.rs::create_vault_rejects_sub_floor_argon2_params` (unit) + `core/tests/create_vault.rs` (integration, `WeakKdfParams` via `create_vault`). The open path is *not* floor-gated; a downgraded `vault.toml` is instead defeated by (a) `core/tests/unlock.rs::open_with_password_downgraded_kdf_params_fails` (different KEK → AEAD fail) and (b) `core/tests/open_vault_neg.rs::open_vault_kdf_params_mismatch_rejected` (signed-manifest `[kdf]` cross-check).
 - **Vector-clock rollback rejection** → `core/tests/open_vault.rs::open_vault_rollback_rejected` plus `_skipped_when_local_clock_none`.
 - **§4.3 step 5/6 cross-checks at open (`vault_uuid`, `kdf_params`)** → `core/tests/open_vault.rs::open_vault_*` integration tests for the full open path.
 

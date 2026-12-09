@@ -157,9 +157,9 @@ pattern used elsewhere in the crate
 | # | File:line | Site | Fix |
 |---|---|---|---|
 | 1 | `core/src/crypto/kdf.rs::derive_master_kek` | `out: [u8; 32]` after `Sensitive::new(out)` | `out.zeroize()` |
-| 2 | `core/src/unlock/mod.rs::create_vault` (the `ibk` slot moved to `create_vault_unchecked` when `create_vault` became a floor-check wrapper; converted again in 2026-08-11's Task 6) | `ibk: [u8; 32]` after `Sensitive::new(ibk)` | `ibk.zeroize()` (replaces a SECURITY note that acknowledged but didn't apply the fix) |
-| 3 | `core/src/unlock/mod.rs::open_with_password` | `ibk_arr: [u8; 32]` after `Sensitive::new(ibk_arr)` | `ibk_arr.zeroize()` |
-| 4 | `core/src/unlock/mod.rs::open_with_recovery` | `ibk_arr: [u8; 32]` after `Sensitive::new(ibk_arr)` | `ibk_arr.zeroize()` |
+| 2 | `core/src/unlock/create.rs::create_vault` (the `ibk` slot moved to `create_vault_unchecked` when `create_vault` became a floor-check wrapper; converted again in 2026-08-11's Task 6) | `ibk: [u8; 32]` after `Sensitive::new(ibk)` | `ibk.zeroize()` (replaces a SECURITY note that acknowledged but didn't apply the fix) |
+| 3 | `core/src/unlock/open.rs::open_with_password` | `ibk_arr: [u8; 32]` after `Sensitive::new(ibk_arr)` | `ibk_arr.zeroize()` |
+| 4 | `core/src/unlock/open.rs::open_with_recovery` | `ibk_arr: [u8; 32]` after `Sensitive::new(ibk_arr)` | `ibk_arr.zeroize()` |
 | 5 | `core/src/vault/orchestrators/save.rs::save_block` | author Ed25519 SK temp `*expose()` | bind to `ed_sk_bytes`, zeroize after move |
 | 6 | `core/src/vault/orchestrators/rekey/mod.rs::rewrite_block_with_recipients` (the re-key engine behind `share_block` and `revoke_block_recipient`) | reader X25519 SK temp `*expose()` | bind to `x_sk_bytes`, zeroize after move |
 | 7 | `core/src/vault/block/seal.rs::encrypt_block` | BCK key temp `*bck.expose()` | bind to `bck_key_bytes`, zeroize after move |
@@ -180,7 +180,7 @@ rest of the crate already used. The new comments make this explicit.
 > **Historical, as of 2026-08-11: none of those three comments still
 > exists.** Two were removed before this pass; the last (the `ibk` block)
 > was replaced by `Sensitive::build` in Task 6 — see "A 50th conversion"
-> below. `grep -n "MaybeUninit" core/src/unlock/mod.rs` now returns nothing.
+> below. `grep -rn "MaybeUninit" core/src/unlock/` now returns nothing.
 > The paragraph is kept because the *reasoning* is what a reviewer needs —
 > "inherent to Rust" was the wrong diagnosis then and would be the wrong
 > diagnosis again — but do not go looking for the comments it describes.
@@ -436,7 +436,7 @@ re-derive the rest. (That 52 is a **subtotal, not the file's row count**;
 the census has considerably more rows than 52, and an earlier version of
 this sentence said "the file's 52 rows", which sent a reviewer counting for
 a number that appears nowhere in it.) The 52nd non-WINDOW row
-— `unlock/mod.rs::create_vault_unchecked`'s `ibk` slot, classified
+— `unlock/create.rs::create_vault_unchecked`'s `ibk` slot, classified
 ADJACENT but converted anyway — is the one exception; see "A 50th
 conversion" after the WINDOW table below. Separately, the handful of
 ADJACENT judgements that needed third-party source verification are
@@ -467,7 +467,7 @@ above, which didn't and is restored for the same reason).
 | 7 | `core/src/unlock/bundle/decode.rs::from_canonical_cbor` | `x25519_sk_bytes` | E2 (#518) | `Option<Sensitive<[u8; N]>>` decode-loop binding — Task 5 |
 | 8 | `core/src/unlock/bundle/decode.rs::from_canonical_cbor` | `ed25519_sk_bytes` | E2 (#518) | same shape — Task 5 |
 | 8a | `core/src/unlock/bundle/decode.rs::from_canonical_cbor` | `ml_kem_768_sk_bytes`, `ml_dsa_65_sk_bytes` (the FOURTEENTH gap; never wiped at all, like 5a — see the note below this table) | E2 | `Option<Sensitive<Vec<u8>>>` decode-loop binding — review round 2 |
-| 9 | `core/src/unlock/mod.rs::create_vault_unchecked` | `bundle_plaintext` | E1 | `SecretBytes::new` — Task 6 |
+| 9 | `core/src/unlock/create.rs::create_vault_unchecked` | `bundle_plaintext` | E1 | `SecretBytes::new` — Task 6 |
 | 10 | `ffi/secretary-ffi-uniffi/src/namespace/mod.rs::open_with_device_secret` | `secret_arr` | E1 (the site `#513` itself named) | `try_build` — Task 9 |
 | 11 | `ffi/secretary-ffi-uniffi/src/namespace/repair.rs::repair_with_device_secret` | `secret_arr` | E1 | `try_build` — Task 9 |
 | 12 | `ffi/secretary-ffi-uniffi/src/namespace/repair.rs::preview_repair_with_device_secret` | `secret_arr` | E1 | `try_build` — Task 9 |
@@ -533,7 +533,7 @@ grep. Pinned by
 `from_canonical_cbor_early_return_leaves_both_pq_secret_keys_wrapped`.
 
 **A 50th conversion, outside this table.**
-`unlock/mod.rs::create_vault_unchecked`'s `ibk` slot — same function as
+`unlock/create.rs::create_vault_unchecked`'s `ibk` slot — same function as
 row 9's `bundle_plaintext`, same commit, Task 6 — was also converted to
 `Sensitive::build`, even though the census classifies it ADJACENT: only
 `rng.fill_bytes` intervenes between the fill and the wrap, and that call
@@ -566,7 +566,7 @@ crate.
 Left exactly as-is, per design spec §6 ("no conversion of the no-window
 sites" — converting a non-windowed crypto site is churn on
 frozen-adjacent code for zero gain) — with one deliberate exception:
-`unlock/mod.rs::create_vault_unchecked`'s `ibk` slot is counted among the
+`unlock/create.rs::create_vault_unchecked`'s `ibk` slot is counted among the
 44 ADJACENT rows here but was converted anyway; see "A 50th conversion"
 above. The dominant ADJACENT shape, seen
 repeatedly across `crypto/kem.rs::decap`, `crypto/sig.rs`,
@@ -1253,7 +1253,7 @@ encoders' RETURN TYPE, so `block.rs`'s `encrypt_block` reads
 no `SecretBytes::new(..)` at either site to find. `bundle_plaintext` in
 `unlock::create_vault_unchecked` was at that point the ONLY remaining
 member of the old pattern, tracked as #571 — **and #571 has since landed**,
-so it is no longer a contrast either: `unlock/mod.rs` now reads
+so it is no longer a contrast either: `unlock/create.rs` now reads
 `let bundle_plaintext = identity.to_canonical_cbor()?;`, that encoder
 returning `SecretBytes` like the other three. All four sites now match, by
 the same mechanism. (The in-code comments at `manifest/file/sign.rs`'s

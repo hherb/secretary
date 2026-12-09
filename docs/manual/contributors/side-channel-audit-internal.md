@@ -306,15 +306,15 @@ cross-check).
   a wrong KEK produces a MAC mismatch that surfaces as
   `UnlockError::WrongPasswordOrCorrupt`. This collapses "wrong
   password" with "corrupt vault" by design (per
-  [core/src/unlock/mod.rs:332-342](../../../core/src/unlock/mod.rs#L332-L342)),
+  [core/src/unlock/open.rs:53-60](../../../core/src/unlock/open.rs#L53-L60)),
   matching the AEAD model.
 - Cross-checks at unlock time
-  ([core/src/unlock/mod.rs:323](../../../core/src/unlock/mod.rs#L323)):
+  ([core/src/unlock/open.rs:41](../../../core/src/unlock/open.rs#L41)):
   `bf.vault_uuid != vt.vault_uuid || bf.created_at_ms != vt.created_at_ms`
   — both fields are public cleartext metadata; non-CT is fine.
 - `Argon2idParams::V1_MIN_MEMORY_KIB` floor is enforced as a
   **typed error** (`UnlockError::WeakKdfParams`,
-  [core/src/unlock/mod.rs:46-48](../../../core/src/unlock/mod.rs#L46-L48))
+  [core/src/unlock/mod.rs:76-79](../../../core/src/unlock/mod.rs#L76-L79))
   at vault *creation* (`unlock::create_vault`), not at open. A
   tampered `vault.toml` cannot downgrade the effective cost: a
   changed KDF param yields a different Master KEK (so `wrap_pw` AEAD

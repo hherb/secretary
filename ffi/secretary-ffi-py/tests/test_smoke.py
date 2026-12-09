@@ -154,7 +154,7 @@ def test_open_with_password_wrong_password_raises_wrong_password_or_corrupt() ->
 
 def test_open_with_password_swapped_files_raises_vault_mismatch() -> None:
     # vault_001's vault.toml + vault_002's identity.bundle.enc → cross-check
-    # at core/src/unlock/mod.rs's vault_uuid + created_at_ms comparison fails.
+    # at core/src/unlock/open.rs's vault_uuid + created_at_ms comparison fails.
     toml_001 = _read_fixture(1, "vault.toml")
     bundle_002 = _read_fixture(2, "identity.bundle.enc")
     with pytest.raises(secretary_ffi_py.VaultMismatch):
