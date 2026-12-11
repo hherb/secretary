@@ -115,7 +115,8 @@ use super::{Manifest, ManifestError, FORMAT_VERSION_V1, MANIFEST_VERSION_V1, SUI
 /// - `tests::the_decode_side_check_is_not_backstopped_by_this_one`
 /// - `tests::each_v1_sentinel_is_rejected_in_both_directions`
 /// - `tests::the_decoder_reports_the_same_field_order_as_the_writer`
-/// - the pre-existing `decode::tests::rejects_unsupported_manifest_version`
+/// - the pre-existing
+///   `decode::tests::rejection::rejects_unsupported_manifest_version`
 ///
 /// **Do not re-derive that count from a filtered run.** An earlier version
 /// of this comment said the deletion red exactly one test, because it was

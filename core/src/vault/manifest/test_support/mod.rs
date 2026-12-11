@@ -19,7 +19,8 @@
 //! bytes the deleted helper emitted. A fixture module with a test of its
 //! own is unusual — the justification is in that test's doc comment. The
 //! third is [`UNKNOWN_MAP_NONCANONICAL`], which #572 moved here from
-//! `encode/tests.rs` on acquiring a second consumer in `decode/tests.rs`.
+//! `encode/tests.rs` on acquiring a second consumer in `decode/tests.rs`
+//! (now `decode/tests/`).
 
 use std::collections::BTreeMap;
 

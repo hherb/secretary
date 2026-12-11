@@ -147,7 +147,7 @@ pub const SHAPES: &[Shape] = &[
 /// above (a fully canonical `{"a": 1}`) -- deliberately, so it lands
 /// at a genuinely decoder-accepted position to splice over. Same
 /// splice-over-a-needle technique as
-/// `core/src/vault/manifest/decode/tests.rs::unknown_subtree_tolerates_key_order_and_duplicates_but_not_encoding`.
+/// `core/src/vault/manifest/decode/tests/shapes.rs::unknown_subtree_tolerates_key_order_and_duplicates_but_not_encoding`.
 pub const NEEDLE: &[u8] = &[0xA1, 0x61, 0x61, 0x01];
 
 #[derive(Clone, Copy)]

@@ -2117,7 +2117,8 @@ move #600 made for the array-element twin. Seven things about it:
   false (#627 review; the same wrong claim stood in ROADMAP, the handoff
   twice, and `dedupe.rs`'s own caller list, while `card.rs`'s test-module
   comment stated the truth — four documents against the code).
-  `manifest/decode/tests.rs`'s `manifest_bytes_with_duplicate_nested_key`
+  `manifest/decode/tests/canonicality.rs`'s
+  `manifest_bytes_with_duplicate_nested_key`
   (repeat nested in a map inside an array, which is how the recursive walk
   caught it) is the ONE caller of the shared permissive encoder. card.rs's
   `duplicate_field_names_the_spec_key_as_a_static_str` deliberately does
@@ -2189,7 +2190,8 @@ IS `encode_manifest` — would hybrid-sign a body no v1 client can open.
   (`the_decode_side_check_is_not_backstopped_by_this_one`,
   `each_v1_sentinel_is_rejected_in_both_directions`,
   `the_decoder_reports_the_same_field_order_as_the_writer`) plus the
-  pre-existing `decode::tests::rejects_unsupported_manifest_version`.
+  pre-existing
+  `decode::tests::rejection::rejects_unsupported_manifest_version`.
   **That figure was "exactly one" through the whole slice**, because it was
   measured with `cargo test --lib manifest::sentinel`, which reports
   `590 filtered out` — and the pre-existing decoder test is in those 590.
