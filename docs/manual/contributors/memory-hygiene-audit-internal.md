@@ -1110,7 +1110,7 @@ above, one test-fixture call (`bundle/decode/tests/hygiene.rs:24`,
 (`vault/record_walk_tests.rs:74`, `#[cfg(test)]`), and five doc-comment
 mentions (`bundle/encode/tests.rs:61`, `block/plaintext/tests/decode.rs:252`,
 `record/decode/tests/canonical.rs:283`, `:297`, and
-`manifest/decode/tests.rs:100`, in
+`manifest/decode/tests/wipe.rs:69`, in
 `decode_manifest_wipes_its_parsed_tree_on_an_early_return`). Anchored to the
 shape a real construction site actually has — every production call binds
 its result to a local with `let` (`let parsed =

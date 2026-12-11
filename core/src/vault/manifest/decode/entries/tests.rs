@@ -183,7 +183,7 @@ fn rejects_duplicate_trash_uuid() {
 // hand-construct one entry's `Value::Map` directly, the same way #568's
 // `a_manifest_with_a_repeated_key_is_rejected` /
 // `a_manifest_with_a_repeated_unknown_key_is_rejected`
-// (`decode/tests.rs`) hand-construct the top-level map.
+// (`decode/tests/rejection.rs`) hand-construct the top-level map.
 
 /// A valid `vector_clock` entry map's two known-key entries.
 fn vector_clock_entry_base_entries() -> Vec<(Value, Value)> {
@@ -756,14 +756,14 @@ fn text_key(k: &Value) -> String {
 /// be named by the resulting [`ManifestError::MissingField`].
 ///
 /// **The `set` half of this property was swept; the `require` half was not.**
-/// #589 made both a shared implementation, and `decode/tests.rs`'s top-level
-/// sweep records the consequence for `set`: once the arms share one
+/// #589 made both a shared implementation, and `decode/tests/rejection.rs`'s
+/// top-level sweep records the consequence for `set`: once the arms share one
 /// `Once::set`, the `KEY_*` constant each arm passes is the only per-arm
 /// thing left, and nothing but a sweep can pin it. That argument holds
 /// verbatim for `Once::require`, and until this test there was exactly ONE
 /// assertion on a manifest `MissingField` name in the whole tree
-/// (`decode/tests.rs::rejects_missing_required_field_vault_uuid`, covering
-/// `vault_uuid`) against 26 `require` call sites.
+/// (`decode/tests/rejection.rs::rejects_missing_required_field_vault_uuid`,
+/// covering `vault_uuid`) against 26 `require` call sites.
 ///
 /// `parse_block_entry` in particular ends in an eight-line struct literal of
 /// `x.require(KEY_X)?` calls — the canonical copy-paste site. A wrong
@@ -775,8 +775,8 @@ fn text_key(k: &Value) -> String {
 /// The key lists are DERIVED from the fixture builders, not hardcoded, so a
 /// key added to a builder is swept automatically. The per-parser counts are
 /// asserted because that is the half derivation cannot check: they sum to 17,
-/// which with `decode/tests.rs`'s nine top-level keys is all 26 `require`
-/// sites.
+/// which with `decode/tests/rejection.rs`'s nine top-level keys is all 26
+/// `require` sites.
 #[test]
 fn every_nested_parser_names_the_required_key_it_is_missing() {
     /// The two §4.2 keys of a `trash` entry that are genuinely optional.
@@ -851,7 +851,7 @@ fn every_nested_parser_names_the_required_key_it_is_missing() {
     assert_eq!(
         swept, 17,
         "the four nested parsers hold 17 of the decoder's 26 `require` sites; \
-         the other nine are the top level's, swept in `decode/tests.rs`"
+         the other nine are the top level's, swept in `decode/tests/rejection.rs`"
     );
 }
 
