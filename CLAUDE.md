@@ -1378,7 +1378,8 @@ out — it has been wrong twice:
   (26/26 at #613; 27/27 after #587's Section MSN; 28/28 after #618's Section
   MPR; 29/29 after #634's Section RTV; 30/30 after #655's Section DRS; 32/32
   after #641 added Sections RTS and WF; 33/33 after #669 added Section VT;
-  **35/35** since #667 and #670 added Sections NDL and RDO).
+  35/35 after #667 and #670 added Sections NDL and RDO; **36/36** since #76
+  added Section SK).
 
 **WHICH rule a rejecting reader names is now normative, and getting there
 found a live divergence (#618).** A body can break several rules at once;

@@ -76,7 +76,7 @@ from conformance_lib.sections.rule_token_seeds import section_rule_token_seeds
 from conformance_lib.sections.rule_token_vocabulary import (
     section_rule_token_vocabulary,
 )
-from conformance_lib.sections.sync_pass import section_sync_pass_kat
+from conformance_lib.sections.sync_pass import section_sync_kat, section_sync_pass_kat
 from conformance_lib.sections.value_type_discipline import (
     section_value_type_discipline,
 )
@@ -131,6 +131,8 @@ SECTIONS: tuple[Section, ...] = (
             section_revoke_kat),
     Section("S", "sync-pass classification clean-room replay", " (D.1.13)",
             section_sync_pass_kat),
+    Section("SK", "sync_kat.json clock-dispatch clean-room replay", " (§10, #76)",
+            section_sync_kat),
     Section("C", "convergence_kat.json two-client convergence", " (C.4)",
             section_convergence_kat),
     Section("P", "manifest TrashEntry purge marker", " (§7.2, #399)",
