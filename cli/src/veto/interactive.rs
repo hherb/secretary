@@ -11,7 +11,7 @@
 //! `std::io::stderr().lock()` (write) — replies on stderr keep stdout
 //! clean for JSON / scriptable output if Task 9 introduces it.
 
-use std::io::{BufRead, Write};
+use std::io::{BufRead, Read, Write};
 
 use secretary_core::sync::{RecordTombstoneVeto, VetoDecision};
 
@@ -32,6 +32,10 @@ const DEFAULT_DECISION_LABEL: &str = "KeepLocal";
 /// (#117): a garbage stream (mis-piped stdin, an under-scripted test
 /// reader) would otherwise re-prompt forever.
 const MAX_INVALID_REPLIES: usize = 10;
+
+/// Longest reply read in one go; anything longer is read as several
+/// invalid replies, so a newline-free stream also hits the cap.
+const MAX_REPLY_BYTES: u64 = 1024;
 
 /// TTY veto UX, generic over any [`BufRead`] + [`Write`] pair for
 /// testability. Production wires `stdin().lock()` + `stderr().lock()`;
@@ -72,7 +76,11 @@ impl<R: BufRead, W: Write> VetoUx for TtyVetoUx<R, W> {
                 );
                 let _ = self.writer.flush();
                 let mut line = String::new();
-                let read = self.reader.read_line(&mut line);
+                // Bounded so a newline-free stream yields chunks that count
+                // as invalid replies instead of growing `line` forever.
+                let read = (&mut self.reader)
+                    .take(MAX_REPLY_BYTES)
+                    .read_line(&mut line);
                 if read.is_err() {
                     // I/O error reading the reply: conservative
                     // safe-default per `DEFAULT_DECISION_LABEL`. Errors
@@ -338,6 +346,16 @@ mod tests {
         assert!(decisions
             .iter()
             .all(|d| matches!(d, VetoDecision::KeepLocal { .. })));
+    }
+
+    #[test]
+    fn endless_newline_free_input_terminates_with_keep_local() {
+        let mut ux = TtyVetoUx::new(
+            BufReader::new(std::io::repeat(b'x')),
+            Cursor::new(Vec::<u8>::new()),
+        );
+        let decisions = ux.decide(&[dummy_veto(1)]);
+        assert!(matches!(decisions[0], VetoDecision::KeepLocal { .. }));
     }
 
     #[test]
