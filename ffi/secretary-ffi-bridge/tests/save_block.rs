@@ -291,12 +291,13 @@ fn save_block_failure_leaves_in_memory_manifest_unchanged() {
 // Property: arbitrary BlockInput shapes round-trip through save → read
 // ---------------------------------------------------------------------------
 
-/// Cases held low because each case opens a fresh writable vault (Argon2id
-/// at vault-creation strength, ~1s per case). 16 cases ≈ 16s of test time;
-/// raise to 64+ once the vault-open cost is amortizable across cases (e.g.
-/// shared fixture). Tracked alongside the manifest re-sign performance work
-/// in the B.4c open-issues list.
-const PROPTEST_CASES: u32 = 16;
+/// Each case opens a fresh writable copy of `golden_vault_001`, so cases
+/// never share on-disk state. That open is cheap: the fixture's own
+/// `vault.toml` pins Argon2id at m=8 MiB, t=1 (far below the v1 creation
+/// floor), so a case costs tens of milliseconds, not the ~1 s a
+/// creation-strength vault would. This was held at 16 on the assumption
+/// that it was ~1 s (#38); measured, 64 cases take a few seconds.
+const PROPTEST_CASES: u32 = 64;
 
 proptest::proptest! {
     #![proptest_config(proptest::test_runner::Config::with_cases(PROPTEST_CASES))]
