@@ -47,6 +47,10 @@ def sync_pass_kat_dir() -> Path:
     return test_data_dir() / "sync_pass_kat"
 
 
+def sync_kat_path() -> Path:
+    return test_data_dir() / "sync_kat.json"
+
+
 def conflict_kat_path() -> Path:
     return test_data_dir() / "conflict_kat.json"
 

@@ -25,10 +25,11 @@
 //!   flow) is exercised in `sync_merge_crash.rs` proper; the KAT
 //!   pins the typed-error surface only.
 //!
-//! Python clean-room replay lands in C.4 (cross-device convergence
-//! conformance) — see issue #76. At that point the JSON may bump to
-//! schema v3 to encode fully self-describing fixture parameters; the
-//! current v2 carries scenario-names plus expected outcome shape only.
+//! The `clock_dispatch` family also has a Python clean-room replay,
+//! conformance Section SK (`conformance_lib/sections/sync_pass.py`, #76).
+//! The other three families carry scenario names rather than their
+//! inputs, so only Rust can replay them; a self-describing schema v3
+//! would be needed for a clean-room replay of those.
 
 #![forbid(unsafe_code)]
 

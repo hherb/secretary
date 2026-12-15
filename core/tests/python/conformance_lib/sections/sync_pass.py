@@ -6,7 +6,7 @@ guard in `core/tests/sync_pass_kat.rs` against the same fixture.
 
 from __future__ import annotations
 
-from conformance_lib.fixtures import load_json_fixture, sync_pass_kat_dir
+from conformance_lib.fixtures import load_json_fixture, sync_kat_path, sync_pass_kat_dir
 from conformance_lib.merge.clocks import py_clock_relation, py_merge_vector_clocks
 
 # ---------------------------------------------------------------------------
@@ -139,4 +139,117 @@ def section_sync_pass_kat() -> tuple[bool, list[str]]:
         else:
             lines.append(f"PASS  sync_pass_kat::{name}")
 
+    return all_ok, lines
+
+
+# ---------------------------------------------------------------------------
+# Section SK: sync_kat.json clock-dispatch clean-room replay (#76)
+# ---------------------------------------------------------------------------
+#
+# Derived from crypto-design §10 alone: on loading a manifest whose clock is
+# >= the device's highest-seen clock, accept and update highest-seen; strictly
+# dominated -> reject as rollback; concurrent -> merge. Equal is the accept
+# arm with nothing to update. An empty highest-seen clock is the all-zero
+# clock, so any disk clock is >= it. Rust's twin is the `clock_dispatch` replay
+# in core/src/sync/once/tests.rs.
+#
+# Only `clock_dispatch` vectors are self-describing. The other three families
+# name Rust fixture builders (`scenario`) rather than carrying their inputs,
+# so they are counted as not replayable here; an UNKNOWN family is a FAIL, so
+# a new family cannot slip past this section unclassified.
+
+_SYNC_KAT_SCHEMA = 2
+_SYNC_KAT_REPLAYED = "clock_dispatch"
+_SYNC_KAT_NOT_REPLAYABLE = frozenset(
+    {"concurrent_merge_apply_decisions", "evidence_stale", "fingerprint_repair"}
+)
+_SYNC_KAT_MIN_REPLAYED = 9
+_RELATION_TO_OUTCOME = {
+    "Equal": "NothingToDo",
+    "IncomingDominates": "AppliedAutomatically",
+    "IncomingDominated": "RollbackRejected",
+    "Concurrent": "ConcurrentDetected",
+}
+
+
+def _kat_clock(entries: list) -> list[dict]:
+    """sync_kat.json `{device_uuid, counter}` entries -> the shape
+    py_clock_relation / py_merge_vector_clocks take."""
+    return [
+        {"device_uuid_hex": e["device_uuid"].lower(), "counter": int(e["counter"])}
+        for e in entries
+    ]
+
+
+def _clock_dispatch_issues(v: dict) -> list[str]:
+    state = _kat_clock(v["state_highest_vector_clock"])
+    disk = _kat_clock(v["disk_vector_clock"])
+    expected = v["expected_outcome"]
+    derived = _RELATION_TO_OUTCOME[py_clock_relation(state, disk)]
+    issues = []
+    if derived != expected:
+        issues.append(f"derived outcome {derived} != expected {expected}")
+    want_clock = v.get("expected_new_state_clock")
+    if expected == "AppliedAutomatically":
+        if want_clock is None:
+            issues.append("AppliedAutomatically must carry expected_new_state_clock")
+        else:
+            # §10 "update highest seen": the merge of the two, which is the
+            # disk clock whenever disk >= state.
+            got = py_merge_vector_clocks(state, disk)
+            want = py_merge_vector_clocks(_kat_clock(want_clock), [])
+            if got != want:
+                issues.append(f"new highest-seen {got} != expected {want}")
+    elif want_clock is not None:
+        issues.append(f"{expected} must not carry expected_new_state_clock")
+    return issues
+
+
+def section_sync_kat() -> tuple[bool, list[str]]:
+    """Clean-room replay of sync_kat.json's clock_dispatch vectors (#76)."""
+    kat = load_json_fixture(sync_kat_path(), "sync_kat.json")
+    if kat.get("schema_version") != _SYNC_KAT_SCHEMA:
+        return False, [
+            f"FAIL: unsupported sync_kat schema_version {kat.get('schema_version')!r}"
+        ]
+
+    lines: list[str] = []
+    all_ok = True
+    replayed = 0
+    not_replayable = 0
+    outcomes_seen: set[str] = set()
+    for v in kat.get("vectors", []):
+        name, kind = v.get("name"), v.get("vector_type")
+        if kind in _SYNC_KAT_NOT_REPLAYABLE:
+            not_replayable += 1
+            continue
+        if kind != _SYNC_KAT_REPLAYED:
+            all_ok = False
+            lines.append(f"FAIL  sync_kat::{name}: unknown vector_type {kind!r}")
+            continue
+        replayed += 1
+        outcomes_seen.add(v["expected_outcome"])
+        issues = _clock_dispatch_issues(v)
+        if issues:
+            all_ok = False
+            lines.append(f"FAIL  sync_kat::{name}")
+            lines.extend(f"      - {i}" for i in issues)
+        else:
+            lines.append(f"PASS  sync_kat::{name}")
+
+    if replayed < _SYNC_KAT_MIN_REPLAYED:
+        all_ok = False
+        lines.append(
+            f"FAIL  sync_kat: {replayed} clock_dispatch vectors replayed, "
+            f"floor is {_SYNC_KAT_MIN_REPLAYED}"
+        )
+    missing = set(_RELATION_TO_OUTCOME.values()) - outcomes_seen
+    if missing:
+        all_ok = False
+        lines.append(f"FAIL  sync_kat: no vector covers {sorted(missing)}")
+    lines.append(
+        f"{'PASS' if all_ok else 'FAIL'}  sync_kat: {replayed} clock_dispatch "
+        f"vectors replayed over {len(outcomes_seen)} outcomes; "
+        f"{not_replayable} disk-backed vectors not replayable clean-room"
+    )
     return all_ok, lines
