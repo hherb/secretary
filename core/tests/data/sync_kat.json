@@ -1,6 +1,6 @@
 {
   "schema_version": 2,
-  "description": "C.1 sync + C.1.1b merge KAT. Four vector families (one per `vector_type` enum variant): (1) clock_dispatch — pure vector-clock dispatch (state_highest_vector_clock × disk_vector_clock → outcome variant); (2) concurrent_merge_apply_decisions — disk-backed three-step merge flow (sync_once → prepare_merge → commit_with_decisions) with scenario-named fixture builders; (3) evidence_stale — commit-time TOCTOU re-check fires SyncError::EvidenceStale on a racing manifest rewrite; (4) fingerprint_repair — partial-commit corruption fires VaultError::BlockFingerprintMismatch at open_vault. Schema bumped 1 → 2 in C.1.1b Task 16. Family (1) is also replayed clean-room by conformance.py Section SK (issue #76); families (2)-(4) name Rust fixture builders, so they are Rust-only.",
+  "description": "C.1 sync + C.1.1a ingestion + C.1.1b merge KAT. Five vector families (one per `vector_type` enum variant): (1) clock_dispatch — pure vector-clock dispatch (state_highest_vector_clock × disk_vector_clock → outcome variant); (2) concurrent_merge_apply_decisions — disk-backed three-step merge flow (sync_once → prepare_merge → commit_with_decisions) with scenario-named fixture builders; (3) evidence_stale — commit-time TOCTOU re-check fires SyncError::EvidenceStale on a racing manifest rewrite; (4) fingerprint_repair — partial-commit corruption fires VaultError::BlockFingerprintMismatch at open_vault; (5) conflict_ingestion — C.1.1a conflict-copy ingestion (#79): sibling manifest/block files driven through sync_once's Concurrent arm, asserting the VaultBundle's authenticated-copy, diverging-block and per-block copy-envelope counts. Schema bumped 1 → 2 in C.1.1b Task 16. Family (1) is also replayed clean-room by conformance.py Section SK (issue #76); families (2)-(5) name Rust fixture builders, so they are Rust-only.",
   "vectors": [
     {
       "name": "equal_clocks_nothing_to_do",
@@ -201,6 +201,30 @@
       "scenario": "no_veto",
       "counter_canonical": 5,
       "counter_sibling": 5
+    },
+    {
+      "name": "concurrent_one_sibling_authenticated",
+      "vector_type": "conflict_ingestion",
+      "scenario": "one_sibling_manifest",
+      "expected_copies_count": 1,
+      "expected_diverging_blocks_count": 0,
+      "expected_copy_envelopes_per_diverging_block": 0
+    },
+    {
+      "name": "concurrent_one_sibling_sig_tampered_silently_dropped",
+      "vector_type": "conflict_ingestion",
+      "scenario": "one_sibling_manifest_sig_tampered",
+      "expected_copies_count": 0,
+      "expected_diverging_blocks_count": 0,
+      "expected_copy_envelopes_per_diverging_block": 0
+    },
+    {
+      "name": "concurrent_block_divergence_two_siblings",
+      "vector_type": "conflict_ingestion",
+      "scenario": "block_two_siblings",
+      "expected_copies_count": 2,
+      "expected_diverging_blocks_count": 1,
+      "expected_copy_envelopes_per_diverging_block": 2
     }
   ]
 }

@@ -24,10 +24,15 @@
 //!   recovery (idempotent reconvergence via re-running the three-step
 //!   flow) is exercised in `sync_merge_crash.rs` proper; the KAT
 //!   pins the typed-error surface only.
+//! - `conflict_ingestion` — C.1.1a conflict-copy ingestion (#79): a
+//!   scenario-named vault with sibling manifest and/or block files is
+//!   driven through `sync_once`'s Concurrent arm, and the ingested
+//!   `VaultBundle` is checked by count — authenticated manifest copies,
+//!   diverging blocks, and the copy envelopes each diverging block holds.
 //!
 //! The `clock_dispatch` family also has a Python clean-room replay,
 //! conformance Section SK (`conformance_lib/sections/sync_pass.py`, #76).
-//! The other three families carry scenario names rather than their
+//! The other four families carry scenario names rather than their
 //! inputs, so only Rust can replay them; a self-describing schema v3
 //! would be needed for a clean-room replay of those.
 
@@ -80,6 +85,17 @@ enum VectorBody {
     EvidenceStale(EvidenceStaleVector),
     #[serde(rename = "fingerprint_repair")]
     FingerprintRepair(FingerprintRepairVector),
+    #[serde(rename = "conflict_ingestion")]
+    ConflictIngestion(ConflictIngestionVector),
+}
+
+#[derive(Debug, Deserialize)]
+struct ConflictIngestionVector {
+    scenario: String,
+    expected_copies_count: usize,
+    expected_diverging_blocks_count: usize,
+    /// Copy envelopes (beyond the canonical one) each diverging block holds.
+    expected_copy_envelopes_per_diverging_block: usize,
 }
 
 #[derive(Debug, Deserialize)]
@@ -134,7 +150,7 @@ struct DecisionJson {
 }
 
 const EXPECTED_SCHEMA_VERSION: u32 = 2;
-const EXPECTED_VECTOR_COUNT: usize = 16;
+const EXPECTED_VECTOR_COUNT: usize = 19;
 const UUID_LEN: usize = 16;
 
 /// Synthetic device UUID for the `evidence_stale` race-window manifest
@@ -352,6 +368,93 @@ fn replay_fingerprint_repair(name: &str, v: &FingerprintRepairVector) {
     );
 }
 
+/// Sibling manifest filename shared by the two manifest-only ingestion
+/// scenarios (Syncthing-style naming).
+const INGESTION_SIBLING_MANIFEST: &str = "manifest.cbor.enc.sync-conflict-from-device-bb";
+
+/// Third writer of the `block_two_siblings` scenario. Distinct from the
+/// proptest helpers' canonical (`0x0A`), sibling (`0x0B`) and local
+/// (`0x0C`) devices, so all three block clocks stay pairwise concurrent.
+const THIRD_DEVICE_UUID: [u8; UUID_LEN] = [0x0D; UUID_LEN];
+
+fn single_entry_clock(device_uuid: [u8; UUID_LEN], counter: u64) -> Vec<VectorClockEntry> {
+    vec![VectorClockEntry {
+        device_uuid,
+        counter,
+    }]
+}
+
+/// Build a `conflict_ingestion` vault by scenario name. The `_tmp` handle
+/// MUST stay alive while the folder is in use.
+fn build_ingestion_fixture(scenario: &str) -> (std::path::PathBuf, tempfile::TempDir) {
+    match scenario {
+        "one_sibling_manifest" | "one_sibling_manifest_sig_tampered" => {
+            let (folder, tmp) = sync_helpers::fresh_vault_two_concurrent_manifests(
+                single_entry_clock([0xAA; UUID_LEN], 5),
+                INGESTION_SIBLING_MANIFEST,
+                single_entry_clock([0xBB; UUID_LEN], 3),
+            );
+            if scenario == "one_sibling_manifest_sig_tampered" {
+                // The last byte sits inside the trailing ML-DSA-65
+                // signature (§4.1 envelope), so only the signature breaks.
+                let path = folder.join(INGESTION_SIBLING_MANIFEST);
+                let mut bytes = std::fs::read(&path).expect("read sibling manifest");
+                let last = bytes.len() - 1;
+                bytes[last] ^= 0x01;
+                std::fs::write(&path, &bytes).expect("write tampered sibling manifest");
+            }
+            (folder, tmp)
+        }
+        "block_two_siblings" => {
+            // Canonical + one sibling copy of the first block, then a second
+            // sibling copy from a third device: three concurrent copies.
+            let (folder, tmp, block_uuid) = build_no_veto_fixture(5, 3);
+            sync_helpers::add_concurrent_block_sibling(
+                &folder,
+                block_uuid,
+                vec![sync_helpers::live_record(
+                    [0xDD; UUID_LEN],
+                    THIRD_DEVICE_UUID,
+                    300,
+                    "third",
+                )],
+                single_entry_clock(THIRD_DEVICE_UUID, 1),
+                single_entry_clock(THIRD_DEVICE_UUID, 4),
+                "manifest.cbor.enc.sync-conflict-from-device-dd",
+                ".sync-conflict-from-device-dd",
+                COMMIT_NOW_MS,
+            );
+            (folder, tmp)
+        }
+        other => panic!("unknown conflict_ingestion scenario: {other}"),
+    }
+}
+
+/// Replay a `conflict_ingestion` vector: drive `sync_once` down its
+/// Concurrent arm and check what the ingested `VaultBundle` holds.
+fn replay_conflict_ingestion(name: &str, v: &ConflictIngestionVector) {
+    let (folder, _tmp) = build_ingestion_fixture(&v.scenario);
+    let (bundle, _plan) = drive_sync_once_concurrent(&folder);
+    assert_eq!(
+        bundle.copies.len(),
+        v.expected_copies_count,
+        "vector {name} authenticated manifest copies count mismatch",
+    );
+    assert_eq!(
+        bundle.diverging_blocks.len(),
+        v.expected_diverging_blocks_count,
+        "vector {name} diverging_blocks count mismatch",
+    );
+    for (uuid, divergence) in &bundle.diverging_blocks {
+        assert_eq!(
+            divergence.copy_envelopes.len(),
+            v.expected_copy_envelopes_per_diverging_block,
+            "vector {name} copy_envelopes count mismatch for block {}",
+            hex::encode(uuid),
+        );
+    }
+}
+
 #[test]
 fn replay_sync_kat() {
     let raw = std::fs::read_to_string("tests/data/sync_kat.json").unwrap();
@@ -369,6 +472,7 @@ fn replay_sync_kat() {
             }
             VectorBody::EvidenceStale(body) => replay_evidence_stale(&v.name, body),
             VectorBody::FingerprintRepair(body) => replay_fingerprint_repair(&v.name, body),
+            VectorBody::ConflictIngestion(body) => replay_conflict_ingestion(&v.name, body),
         }
     }
 
