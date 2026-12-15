@@ -129,11 +129,11 @@ fn a_repeated_device_uuid_in_a_non_first_block_summary_is_rejected() {
 fn a_repeated_device_uuid_in_the_first_block_summary_is_rejected() {
     // The DUAL of the test above, and it was missing until the #608
     // review measured its absence. Every summary fixture in this tree —
-    // this file, `encode/tests.rs`, the KAT corpus row and Section MUQ's
-    // `_WRITER_CASES` — planted its repeat in `blocks[1]`, deliberately,
-    // to catch a walk scoped to `blocks[0]`. Nothing caught the mirror
-    // image: `for block in m.blocks.iter().skip(1)` passed the ENTIRE
-    // workspace (2081 tests) and `conformance.py`'s 25/25.
+    // this file, `encode/tests/uniqueness.rs`, the KAT corpus row and
+    // Section MUQ's `_WRITER_CASES` — planted its repeat in `blocks[1]`,
+    // deliberately, to catch a walk scoped to `blocks[0]`. Nothing caught
+    // the mirror image: `for block in m.blocks.iter().skip(1)` passed the
+    // ENTIRE workspace (2081 tests) and `conformance.py`'s 25/25.
     //
     // A two-sided property needs a fixture at each end. `has_repeat`'s
     // own tests already apply that discipline WITHIN an array

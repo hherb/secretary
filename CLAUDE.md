@@ -13,16 +13,16 @@ The cryptographic design and on-disk format are **frozen for v1** because vaults
 ```
 core/                Rust crate `secretary-core` — the security-critical source of truth
 core/src/{crypto,identity,unlock,vault}/   — module per spec section
-core/src/vault/manifest/                   — DIRECTORY module (#564), not manifest.rs; 34 files:
-                                             16 production + 13 sibling `tests.rs` + the 3 under
-                                             `token/tests/` + the 2 non-`tests.rs` files under
+core/src/vault/manifest/                   — DIRECTORY module (#564), not manifest.rs; 43 files:
+                                             16 production + 11 sibling `tests.rs` + the 14 in
+                                             the three test DIRECTORIES (`token/tests/` 3,
+                                             `decode/tests/` 6, `encode/tests/` 5; #645, #686,
+                                             #630) + the 2 non-`tests.rs` files under
                                              `test_support/` (`mod.rs`, `surgery.rs`).
                                              `ls test_support` shows THREE — its own
-                                             `surgery/tests.rs` is counted in the 13, not here.
-                                             `token/tests/` is the one test DIRECTORY (#645
-                                             review split it at 588 lines); none of its three
-                                             files is named `tests.rs`, so it is its own term.
-                                             Said 30 while the tree held 32, then 34. RE-MEASURE,
+                                             `surgery/tests.rs` is counted in the 11, not here.
+                                             Said 30 while the tree held 32, then 34 while it
+                                             held 39 (#686 never re-measured). RE-MEASURE,
                                              every term:
                                              `find core/src/vault/manifest -name '*.rs' | wc -l`
 core/tests/          — integration tests; tests/data/ holds KATs and fuzz regressions

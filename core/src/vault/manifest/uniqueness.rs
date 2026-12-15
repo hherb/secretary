@@ -14,7 +14,7 @@
 //! denotes no additional grant, so it is accepted and round-trips. Do not
 //! "tidy up" that asymmetry into a fifth rule: it would narrow a v1-frozen
 //! decoder, and both
-//! `encode::tests::encode_manifest_accepts_a_duplicate_contact_uuid_in_recipients`
+//! `encode::tests::uniqueness::encode_manifest_accepts_a_duplicate_contact_uuid_in_recipients`
 //! (plain backticks, not an intra-doc link: it is a `#[cfg(test)]` item, so
 //! the link would never resolve — and this module is private, so the #92
 //! rustdoc gate would never say so) and the
