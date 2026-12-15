@@ -14,17 +14,9 @@ use std::path::Path;
 use secretary_core::crypto::secret::SecretBytes;
 use secretary_core::unlock::open_with_password;
 use secretary_core::vault::{open_vault, read_vault_manifest, Unlocker};
-use serde::Deserialize;
-
-#[derive(Deserialize)]
-struct Inputs {
-    password: String,
-}
 
 fn golden_vault_001_password() -> SecretBytes {
-    let raw = std::fs::read_to_string("tests/data/golden_vault_001_inputs.json").unwrap();
-    let inputs: Inputs = serde_json::from_str(&raw).unwrap();
-    SecretBytes::new(inputs.password.into_bytes())
+    SecretBytes::new(secretary_test_utils::golden_vault_001_password())
 }
 
 #[test]

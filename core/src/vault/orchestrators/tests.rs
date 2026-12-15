@@ -57,31 +57,10 @@ fn open_golden_vault_manifest_inline() -> (PathBuf, tempfile::TempDir, Manifest)
     let tmp = secretary_test_utils::copy_dir_to_tempdir(&src);
     let dest = tmp.path().to_path_buf();
 
-    let password = SecretBytes::new(read_golden_vault_001_password());
+    let password = SecretBytes::new(secretary_test_utils::golden_vault_001_password());
     let open = open_vault(&dest, Unlocker::Password(&password), None)
         .expect("open_vault must succeed on the golden fixture");
     (dest, tmp, open.manifest)
-}
-
-/// Read the master password from
-/// `core/tests/data/golden_vault_001_inputs.json`. Mirrors the
-/// integration-test fixture in `core/tests/fixtures/mod.rs` but
-/// lives in-crate so the lib-internal tests do not depend on the
-/// integration-test target.
-fn read_golden_vault_001_password() -> Vec<u8> {
-    #[derive(serde::Deserialize)]
-    struct Inputs {
-        password: String,
-    }
-    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests")
-        .join("data")
-        .join("golden_vault_001_inputs.json");
-    let raw =
-        std::fs::read_to_string(&path).expect("golden_vault_001_inputs.json must be readable");
-    let inputs: Inputs =
-        serde_json::from_str(&raw).expect("golden_vault_001_inputs.json must be valid JSON");
-    inputs.password.into_bytes()
 }
 
 #[test]
@@ -180,7 +159,7 @@ fn open_vault_with_device_secret_matches_password_open() {
     let tmp = secretary_test_utils::copy_dir_to_tempdir(&src);
     let dest = tmp.path().to_path_buf();
 
-    let password = SecretBytes::new(read_golden_vault_001_password());
+    let password = SecretBytes::new(secretary_test_utils::golden_vault_001_password());
 
     // Baseline: open via password to collect reference values.
     let pw_open = open_vault(&dest, Unlocker::Password(&password), None)
