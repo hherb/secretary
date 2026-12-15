@@ -1,7 +1,8 @@
-"""Section S -- sync-pass classification clean-room replay (D.1.13).
+"""Sections S and SK -- vector-clock sync classification, clean-room.
 
-Pure vector-clock classification, no crypto. Mirrors the Rust always-run
-guard in `core/tests/sync_pass_kat.rs` against the same fixture.
+Pure vector-clock classification, no crypto. Section S (D.1.13) mirrors the
+Rust always-run guard in `core/tests/sync_pass_kat.rs` against the same
+fixture; Section SK (#76) replays `sync_kat.json`'s `clock_dispatch` family.
 """
 
 from __future__ import annotations
