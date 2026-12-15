@@ -1,5 +1,6 @@
 //! Interactive TTY veto UX. Prompts per-record `y` (KeepLocal) /
-//! `n` (AcceptTombstone); re-prompts on invalid input.
+//! `n` (AcceptTombstone); re-prompts on invalid input, up to
+//! `MAX_INVALID_REPLIES` per veto before defaulting to KeepLocal.
 //!
 //! Spec: [`docs/superpowers/specs/2026-05-23-c2-headless-sync-cli-design.md`](../../../docs/superpowers/specs/2026-05-23-c2-headless-sync-cli-design.md)
 //! §"Public surface" / §D4.
@@ -27,6 +28,11 @@ use super::VetoUx;
 /// before the commit lands.
 const DEFAULT_DECISION_LABEL: &str = "KeepLocal";
 
+/// Invalid replies tolerated per veto before it defaults to `KeepLocal`
+/// (#117): a garbage stream (mis-piped stdin, an under-scripted test
+/// reader) would otherwise re-prompt forever.
+const MAX_INVALID_REPLIES: usize = 10;
+
 /// TTY veto UX, generic over any [`BufRead`] + [`Write`] pair for
 /// testability. Production wires `stdin().lock()` + `stderr().lock()`;
 /// [`crate::pipeline::run_one`] consumes it via `&mut dyn VetoUx`.
@@ -50,6 +56,7 @@ impl<R: BufRead, W: Write> VetoUx for TtyVetoUx<R, W> {
         // even when several vetoes default in sequence.
         let mut eof_logged = false;
         for veto in vetoes {
+            let mut invalid_replies = 0;
             loop {
                 // Prompt-write failures (`writeln!`, `flush`) are
                 // intentionally swallowed: if stderr is dead but stdin
@@ -106,6 +113,18 @@ impl<R: BufRead, W: Write> VetoUx for TtyVetoUx<R, W> {
                         break;
                     }
                     _ => {
+                        invalid_replies += 1;
+                        if invalid_replies >= MAX_INVALID_REPLIES {
+                            let _ = writeln!(
+                                self.writer,
+                                "  (too many invalid replies, defaulting to {DEFAULT_DECISION_LABEL})"
+                            );
+                            let _ = self.writer.flush();
+                            out.push(VetoDecision::KeepLocal {
+                                record_id: veto.record_id,
+                            });
+                            break;
+                        }
                         let _ = writeln!(self.writer, "  (please answer y or n)");
                     }
                 }
@@ -249,6 +268,76 @@ mod tests {
             VetoDecision::KeepLocal { record_id } => assert_eq!(*record_id, vetoes[2].record_id),
             other => panic!("expected KeepLocal at [2], got {other:?}"),
         }
+    }
+
+    /// `n` preceded by `invalid` garbage lines.
+    fn garbage_then_n(invalid: usize) -> Vec<u8> {
+        let mut replies = b"x\n".repeat(invalid);
+        replies.extend_from_slice(b"n\n");
+        replies
+    }
+
+    #[test]
+    fn valid_reply_on_last_allowed_attempt_is_honoured() {
+        let mut ux = make_ux(&garbage_then_n(MAX_INVALID_REPLIES - 1));
+        let decisions = ux.decide(&[dummy_veto(1)]);
+        assert!(matches!(decisions[0], VetoDecision::AcceptTombstone { .. }));
+    }
+
+    #[test]
+    fn too_many_invalid_replies_default_to_keep_local_with_breadcrumb() {
+        let mut ux = make_ux(&garbage_then_n(MAX_INVALID_REPLIES));
+        let decisions = ux.decide(&[dummy_veto(1)]);
+        assert!(matches!(decisions[0], VetoDecision::KeepLocal { .. }));
+        let written = String::from_utf8(ux.writer.into_inner()).expect("UTF-8");
+        assert_eq!(
+            written
+                .matches("(too many invalid replies, defaulting to KeepLocal)")
+                .count(),
+            1,
+            "output:\n{written}"
+        );
+    }
+
+    #[test]
+    fn invalid_reply_count_resets_per_veto() {
+        // Veto 1 uses all but one of its attempts then answers `n`; veto 2
+        // must get a fresh budget, so its `n` after the same garbage counts.
+        let mut replies = garbage_then_n(MAX_INVALID_REPLIES - 1);
+        replies.extend(garbage_then_n(MAX_INVALID_REPLIES - 1));
+        let mut ux = make_ux(&replies);
+        let decisions = ux.decide(&[dummy_veto(1), dummy_veto(2)]);
+        assert!(decisions
+            .iter()
+            .all(|d| matches!(d, VetoDecision::AcceptTombstone { .. })));
+    }
+
+    /// Reader yielding `x\n` forever — the pathological stream from #117.
+    struct EndlessGarbage {
+        next_is_newline: bool,
+    }
+
+    impl std::io::Read for EndlessGarbage {
+        fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+            for b in buf.iter_mut() {
+                *b = if self.next_is_newline { b'\n' } else { b'x' };
+                self.next_is_newline = !self.next_is_newline;
+            }
+            Ok(buf.len())
+        }
+    }
+
+    #[test]
+    fn endless_invalid_input_terminates_with_keep_local() {
+        let reader = BufReader::new(EndlessGarbage {
+            next_is_newline: false,
+        });
+        let mut ux = TtyVetoUx::new(reader, Cursor::new(Vec::<u8>::new()));
+        let decisions = ux.decide(&[dummy_veto(1), dummy_veto(2)]);
+        assert_eq!(decisions.len(), 2);
+        assert!(decisions
+            .iter()
+            .all(|d| matches!(d, VetoDecision::KeepLocal { .. })));
     }
 
     #[test]
