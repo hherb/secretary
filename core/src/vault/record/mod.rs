@@ -352,7 +352,7 @@ pub struct Record {
 // a mutually visible scope; it is cross-CRATE test-only visibility
 // (`core/tests/*.rs`, an external crate from `secretary-core`'s point of
 // view) that needs the different `#[doc(hidden)] pub` mechanism — see
-// `crate::sync::__test_dispatch` for a live example. `vault::mod` used to
+// `crate::vault::format_uuid_hyphenated` for a live example. `vault::mod` used to
 // carry a second example of that mechanism, `canonical_test_api`, for
 // `CanonicalMap`/`CanonicalValue`; the final whole-branch review of #547
 // retired it (those types' byte-identity tests moved into an in-file

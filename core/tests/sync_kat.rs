@@ -4,12 +4,12 @@
 //!
 //! ## Vector families (schema v2)
 //!
-//! - `clock_dispatch` — pure vector-clock dispatch via the lib's
-//!   `__test_dispatch` helper. State (`state_vault_uuid` +
-//!   `state_highest_vector_clock`) × disk (`disk_vector_clock`) maps to
-//!   a `SyncOutcome` variant name. The `__test_dispatch` helper
-//!   intentionally avoids disk I/O — `ConcurrentDetected` is signalled
-//!   by `Ok(None)` and treated as a pass-through here.
+//! - `clock_dispatch` — pure vector-clock dispatch. State
+//!   (`state_vault_uuid` + `state_highest_vector_clock`) × disk
+//!   (`disk_vector_clock`) maps to a `SyncOutcome` variant name.
+//!   Replayed NOT here but by the lib unit test
+//!   `sync::once::tests::replay_sync_kat_clock_dispatch_vectors`, so the
+//!   dispatch it pins can stay private (#75); this file skips the family.
 //! - `concurrent_merge_apply_decisions` — full three-step merge flow
 //!   (`sync_once → prepare_merge → commit_with_decisions`) on a
 //!   per-block-divergent fixture built by a scenario-named fixture
@@ -33,8 +33,8 @@
 #![forbid(unsafe_code)]
 
 use secretary_core::sync::{
-    __test_dispatch, commit_with_decisions, compute_manifest_hash, prepare_merge, sync_once,
-    RollbackEvidence, SyncError, SyncOutcome, SyncState, VetoDecision,
+    commit_with_decisions, compute_manifest_hash, prepare_merge, sync_once, SyncError, SyncOutcome,
+    VetoDecision,
 };
 use secretary_core::vault::block::VectorClockEntry;
 use secretary_core::vault::{open_vault, Unlocker, VaultError};
@@ -71,23 +71,14 @@ struct Vector {
 #[serde(tag = "vector_type")]
 enum VectorBody {
     #[serde(rename = "clock_dispatch")]
-    ClockDispatch(ClockDispatchVector),
+    // Replayed by the lib unit test in `sync/once/tests.rs` (#75).
+    ClockDispatch(serde::de::IgnoredAny),
     #[serde(rename = "concurrent_merge_apply_decisions")]
     ConcurrentMergeApplyDecisions(ConcurrentMergeApplyDecisionsVector),
     #[serde(rename = "evidence_stale")]
     EvidenceStale(EvidenceStaleVector),
     #[serde(rename = "fingerprint_repair")]
     FingerprintRepair(FingerprintRepairVector),
-}
-
-#[derive(Debug, Deserialize)]
-struct ClockDispatchVector {
-    state_vault_uuid: String,
-    state_highest_vector_clock: Vec<EntryJson>,
-    disk_vector_clock: Vec<EntryJson>,
-    expected_outcome: String,
-    #[serde(default)]
-    expected_new_state_clock: Option<Vec<EntryJson>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -136,12 +127,6 @@ struct ConcurrentMergeApplyDecisionsVector {
 }
 
 #[derive(Debug, Deserialize)]
-struct EntryJson {
-    device_uuid: String,
-    counter: u64,
-}
-
-#[derive(Debug, Deserialize)]
 struct DecisionJson {
     kind: String,
     record_id: String,
@@ -172,15 +157,6 @@ fn hex_to_uuid(s: &str) -> [u8; UUID_LEN] {
     out
 }
 
-fn entries_from_json(js: &[EntryJson]) -> Vec<VectorClockEntry> {
-    js.iter()
-        .map(|e| VectorClockEntry {
-            device_uuid: hex_to_uuid(&e.device_uuid),
-            counter: e.counter,
-        })
-        .collect()
-}
-
 /// Convert a JSON `DecisionJson` into a `VetoDecision`. `record_id` may
 /// be a literal 16-byte hex string OR one of the symbolic aliases
 /// (`RECORD_A_UUID`, `RECORD_B_UUID`) bound to the proptest-helper
@@ -196,46 +172,6 @@ fn decision_from_json(d: &DecisionJson) -> VetoDecision {
         "KeepLocal" => VetoDecision::KeepLocal { record_id },
         "AcceptTombstone" => VetoDecision::AcceptTombstone { record_id },
         other => panic!("unknown VetoDecision kind: {other}"),
-    }
-}
-
-/// Replay a `clock_dispatch` vector through the public
-/// `__test_dispatch` helper. Mirrors the v1 schema's loop body.
-fn replay_clock_dispatch(name: &str, v: &ClockDispatchVector) {
-    let state_clock = entries_from_json(&v.state_highest_vector_clock);
-    let disk_clock = entries_from_json(&v.disk_vector_clock);
-    let state = SyncState::new(hex_to_uuid(&v.state_vault_uuid), state_clock)
-        .unwrap_or_else(|e| panic!("vector {name} state invalid: {e}"));
-    let outcome_opt = __test_dispatch(disk_clock.clone(), &state)
-        .unwrap_or_else(|e| panic!("vector {name} dispatch failed: {e}"));
-
-    // `__test_dispatch` deliberately avoids disk I/O — `ConcurrentDetected`
-    // is signalled by `Ok(None)`; all other outcomes arrive as `Some(_)`.
-    let outcome = match (&outcome_opt, v.expected_outcome.as_str()) {
-        (None, "ConcurrentDetected" | "ForkDetected") => return,
-        (None, other) => {
-            panic!("vector {name} expected {other} but dispatch signalled Concurrent (None)",)
-        }
-        (Some(o), _) => o,
-    };
-
-    match (v.expected_outcome.as_str(), outcome) {
-        ("NothingToDo", SyncOutcome::NothingToDo) => {}
-        ("AppliedAutomatically", SyncOutcome::AppliedAutomatically { new_state }) => {
-            let expected = entries_from_json(
-                v.expected_new_state_clock
-                    .as_ref()
-                    .expect("AppliedAutomatically vector must carry expected_new_state_clock"),
-            );
-            assert_eq!(
-                new_state.highest_vector_clock_seen, expected,
-                "vector {name} new_state clock mismatch",
-            );
-        }
-        ("RollbackRejected", SyncOutcome::RollbackRejected(RollbackEvidence { .. })) => {}
-        (expected, actual) => {
-            panic!("vector {name} expected {expected} got {actual:?}")
-        }
     }
 }
 
@@ -426,7 +362,7 @@ fn replay_sync_kat() {
 
     for v in &kat.vectors {
         match &v.body {
-            VectorBody::ClockDispatch(body) => replay_clock_dispatch(&v.name, body),
+            VectorBody::ClockDispatch(_) => {}
             VectorBody::ConcurrentMergeApplyDecisions(body) => {
                 replay_concurrent_merge_apply_decisions(&v.name, body)
             }

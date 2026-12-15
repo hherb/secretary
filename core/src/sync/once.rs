@@ -79,29 +79,16 @@ pub fn sync_once(
         });
     }
 
-    // Step 3: extract disk vector clock + dispatch.
-    let disk_clock: Vec<VectorClockEntry> = manifest.vector_clock.clone();
-    let relation = clock_relation(&state.highest_vector_clock_seen, &disk_clock);
-
-    match relation {
-        ClockRelation::Equal => Ok(SyncOutcome::NothingToDo),
-        ClockRelation::IncomingDominates => Ok(SyncOutcome::AppliedAutomatically {
-            new_state: SyncState {
-                vault_uuid: state.vault_uuid,
-                highest_vector_clock_seen: disk_clock,
-            },
-        }),
-        ClockRelation::IncomingDominated => Ok(SyncOutcome::RollbackRejected(RollbackEvidence {
-            disk_vector_clock: disk_clock,
-            local_highest_seen: state.highest_vector_clock_seen.clone(),
-        })),
-        ClockRelation::Concurrent => assemble_concurrent_outcome(
+    // Step 3: dispatch on the disk vector clock.
+    match dispatch(&manifest.vector_clock, state) {
+        Some(outcome) => Ok(outcome),
+        None => assemble_concurrent_outcome(
             vault_folder,
             identity,
             &owner_card,
             &manifest,
             &canonical_envelope_bytes,
-            disk_clock,
+            manifest.vector_clock.clone(),
             state.highest_vector_clock_seen.clone(),
         ),
     }
@@ -163,56 +150,30 @@ fn assemble_concurrent_outcome(
     })
 }
 
-/// Pure clock-only dispatch helper. Mirrors the C.1 phase 1
-/// `dispatch` shape but cannot construct `ConcurrentDetected`
-/// (which carries a folder-derived `VaultBundle`). The Concurrent
-/// branch surfaces `None` so callers / tests can distinguish
-/// "clocks are concurrent" from the three I/O-free outcomes without
-/// needing real vault fixtures.
+/// Clock-only dispatch: the three outcomes [`sync_once`] can decide from
+/// the vector clocks alone. `None` means the clocks are concurrent, and
+/// `sync_once` must build the bundle-carrying `ConcurrentDetected`
+/// outcome via [`assemble_concurrent_outcome`].
 ///
-/// Used by [`__test_dispatch`]; do not call from production code
-/// (`sync_once` inlines its own dispatch + ingest composition).
-fn dispatch(
-    disk_clock: Vec<VectorClockEntry>,
-    state: &SyncState,
-) -> Result<Option<SyncOutcome>, SyncError> {
-    Ok(
-        match clock_relation(&state.highest_vector_clock_seen, &disk_clock) {
-            ClockRelation::Equal => Some(SyncOutcome::NothingToDo),
-            ClockRelation::IncomingDominates => Some(SyncOutcome::AppliedAutomatically {
-                new_state: SyncState {
-                    vault_uuid: state.vault_uuid,
-                    highest_vector_clock_seen: disk_clock,
-                },
-            }),
-            ClockRelation::IncomingDominated => {
-                Some(SyncOutcome::RollbackRejected(RollbackEvidence {
-                    disk_vector_clock: disk_clock,
-                    local_highest_seen: state.highest_vector_clock_seen.clone(),
-                }))
-            }
-            // None signals "Concurrent — the integration layer must
-            // produce the bundle-carrying outcome via
-            // assemble_concurrent_outcome".
-            ClockRelation::Concurrent => None,
-        },
-    )
+/// Private on purpose (#75): its unit tests live in the `tests` child
+/// module, so no `#[doc(hidden)] pub` hook exposes it to downstream
+/// crates.
+fn dispatch(disk_clock: &[VectorClockEntry], state: &SyncState) -> Option<SyncOutcome> {
+    match clock_relation(&state.highest_vector_clock_seen, disk_clock) {
+        ClockRelation::Equal => Some(SyncOutcome::NothingToDo),
+        ClockRelation::IncomingDominates => Some(SyncOutcome::AppliedAutomatically {
+            new_state: SyncState {
+                vault_uuid: state.vault_uuid,
+                highest_vector_clock_seen: disk_clock.to_vec(),
+            },
+        }),
+        ClockRelation::IncomingDominated => Some(SyncOutcome::RollbackRejected(RollbackEvidence {
+            disk_vector_clock: disk_clock.to_vec(),
+            local_highest_seen: state.highest_vector_clock_seen.clone(),
+        })),
+        ClockRelation::Concurrent => None,
+    }
 }
 
-/// Test hook: exercise clock-only `dispatch` without going through the
-/// disk-IO path. Returns `Ok(None)` on Concurrent (callers in tests
-/// then know to expect ConcurrentDetected via the integration path),
-/// or `Ok(Some(outcome))` for the three I/O-free outcomes.
-///
-/// Per the `project_secretary_cfg_test_not_propagated` memory,
-/// `#[cfg(test)]` items on the lib crate are invisible to integration
-/// tests in `tests/*.rs`. `#[doc(hidden)] pub` makes the helper
-/// reachable from both unit tests and integration tests while keeping
-/// it out of the rendered API docs.
-#[doc(hidden)]
-pub fn __test_dispatch(
-    disk_clock: Vec<VectorClockEntry>,
-    state: &SyncState,
-) -> Result<Option<SyncOutcome>, SyncError> {
-    dispatch(disk_clock, state)
-}
+#[cfg(test)]
+mod tests;

@@ -86,8 +86,7 @@ pub use trash_merge::{
 // file-extension constants so on-disk filename format stays
 // single-sourced. `#[doc(hidden)]` keeps them out of the rendered
 // public API. See the docstring on `format_uuid_hyphenated` /
-// `BLOCKS_SUBDIR` for the full rationale, and
-// `crate::sync::__test_dispatch` for the same pattern.
+// `BLOCKS_SUBDIR` for the full rationale.
 #[doc(hidden)]
 pub use orchestrators::{format_uuid_hyphenated, BLOCKS_SUBDIR, BLOCK_FILE_EXTENSION};
 pub use record::{Record, RecordError, RecordField, RecordFieldValue, UnknownValue};
