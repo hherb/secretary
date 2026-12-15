@@ -291,9 +291,9 @@ pub fn sync_pass_inspect(
 /// `commit_with_decisions` enforces a bijection between decision and
 /// veto `record_id`s, failing with [`SyncError::MissingVetoDecision`] /
 /// [`SyncError::UnknownVetoDecision`] / [`SyncError::DuplicateVetoDecision`]
-/// otherwise. Because the draft is
-/// recomputed, the freshness gate above is what guarantees the veto set
-/// the caller adjudicated still matches the one being committed against.
+/// otherwise. Because the draft is recomputed, the freshness gate above
+/// is what guarantees the veto set the caller adjudicated still matches
+/// the one being committed against.
 ///
 /// # State mutation
 /// Mirrors [`sync_pass_inspect`] on the shared arms
