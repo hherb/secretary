@@ -9,7 +9,7 @@
 //! bytes back unchanged.
 //!
 //! Cases pinned at 16: each case builds and opens a fresh fast-KDF vault
-//! (Argon2id m=8 MiB, t=1) plus a save, trash and restore. Measured at #38:
+//! (Argon2id m=8 KiB, t=1) plus a save, trash and restore. Measured at #38:
 //! 16 cases ≈ 1.4 s, so 64 would be ≈ 5.5 s.
 
 #![forbid(unsafe_code)]
