@@ -50,8 +50,6 @@ pub use draft::{
     BlockId, DraftMerge, MergedBlockMeta, RecordId, RecordTombstoneVeto, VetoDecision,
 };
 pub use error::SyncError;
-#[doc(hidden)]
-pub use once::__test_dispatch;
 pub use once::sync_once;
 pub use outcome::{DiffPlan, RollbackEvidence, SyncOutcome};
 pub use prepare::prepare_merge;

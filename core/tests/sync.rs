@@ -21,8 +21,9 @@ fn sync_once_wrong_vault_uuid_typed_error() {
     assert!(matches!(err, SyncError::VaultUuidMismatch { .. }));
 }
 
-use secretary_core::sync::__test_dispatch;
-use secretary_core::sync::{RollbackEvidence, SyncOutcome};
+// The clock-only dispatch unit tests live beside the private `dispatch`
+// in `core/src/sync/once/tests.rs` (#75).
+use secretary_core::sync::SyncOutcome;
 use secretary_core::vault::block::VectorClockEntry;
 
 fn entry(b: u8, c: u64) -> VectorClockEntry {
@@ -30,70 +31,6 @@ fn entry(b: u8, c: u64) -> VectorClockEntry {
         device_uuid: [b; 16],
         counter: c,
     }
-}
-
-#[test]
-fn dispatch_equal_clocks_yields_nothing_to_do() {
-    let state = SyncState::new([0x42; 16], vec![entry(1, 5)]).unwrap();
-    let outcome = __test_dispatch(vec![entry(1, 5)], &state).unwrap().unwrap();
-    assert_eq!(outcome, SyncOutcome::NothingToDo);
-}
-
-#[test]
-fn dispatch_disk_strictly_ahead_yields_applied_automatically() {
-    let state = SyncState::new([0x42; 16], vec![entry(1, 5)]).unwrap();
-    let outcome = __test_dispatch(vec![entry(1, 7)], &state).unwrap().unwrap();
-    match outcome {
-        SyncOutcome::AppliedAutomatically { new_state } => {
-            assert_eq!(new_state.vault_uuid, [0x42; 16]);
-            assert_eq!(new_state.highest_vector_clock_seen, vec![entry(1, 7)]);
-        }
-        other => panic!("expected AppliedAutomatically, got {other:?}"),
-    }
-}
-
-#[test]
-fn dispatch_disk_strictly_behind_yields_rollback_rejected() {
-    let state = SyncState::new([0x42; 16], vec![entry(1, 9)]).unwrap();
-    let outcome = __test_dispatch(vec![entry(1, 5)], &state).unwrap().unwrap();
-    match outcome {
-        SyncOutcome::RollbackRejected(RollbackEvidence {
-            disk_vector_clock,
-            local_highest_seen,
-        }) => {
-            assert_eq!(disk_vector_clock, vec![entry(1, 5)]);
-            assert_eq!(local_highest_seen, vec![entry(1, 9)]);
-        }
-        other => panic!("expected RollbackRejected, got {other:?}"),
-    }
-}
-
-#[test]
-fn dispatch_concurrent_clocks_signals_none() {
-    // The clock-only dispatch helper returns None on Concurrent;
-    // the integration test below (sync_once_concurrent_disk_yields_concurrent_detected)
-    // exercises the bundle-carrying ConcurrentDetected variant
-    // through the real sync_once + folder I/O path.
-    let state = SyncState::new([0x42; 16], vec![entry(1, 5), entry(2, 3)]).unwrap();
-    let outcome = __test_dispatch(vec![entry(1, 3), entry(2, 5)], &state).unwrap();
-    assert!(
-        outcome.is_none(),
-        "clock-only dispatch must return None on Concurrent, got {outcome:?}"
-    );
-}
-
-#[test]
-fn dispatch_empty_state_disk_present_yields_applied_automatically() {
-    let state = SyncState::empty([0x42; 16]);
-    let outcome = __test_dispatch(vec![entry(1, 5)], &state).unwrap().unwrap();
-    assert!(matches!(outcome, SyncOutcome::AppliedAutomatically { .. }));
-}
-
-#[test]
-fn dispatch_both_empty_yields_nothing_to_do() {
-    let state = SyncState::empty([0x42; 16]);
-    let outcome = __test_dispatch(vec![], &state).unwrap().unwrap();
-    assert_eq!(outcome, SyncOutcome::NothingToDo);
 }
 
 mod sync_helpers;

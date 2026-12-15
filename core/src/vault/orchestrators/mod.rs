@@ -97,8 +97,7 @@ const CONTACTS_SUBDIR: &str = "contacts";
 /// - Integration tests in `tests/*.rs` can address the blocks subdir
 ///   without duplicating a `const` (`pub(crate)` is invisible to
 ///   integration tests; `#[doc(hidden)] pub` is the established
-///   cross-target test-hook pattern — see [`format_uuid_hyphenated`]
-///   and `crate::sync::__test_dispatch`).
+///   cross-target test-hook pattern — see [`format_uuid_hyphenated`]).
 #[doc(hidden)]
 pub const BLOCKS_SUBDIR: &str = "blocks";
 
@@ -125,7 +124,7 @@ pub const BLOCK_FILE_EXTENSION: &str = ".cbor.enc";
 ///   same formatter without copying the body (`#[cfg(test)]` items on
 ///   the lib are invisible to `tests/*.rs`; `#[doc(hidden)] pub` is
 ///   the established cross-target test-hook pattern — see
-///   `__test_dispatch` in `crate::sync::once`).
+///   [`BLOCKS_SUBDIR`]).
 ///
 /// Keeps the on-disk filename format pinned to a single source of
 /// truth across production code, sync layer, and test helpers.
