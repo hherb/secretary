@@ -23,7 +23,8 @@ from conformance_lib.codec.cbor_faults import MalformedCbor, require_false_true_
 # reader MUST to reproduce an unknown subtree's entry order *and* its
 # repeated entries, so a `dict`-based reader is structurally non-conformant:
 # it rejects (via the §4.3 step-4 byte comparison) manifests the Rust
-# decoder accepts.  See #592, and `core/src/vault/manifest/decode/tests.rs`'s
+# decoder accepts.  See #592, and
+# `core/src/vault/manifest/decode/tests/shapes.rs`'s
 # `unknown_subtree_tolerates_key_order_and_duplicates_but_not_encoding`.
 #
 # These four functions are the conformant alternative: they record BYTE
@@ -439,7 +440,7 @@ def _check_canonical_item(buf: bytes, pos: int) -> int:
     Rules 1 and 5 -- map-key order and duplicate keys -- are deliberately
     NOT checked.  `docs/vault-format.md` §4.2's table marks both unenforced
     inside a forward-compat `unknown` subtree, and the Rust decoder accepts
-    both (`decode/tests.rs`'s
+    both (`decode/tests/shapes.rs`'s
     `unknown_subtree_tolerates_key_order_and_duplicates_but_not_encoding`).
     Checking them here would reintroduce exactly the #592 divergence this
     scanner exists to remove.

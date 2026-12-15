@@ -64,8 +64,9 @@
 //! keeps their input bytes unchanged; and SEVEN hand-built decode
 //! negatives call [`encode_canonical_map`]
 //! (`test_support.rs`'s `build_manifest_map_with_overrides`,
-//! `decode::tests::rejects_float_in_unknown_value`,
-//! `decode::tests::manifest_bytes_with_duplicate_nested_key`, and four
+//! `decode::tests::rejection::rejects_float_in_unknown_value`,
+//! `decode::tests::canonicality::manifest_bytes_with_duplicate_nested_key`,
+//! and four
 //! in `decode::extract::tests`). Those are ORACLES and FIXTURES, not the
 //! encode path. (This said SIX until the whole-branch review: the count
 //! was correct at `0f1a8384`, where this paragraph was written, and #572

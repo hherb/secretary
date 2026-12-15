@@ -118,7 +118,8 @@ pub fn assert_rejection_mechanism(
         // opposite mechanism, and which would be miscounted as FloatWalk
         // here. The tight form
         // `Canonical(CanonicalError::FloatRejected { .. })` is what
-        // `manifest/decode/tests.rs`'s `rejects_float_in_unknown_value`
+        // `manifest/decode/tests/rejection.rs`'s
+        // `rejects_float_in_unknown_value`
         // asserts; it
         // is unavailable HERE because `vault::canonical` is
         // `pub(crate)` (`core/src/vault/mod.rs:24`) and this is an

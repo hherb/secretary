@@ -183,7 +183,7 @@ fn unknown_value_with_nested_map_or_array() {
 /// carrying a duplicate key, or keys out of canonical order, inside a
 /// forward-compat `unknown` bag. Modelled on the manifest module's
 /// `unknown_subtree_tolerates_key_order_and_duplicates_but_not_encoding`
-/// (`core/src/vault/manifest/decode/tests.rs`) -- same splice-over-a-
+/// (`core/src/vault/manifest/decode/tests/shapes.rs`) -- same splice-over-a-
 /// needle technique, same six-reject/two-accept shape set -- extended
 /// to the second level a [`Record`] has, [`RecordField::unknown`].
 /// That is the record analogue of the manifest's own nested bags: a

@@ -1,1 +1,1 @@
-docs/handoffs/2026-12-09-unlock-mod-split-shipped.md
+docs/handoffs/2026-12-12-decode-tests-split-shipped.md

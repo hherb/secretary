@@ -81,7 +81,7 @@ pub enum RecordError {
     /// byte-identically. (An earlier version of this sentence said
     /// duplicate keys "sort adjacently", which describes a sort that does
     /// not occur; the ordered-`Vec` property is the real mechanism, and is
-    /// the one `manifest/decode/mod.rs` and `manifest/decode/tests.rs`
+    /// the one `manifest/decode/mod.rs` and `manifest/decode/tests/shapes.rs`
     /// state.)
     ///
     /// Carries the map LEVEL and the offending entry's ordinal, never the
