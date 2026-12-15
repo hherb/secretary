@@ -11,13 +11,8 @@
 //! compatibility + the lazy-no-scan property for the three non-
 //! concurrent dispatch outcomes.
 //!
-//! Deliberately deferred to follow-up issues:
-//!   - wrong-vault_uuid silent rejection — needs `create_vault` to
-//!     spin up a second authenticated vault and drop its manifest in
-//!     the first vault's folder. Tracked in the C.1.1a spec §Risks.
-//!   - wrong-owner-fingerprint silent rejection — similar second-vault
-//!     fixture with a distinct owner identity.
-//!   - block-divergence end-to-end — needs a block re-signing helper.
+//! Wrong-`vault_uuid` and wrong-`author_fingerprint` sibling rejection
+//! and block divergence end to end live in `sync_ingest_foreign.rs` (#78).
 
 #![forbid(unsafe_code)]
 
