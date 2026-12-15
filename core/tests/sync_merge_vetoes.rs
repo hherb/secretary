@@ -119,21 +119,32 @@ fn tombstoned_record() -> Record {
     }
 }
 
-/// Drive the shared fixture forward to the
-/// `(folder, identity, bundle, plan)` quadruple used by every Task 13
-/// test. Encapsulates the boilerplate: copy golden_vault_001 + force
-/// per-block divergence on the first block + open the identity + run
-/// `sync_once` + assert `ConcurrentDetected`.
-///
-/// Returns the temp dir folder, the unlocked identity, the bundle, the
-/// plan, AND the `tempfile::TempDir` (must outlive every test).
-fn make_veto_fixture() -> (
-    std::path::PathBuf,
-    secretary_core::unlock::UnlockedIdentity,
-    secretary_core::sync::VaultBundle,
-    secretary_core::sync::DiffPlan,
-    tempfile::TempDir,
-) {
+/// What every Task 13 test starts from; `_tmp` must outlive the test.
+struct VetoFixture {
+    folder: std::path::PathBuf,
+    identity: secretary_core::unlock::UnlockedIdentity,
+    bundle: secretary_core::sync::VaultBundle,
+    plan: secretary_core::sync::DiffPlan,
+    _tmp: tempfile::TempDir,
+}
+
+impl VetoFixture {
+    fn prepare_merge(&self) -> secretary_core::sync::DraftMerge {
+        prepare_merge(
+            &self.folder,
+            &self.identity,
+            &self.bundle,
+            &self.plan,
+            TEST_MERGING_DEVICE,
+        )
+        .expect("prepare_merge")
+    }
+}
+
+/// Build the [`VetoFixture`]: copy golden_vault_001 + force per-block
+/// divergence on the first block + open the identity + run `sync_once`
+/// + assert `ConcurrentDetected`.
+fn make_veto_fixture() -> VetoFixture {
     // Discover the golden vault's first block_uuid in a throwaway open.
     let (probe_folder, _probe_tmp) = sync_helpers::fresh_vault_with_clock(Vec::new());
     let block_uuid = sync_helpers::golden_vault_001_first_block_uuid(&probe_folder);
@@ -184,7 +195,13 @@ fn make_veto_fixture() -> (
         "Task 13 fixture must force per-block divergence — plan.diverging_blocks is empty",
     );
 
-    (folder, identity, bundle, plan, tmp)
+    VetoFixture {
+        folder,
+        identity,
+        bundle,
+        plan,
+        _tmp: tmp,
+    }
 }
 
 /// Read the canonical block file post-commit and return the records
@@ -224,11 +241,10 @@ fn read_canonical_block_records(folder: &std::path::Path, block_uuid: [u8; 16]) 
 ///    clock fold).
 #[test]
 fn commit_with_decisions_keep_local_overrides_peer_tombstone() {
-    let (folder, identity, bundle, plan, _tmp) = make_veto_fixture();
-    let block_uuid = sync_helpers::golden_vault_001_first_block_uuid(&folder);
+    let fx = make_veto_fixture();
+    let block_uuid = sync_helpers::golden_vault_001_first_block_uuid(&fx.folder);
 
-    let draft = prepare_merge(&folder, &identity, &bundle, &plan, TEST_MERGING_DEVICE)
-        .expect("prepare_merge");
+    let draft = fx.prepare_merge();
     assert_eq!(
         draft.vetoes.len(),
         1,
@@ -240,8 +256,8 @@ fn commit_with_decisions_keep_local_overrides_peer_tombstone() {
     );
 
     let new_state = commit_with_decisions(
-        &folder,
-        &identity,
+        &fx.folder,
+        &fx.identity,
         draft,
         vec![VetoDecision::KeepLocal {
             record_id: VETO_RECORD_UUID,
@@ -255,7 +271,7 @@ fn commit_with_decisions_keep_local_overrides_peer_tombstone() {
     // `merge_block`'s tombstone-wins-by-clock semantics); `KeepLocal`
     // restored the veto's `local_state`, which `commit_with_decisions`
     // re-encrypted into the new canonical block.
-    let records = read_canonical_block_records(&folder, block_uuid);
+    let records = read_canonical_block_records(&fx.folder, block_uuid);
     assert_eq!(
         records.len(),
         1,
@@ -314,11 +330,10 @@ fn commit_with_decisions_keep_local_overrides_peer_tombstone() {
 ///    `last_mod_ms = local.last_mod_ms.max(remote.last_mod_ms)`).
 #[test]
 fn commit_with_decisions_accept_tombstone_finalizes_peer_delete() {
-    let (folder, identity, bundle, plan, _tmp) = make_veto_fixture();
-    let block_uuid = sync_helpers::golden_vault_001_first_block_uuid(&folder);
+    let fx = make_veto_fixture();
+    let block_uuid = sync_helpers::golden_vault_001_first_block_uuid(&fx.folder);
 
-    let draft = prepare_merge(&folder, &identity, &bundle, &plan, TEST_MERGING_DEVICE)
-        .expect("prepare_merge");
+    let draft = fx.prepare_merge();
     assert_eq!(
         draft.vetoes.len(),
         1,
@@ -326,8 +341,8 @@ fn commit_with_decisions_accept_tombstone_finalizes_peer_delete() {
     );
 
     commit_with_decisions(
-        &folder,
-        &identity,
+        &fx.folder,
+        &fx.identity,
         draft,
         vec![VetoDecision::AcceptTombstone {
             record_id: VETO_RECORD_UUID,
@@ -339,7 +354,7 @@ fn commit_with_decisions_accept_tombstone_finalizes_peer_delete() {
     // Post-commit on-disk state: the canonical block now holds the
     // TOMBSTONED record. The merge wrote the death clock and
     // `AcceptTombstone` did not override it (no-op on the merged set).
-    let records = read_canonical_block_records(&folder, block_uuid);
+    let records = read_canonical_block_records(&fx.folder, block_uuid);
     assert_eq!(
         records.len(),
         1,
@@ -386,11 +401,10 @@ fn commit_with_decisions_accept_tombstone_finalizes_peer_delete() {
 ///    this test focuses on the block-side proof.)
 #[test]
 fn commit_with_decisions_missing_veto_decision_aborts_with_typed_error() {
-    let (folder, identity, bundle, plan, _tmp) = make_veto_fixture();
-    let block_uuid = sync_helpers::golden_vault_001_first_block_uuid(&folder);
+    let fx = make_veto_fixture();
+    let block_uuid = sync_helpers::golden_vault_001_first_block_uuid(&fx.folder);
 
-    let draft = prepare_merge(&folder, &identity, &bundle, &plan, TEST_MERGING_DEVICE)
-        .expect("prepare_merge");
+    let draft = fx.prepare_merge();
     assert_eq!(
         draft.vetoes.len(),
         1,
@@ -399,10 +413,10 @@ fn commit_with_decisions_missing_veto_decision_aborts_with_typed_error() {
 
     // Snapshot the canonical block bytes BEFORE the (expected-to-abort)
     // commit so the no-disk-write post-condition can be proved.
-    let block_path = sync_helpers::block_file_path(&folder, &block_uuid);
+    let block_path = sync_helpers::block_file_path(&fx.folder, &block_uuid);
     let block_bytes_before = std::fs::read(&block_path).expect("read canonical block pre-commit");
 
-    let err = commit_with_decisions(&folder, &identity, draft, Vec::new(), COMMIT_NOW_MS)
+    let err = commit_with_decisions(&fx.folder, &fx.identity, draft, Vec::new(), COMMIT_NOW_MS)
         .expect_err(
             "commit_with_decisions must reject an empty decisions vec when vetoes are non-empty",
         );
@@ -452,24 +466,23 @@ fn commit_with_decisions_missing_veto_decision_aborts_with_typed_error() {
 /// still pin the correct UUID.
 #[test]
 fn commit_with_decisions_unknown_veto_decision_aborts_with_typed_error() {
-    let (folder, identity, bundle, plan, _tmp) = make_veto_fixture();
-    let block_uuid = sync_helpers::golden_vault_001_first_block_uuid(&folder);
+    let fx = make_veto_fixture();
+    let block_uuid = sync_helpers::golden_vault_001_first_block_uuid(&fx.folder);
 
-    let draft = prepare_merge(&folder, &identity, &bundle, &plan, TEST_MERGING_DEVICE)
-        .expect("prepare_merge");
+    let draft = fx.prepare_merge();
     assert_eq!(
         draft.vetoes.len(),
         1,
         "fixture must produce exactly one veto for the per-block-divergent record",
     );
 
-    let block_path = sync_helpers::block_file_path(&folder, &block_uuid);
+    let block_path = sync_helpers::block_file_path(&fx.folder, &block_uuid);
     let block_bytes_before = std::fs::read(&block_path).expect("read canonical block pre-commit");
 
     let stray_record_id: [u8; 16] = [0xFF; 16];
     let err = commit_with_decisions(
-        &folder,
-        &identity,
+        &fx.folder,
+        &fx.identity,
         draft,
         vec![
             VetoDecision::KeepLocal {

@@ -7,6 +7,23 @@ use super::*;
 #[allow(dead_code)]
 pub const V1_BLOCK_VERSIONS: (u32, u32) = (1, 1);
 
+/// The per-envelope block metadata [`encrypt_block_bytes_for_uuid`] writes
+/// into the `BlockHeader` and `BlockPlaintext`, grouped so the caller hands
+/// over `block_clock` and `last_mod_ms` as one consistent bundle (#105).
+pub(super) struct BlockMeta {
+    /// Written verbatim into `BlockHeader.vector_clock`; the caller keeps it
+    /// consistent with the manifest's `BlockEntry.vector_clock_summary`.
+    pub block_clock: Vec<VectorClockEntry>,
+    pub block_name: String,
+    /// The plaintext's block-level forward-compat `unknown` map.
+    pub unknown: BTreeMap<String, secretary_core::vault::record::UnknownValue>,
+    /// The plaintext `(block_version, schema_version)`; usually
+    /// [`V1_BLOCK_VERSIONS`].
+    pub versions: (u32, u32),
+    pub created_at_ms: u64,
+    pub last_mod_ms: u64,
+}
+
 /// Pure-encryption variant of [`rewrite_block_with_records`]: build a
 /// `BlockHeader` + `BlockPlaintext` from the supplied parameters, encrypt
 /// via `encrypt_block` under the owner identity reachable from `open`,
@@ -21,38 +38,39 @@ pub const V1_BLOCK_VERSIONS: (u32, u32) = (1, 1);
 /// two-block fixture vary `block_clock` and `block_seed` per envelope
 /// without re-deriving the owner keys.
 ///
-/// `block_clock` is written verbatim into both the `BlockHeader.vector_clock`
-/// (signed inside the block envelope) AND the `BlockPlaintext` record
-/// list — the caller is responsible for matching this against the
-/// manifest's `BlockEntry.vector_clock_summary` for self-consistency
-/// (D6 doesn't check it, but `prepare_merge`'s veto detection compares
-/// against the manifest copy, not the block header).
+/// `meta.block_clock` is written verbatim into the `BlockHeader.vector_clock`
+/// (signed inside the block envelope) — the caller is responsible for
+/// matching this against the manifest's `BlockEntry.vector_clock_summary`
+/// for self-consistency (D6 doesn't check it, but `prepare_merge`'s veto
+/// detection compares against the manifest copy, not the block header).
 ///
-/// `block_name` / `created_at_ms` / `last_mod_ms` mirror save_block's
+/// `meta.block_name` / `created_at_ms` / `last_mod_ms` mirror save_block's
 /// step 4-9 pattern. `last_mod_ms` is the moment-of-rewrite stamp; the
 /// canonical block's existing value is preserved when this is called
 /// from the no-mutation path.
 ///
-/// `versions` is the plaintext `(block_version, schema_version)`; pass
-/// [`V1_BLOCK_VERSIONS`] unless a test needs a later client's block.
+/// `meta.versions` is the plaintext `(block_version, schema_version)`;
+/// pass [`V1_BLOCK_VERSIONS`] unless a test needs a later client's block.
 ///
 /// `aead_seed` is the 24-byte rewrite seed for `ChaCha20Rng::from_seed`;
 /// see [`rewrite_block_with_records`]'s docstring for the seed-vs-nonce
 /// rationale and AEAD-uniqueness invariant.
 #[allow(dead_code)]
-#[allow(clippy::too_many_arguments)]
 pub(super) fn encrypt_block_bytes_for_uuid(
     open: &secretary_core::vault::OpenVault,
     block_uuid: [u8; SYNC_HELPERS_UUID_LEN],
     new_records: Vec<secretary_core::vault::Record>,
-    block_clock: Vec<VectorClockEntry>,
-    block_name: String,
-    unknown: BTreeMap<String, secretary_core::vault::record::UnknownValue>,
-    versions: (u32, u32),
-    created_at_ms: u64,
-    last_mod_ms: u64,
+    meta: BlockMeta,
     aead_seed: &[u8; AEAD_NONCE_LEN],
 ) -> ([u8; 32], Vec<u8>) {
+    let BlockMeta {
+        block_clock,
+        block_name,
+        unknown,
+        versions,
+        created_at_ms,
+        last_mod_ms,
+    } = meta;
     use rand_chacha::{rand_core::SeedableRng, ChaCha20Rng};
     use secretary_core::crypto::kem::MlKem768Public;
     use secretary_core::identity::fingerprint::fingerprint;
