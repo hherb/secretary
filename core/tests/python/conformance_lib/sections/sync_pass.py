@@ -154,7 +154,7 @@ def section_sync_pass_kat() -> tuple[bool, list[str]]:
 # clock, so any disk clock is >= it. Rust's twin is the `clock_dispatch` replay
 # in core/src/sync/once/tests.rs.
 #
-# Only `clock_dispatch` vectors are self-describing. The other three families
+# Only `clock_dispatch` vectors are self-describing. The other four families
 # name Rust fixture builders (`scenario`) rather than carrying their inputs,
 # so they are counted as not replayable here; an UNKNOWN family is a FAIL, so
 # a new family cannot slip past this section unclassified.
@@ -162,7 +162,12 @@ def section_sync_pass_kat() -> tuple[bool, list[str]]:
 _SYNC_KAT_SCHEMA = 2
 _SYNC_KAT_REPLAYED = "clock_dispatch"
 _SYNC_KAT_NOT_REPLAYABLE = frozenset(
-    {"concurrent_merge_apply_decisions", "evidence_stale", "fingerprint_repair"}
+    {
+        "concurrent_merge_apply_decisions",
+        "evidence_stale",
+        "fingerprint_repair",
+        "conflict_ingestion",
+    }
 )
 _SYNC_KAT_MIN_REPLAYED = 9
 _RELATION_TO_OUTCOME = {
