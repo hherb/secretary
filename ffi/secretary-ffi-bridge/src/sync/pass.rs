@@ -136,10 +136,10 @@ fn map_sync_error(e: SyncError) -> FfiVaultError {
         SyncError::Vault(ve) => ve.into(),
         // Decision-coverage failures on the commit path: the supplied
         // decisions did not bijectively cover the recomputed veto set — one
-        // missing, one stray, or one record decided twice (a UI
-        // bug, or the on-disk veto set shifted under a stale token). Caller-
-        // actionable — the desktop should re-run inspect and re-prompt — so
-        // these get their own typed surface instead of folding to SyncFailed.
+        // missing, one stray, or one record decided twice (a UI bug, or the
+        // on-disk veto set shifted under a stale token). Caller-actionable —
+        // the desktop should re-run inspect and re-prompt — so these get
+        // their own typed surface instead of folding to SyncFailed.
         SyncError::MissingVetoDecision { .. }
         | SyncError::UnknownVetoDecision { .. }
         | SyncError::DuplicateVetoDecision { .. } => FfiVaultError::SyncDecisionsIncomplete,
@@ -164,8 +164,9 @@ mod tests {
 
     #[test]
     fn map_sync_error_uncollapses_decision_errors() {
-        // The un-collapse: MissingVetoDecision / UnknownVetoDecision now route
-        // to their own typed surface instead of folding into SyncFailed.
+        // The un-collapse: MissingVetoDecision / UnknownVetoDecision /
+        // DuplicateVetoDecision route to their own typed surface instead of
+        // folding into SyncFailed.
         let missing = map_sync_error(SyncError::MissingVetoDecision {
             record_id: [0u8; 16],
         });
