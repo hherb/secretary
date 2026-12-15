@@ -20,7 +20,7 @@
 //! own is unusual — the justification is in that test's doc comment. The
 //! third is [`UNKNOWN_MAP_NONCANONICAL`], which #572 moved here from
 //! `encode/tests.rs` on acquiring a second consumer in `decode/tests.rs`
-//! (now `decode/tests/`).
+//! (now `encode/tests/` and `decode/tests/`).
 
 use std::collections::BTreeMap;
 
