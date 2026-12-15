@@ -95,7 +95,10 @@ struct ConflictIngestionVector {
     expected_copies_count: usize,
     expected_diverging_blocks_count: usize,
     /// Copy envelopes (beyond the canonical one) each diverging block holds.
-    expected_copy_envelopes_per_diverging_block: usize,
+    /// Present exactly when `expected_diverging_blocks_count > 0`, so the
+    /// fixture never states a count nothing checks.
+    #[serde(default)]
+    expected_copy_envelopes_per_diverging_block: Option<usize>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -445,9 +448,15 @@ fn replay_conflict_ingestion(name: &str, v: &ConflictIngestionVector) {
         v.expected_diverging_blocks_count,
         "vector {name} diverging_blocks count mismatch",
     );
+    assert_eq!(
+        v.expected_copy_envelopes_per_diverging_block.is_some(),
+        v.expected_diverging_blocks_count > 0,
+        "vector {name}: expected_copy_envelopes_per_diverging_block must be set \
+         exactly when a block is expected to diverge",
+    );
     for (uuid, divergence) in &bundle.diverging_blocks {
         assert_eq!(
-            divergence.copy_envelopes.len(),
+            Some(divergence.copy_envelopes.len()),
             v.expected_copy_envelopes_per_diverging_block,
             "vector {name} copy_envelopes count mismatch for block {}",
             hex::encode(uuid),

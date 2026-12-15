@@ -207,16 +207,14 @@
       "vector_type": "conflict_ingestion",
       "scenario": "one_sibling_manifest",
       "expected_copies_count": 1,
-      "expected_diverging_blocks_count": 0,
-      "expected_copy_envelopes_per_diverging_block": 0
+      "expected_diverging_blocks_count": 0
     },
     {
       "name": "concurrent_one_sibling_sig_tampered_silently_dropped",
       "vector_type": "conflict_ingestion",
       "scenario": "one_sibling_manifest_sig_tampered",
       "expected_copies_count": 0,
-      "expected_diverging_blocks_count": 0,
-      "expected_copy_envelopes_per_diverging_block": 0
+      "expected_diverging_blocks_count": 0
     },
     {
       "name": "concurrent_block_divergence_two_siblings",
