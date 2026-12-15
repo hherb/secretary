@@ -8,10 +8,9 @@
 //! input domain because trash renames the file and restore writes its
 //! bytes back unchanged.
 //!
-//! Cases pinned at 16 to match `share_block_proptest`'s rationale:
-//! per-case Argon2id-protected vault open dominates wall clock even at
-//! the fast-KDF cost the integration fixture uses. Issue #38 tracks the
-//! umbrella fix.
+//! Cases pinned at 16: each case builds and opens a fresh fast-KDF vault
+//! (Argon2id m=8 KiB, t=1) plus a save, trash and restore. Measured at #38:
+//! 16 cases ≈ 1.4 s, so 64 would be ≈ 5.5 s.
 
 #![forbid(unsafe_code)]
 
@@ -38,7 +37,7 @@ use secretary_core::version::{FORMAT_VERSION, SUITE_ID};
 // ---------------------------------------------------------------------------
 // Fixture (copy of trash_restore.rs::make_fast_vault) — kept inline to
 // avoid a shared-fixture module that would couple unrelated integration
-// test files. Issue #38 tracks the umbrella fix.
+// test files. #824 tracks consolidating this and its 13 sibling copies.
 // ---------------------------------------------------------------------------
 
 fn fast_kdf() -> Argon2idParams {

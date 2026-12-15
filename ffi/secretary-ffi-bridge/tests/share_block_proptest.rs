@@ -16,9 +16,11 @@ use share_block_helpers::{
     NEW_BLOCK_UUID, NEW_RECORD_UUID, NOW_MS_BASE,
 };
 
-/// Cases held low because each case opens a fresh writable vault (Argon2id
-/// at vault-creation strength, ~1s per case). 16 cases ≈ 16s of test time;
-/// raise once the vault-open cost is amortizable across cases (issue #38).
+/// Each case opens a fresh writable copy of `golden_vault_001`. That open is
+/// cheap (the fixture's own `vault.toml` pins Argon2id at m=8 MiB, t=1);
+/// the per-case cost is minting up to four recipient identities and
+/// re-signing the manifest once per share, ~0.18 s a case. Measured at #38:
+/// 16 cases ≈ 3 s, 64 ≈ 11 s, so the budget stays at 16.
 const PROPTEST_CASES: u32 = 16;
 
 proptest::proptest! {
