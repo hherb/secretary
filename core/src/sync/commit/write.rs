@@ -65,7 +65,7 @@ use crate::vault::{encode_manifest_file, sign_manifest, ManifestHeader};
 ///   between [`crate::sync::prepare_merge`] and this call. The disk is
 ///   untouched; caller retries from [`crate::sync::sync_once`].
 /// - [`SyncError::MissingVetoDecision`] / [`SyncError::UnknownVetoDecision`]
-///   — propagated from `apply_decisions` when `decisions` does not
+///   / [`SyncError::DuplicateVetoDecision`] — propagated from `apply_decisions` when `decisions` does not
 ///   form a bijection with `draft.vetoes`.
 /// - [`SyncError::InvalidArgument`] — structural mismatch between
 ///   `draft` and the on-disk manifest (a `block_uuid` in

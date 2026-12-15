@@ -240,7 +240,8 @@ pub struct RecordCollisionSummary {
 /// `commit_with_decisions` enforces `decisions.len() == vetoes.len()`
 /// AND `{decision.record_id} == {veto.record_id}` (bijection), failing
 /// with [`crate::sync::SyncError::MissingVetoDecision`] /
-/// [`crate::sync::SyncError::UnknownVetoDecision`] on violation.
+/// [`crate::sync::SyncError::UnknownVetoDecision`] /
+/// [`crate::sync::SyncError::DuplicateVetoDecision`] on violation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VetoDecision {
     /// Reject the peer's tombstone. The record stays alive on disk;

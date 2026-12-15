@@ -311,15 +311,17 @@ proptest! {
     /// - `include_match && !strays.is_empty()` →
     ///   `Err(SyncError::UnknownVetoDecision { record_id })` where
     ///   `record_id == min(strays)` (BTreeSet ordering — smallest
-    ///   stray fires).
+    ///   stray fires). Strays may repeat; Unknown outranks
+    ///   `DuplicateVetoDecision`, so a repeated stray still reports
+    ///   Unknown.
     /// - `include_match && strays.is_empty()` → `Ok(_)`.
     ///
     /// Strays are constructed as `[seed; 16]` from a random
     /// `seed: u8 != 0xAA`. Excluding 0xAA prevents a stray from
     /// coincidentally landing on
-    /// [`RECORD_A_UUID = [0xAA; 16]`], which would collapse into the
-    /// matching decision via the bijection's set-based dedupe
-    /// semantics.
+    /// [`RECORD_A_UUID = [0xAA; 16]`], which would make it a second
+    /// decision for the matching veto (`DuplicateVetoDecision`, #98)
+    /// rather than a stray.
     #[test]
     fn prop_decision_bijection_enforced(
         counter_canonical in 1u64..1000,
@@ -344,9 +346,9 @@ proptest! {
             "single_veto_fixture must produce exactly one veto",
         );
 
-        // Matching decision (if requested) first, then strays — but
-        // the bijection check is set-based, so ordering inside the vec
-        // doesn't affect which error fires.
+        // Matching decision (if requested) first, then strays — the
+        // bijection checks report the smallest offending id, so ordering
+        // inside the vec doesn't affect which error fires.
         let mut decisions = Vec::with_capacity((include_match as usize) + strays.len());
         if include_match {
             decisions.push(VetoDecision::KeepLocal { record_id: RECORD_A_UUID });
