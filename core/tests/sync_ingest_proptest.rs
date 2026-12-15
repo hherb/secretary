@@ -10,8 +10,7 @@
 //!
 //! A third property (N-way order independence) was prototyped in the
 //! C.1.1a plan but proved fixture-heavy without commensurate coverage
-//! gain over the integration tests in `sync_ingest.rs` — left as a
-//! follow-up issue.
+//! gain over the integration tests in `sync_ingest.rs` — tracked as #828.
 
 #![forbid(unsafe_code)]
 

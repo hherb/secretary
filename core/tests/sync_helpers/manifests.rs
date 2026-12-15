@@ -86,6 +86,51 @@ pub fn write_manifest_at_with(
     aead_nonce: &[u8; AEAD_NONCE_LEN],
     edit: impl FnOnce(&mut secretary_core::vault::Manifest),
 ) {
+    write_manifest_impl(folder, filename, new_clock, aead_nonce, edit, None);
+}
+
+/// One field of a sibling manifest that [`write_forged_manifest_at`] sets
+/// to a value other than the canonical vault's. Each forgery breaks exactly
+/// ONE of the conflict-copy authenticator's MUST rules (#78), so a test
+/// over it fails if that rule is deleted.
+#[allow(dead_code)]
+pub enum ManifestForgery {
+    /// Header AND body `vault_uuid` (so the §4.3 body cross-check and the
+    /// header-bound AEAD still pass): only MUST rule 3 rejects it.
+    VaultUuid([u8; 16]),
+    /// `author_fingerprint`, which sits outside the §8 signed range and the
+    /// AEAD AAD: only MUST rule 4 rejects it.
+    AuthorFingerprint(secretary_core::identity::fingerprint::Fingerprint),
+}
+
+/// [`write_manifest_at`], but signed by the real owner with one field
+/// forged per `forgery`. Every other MUST rule still holds.
+#[allow(dead_code)]
+pub fn write_forged_manifest_at(
+    folder: &Path,
+    filename: &str,
+    new_clock: Vec<VectorClockEntry>,
+    aead_nonce: &[u8; AEAD_NONCE_LEN],
+    forgery: ManifestForgery,
+) {
+    write_manifest_impl(
+        folder,
+        filename,
+        new_clock,
+        aead_nonce,
+        |_| {},
+        Some(forgery),
+    );
+}
+
+fn write_manifest_impl(
+    folder: &Path,
+    filename: &str,
+    new_clock: Vec<VectorClockEntry>,
+    aead_nonce: &[u8; AEAD_NONCE_LEN],
+    edit: impl FnOnce(&mut secretary_core::vault::Manifest),
+    forgery: Option<ManifestForgery>,
+) {
     let password = fixtures::golden_vault_001_password();
     let mut open = open_vault(folder, Unlocker::Password(&password), None).expect("open_vault");
 
@@ -93,7 +138,16 @@ pub fn write_manifest_at_with(
     edit(&mut open.manifest);
 
     let owner_card_bytes = open.owner_card.to_canonical_cbor().expect("card cbor");
-    let owner_fp = fingerprint(&owner_card_bytes);
+    let mut owner_fp = fingerprint(&owner_card_bytes);
+    let mut vault_uuid = open.manifest_file.header.vault_uuid;
+    match forgery {
+        Some(ManifestForgery::VaultUuid(forged)) => {
+            vault_uuid = forged;
+            open.manifest.vault_uuid = forged;
+        }
+        Some(ManifestForgery::AuthorFingerprint(forged)) => owner_fp = forged,
+        None => {}
+    }
 
     let mut ed_sk_bytes = *open.identity.ed25519_sk.expose();
     let owner_ed_sk: Ed25519Secret = Sensitive::new(ed_sk_bytes);
@@ -102,7 +156,7 @@ pub fn write_manifest_at_with(
         MlDsa65Secret::from_bytes(open.identity.ml_dsa_65_sk.expose()).expect("ml-dsa sk");
 
     let new_header = ManifestHeader {
-        vault_uuid: open.manifest_file.header.vault_uuid,
+        vault_uuid,
         created_at_ms: open.manifest_file.header.created_at_ms,
         last_mod_ms: open.manifest_file.header.last_mod_ms,
     };
