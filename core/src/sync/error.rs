@@ -58,6 +58,15 @@ pub enum SyncError {
     #[error("decision missing for tombstone veto record_id: {record_id:02x?}")]
     MissingVetoDecision { record_id: [u8; 16] },
 
+    /// The caller supplied more than one `VetoDecision` for the same
+    /// `record_id` — agreeing or not — so the decisions are not a
+    /// bijection with `DraftMerge.vetoes`. Reported after
+    /// [`SyncError::MissingVetoDecision`] and
+    /// [`SyncError::UnknownVetoDecision`], naming the smallest repeated
+    /// `record_id` (#98).
+    #[error("more than one decision for tombstone veto record_id: {record_id:02x?}")]
+    DuplicateVetoDecision { record_id: [u8; 16] },
+
     /// Defensive: a merge produced no `merged_records` but populated
     /// `vetoes`. Currently unreachable because every veto's `record_id`
     /// is also present in `merged_records` (vetoes are derived per-
@@ -169,6 +178,16 @@ mod tests {
         let s = format!("{err}");
         assert!(s.contains("decision missing for tombstone veto record_id"));
         assert!(s.contains("cd"));
+    }
+
+    #[test]
+    fn duplicate_veto_decision_display_includes_record_id() {
+        let err = SyncError::DuplicateVetoDecision {
+            record_id: [0xEF; 16],
+        };
+        let s = format!("{err}");
+        assert!(s.contains("more than one decision for tombstone veto record_id"));
+        assert!(s.contains("ef"));
     }
 
     #[test]

@@ -19,16 +19,14 @@ use crate::vault::record::Record;
 /// - Every `decision.record_id()` is in `{v.record_id for v in draft.vetoes}`
 /// - Every `veto.record_id` is in `{d.record_id() for d in decisions}`
 ///
-/// Note: `BTreeSet` dedupe means duplicate decisions for the same
-/// `record_id` collapse to a single entry, so two `KeepLocal` entries
-/// for the same id are not a cardinality error. Tightening this to a
-/// typed duplicate-decision error is tracked in
-/// [issue #98](https://github.com/hherb/secretary/issues/98).
+/// - No `record_id` is decided more than once (#98): two decisions for one
+///   id, agreeing or not, would otherwise collapse silently.
 ///
 /// Violations → typed [`SyncError::MissingVetoDecision`] /
-/// [`SyncError::UnknownVetoDecision`]. The error always points at the
-/// smallest offending `record_id` in canonical sort order so test
-/// assertions are deterministic.
+/// [`SyncError::UnknownVetoDecision`] / [`SyncError::DuplicateVetoDecision`],
+/// checked in that order. The error always points at the smallest
+/// offending `record_id` in canonical sort order so test assertions are
+/// deterministic.
 ///
 /// Semantics per veto/decision pair:
 /// - [`VetoDecision::KeepLocal`] — restore the matching record in
@@ -63,6 +61,13 @@ pub(crate) fn apply_decisions(
         return Err(SyncError::UnknownVetoDecision {
             record_id: *unknown,
         });
+    }
+    // Checked last so Missing/Unknown keep their precedence; sorting makes
+    // the first adjacent repeat the smallest repeated id (#98).
+    let mut sorted_ids: Vec<RecordId> = decisions.iter().map(|d| d.record_id()).collect();
+    sorted_ids.sort_unstable();
+    if let Some(pair) = sorted_ids.windows(2).find(|w| w[0] == w[1]) {
+        return Err(SyncError::DuplicateVetoDecision { record_id: pair[0] });
     }
 
     // Index merged records by id for O(log n) per-decision update and
@@ -271,21 +276,67 @@ mod tests {
         }
     }
 
-    /// Two `KeepLocal` decisions targeting the same `record_id` collapse
-    /// to one (BTreeSet-based bijection check). Pins current behaviour;
-    /// upgrading to a typed duplicate-decision error is tracked in
-    /// [issue #98](https://github.com/hherb/secretary/issues/98).
+    /// Two decisions for one `record_id` are refused as
+    /// `DuplicateVetoDecision`, whether they agree (two `KeepLocal`) or
+    /// conflict (`KeepLocal` + `AcceptTombstone`), so neither is silently
+    /// dropped (#98).
     #[test]
-    fn duplicate_decisions_for_same_id_treated_as_one() {
+    fn duplicate_decisions_for_same_id_are_refused() {
         let d = draft_with_vetoes(vec![veto(1)], vec![rec(1, 100)]);
-        let out = apply_decisions(
+        for second in [
+            VetoDecision::KeepLocal { record_id: [1; 16] },
+            VetoDecision::AcceptTombstone { record_id: [1; 16] },
+        ] {
+            let err = apply_decisions(
+                &d,
+                &[VetoDecision::KeepLocal { record_id: [1; 16] }, second],
+            )
+            .expect_err("expected duplicate");
+            match err {
+                SyncError::DuplicateVetoDecision { record_id } => assert_eq!(record_id, [1; 16]),
+                other => panic!("unexpected: {other:?}"),
+            }
+        }
+    }
+
+    /// With two ids each decided twice, the smallest is reported,
+    /// whatever order the caller listed them in.
+    #[test]
+    fn duplicate_decision_reports_the_smallest_repeated_id() {
+        let d = draft_with_vetoes(vec![veto(1), veto(2)], vec![rec(1, 100), rec(2, 100)]);
+        let err = apply_decisions(
             &d,
             &[
-                VetoDecision::KeepLocal { record_id: [1; 16] },
+                VetoDecision::KeepLocal { record_id: [2; 16] },
+                VetoDecision::AcceptTombstone { record_id: [1; 16] },
+                VetoDecision::AcceptTombstone { record_id: [2; 16] },
                 VetoDecision::KeepLocal { record_id: [1; 16] },
             ],
         )
-        .expect("ok");
-        assert_eq!(out.len(), 1);
+        .expect_err("expected duplicate");
+        match err {
+            SyncError::DuplicateVetoDecision { record_id } => assert_eq!(record_id, [1; 16]),
+            other => panic!("unexpected: {other:?}"),
+        }
+    }
+
+    /// Missing and Unknown outrank Duplicate: a repeated stray is
+    /// reported as Unknown, so the established precedence is unchanged.
+    #[test]
+    fn unknown_outranks_duplicate() {
+        let d = draft_with_vetoes(vec![veto(1)], vec![rec(1, 100)]);
+        let err = apply_decisions(
+            &d,
+            &[
+                VetoDecision::KeepLocal { record_id: [1; 16] },
+                VetoDecision::KeepLocal { record_id: [9; 16] },
+                VetoDecision::KeepLocal { record_id: [9; 16] },
+            ],
+        )
+        .expect_err("expected unknown");
+        assert!(
+            matches!(err, SyncError::UnknownVetoDecision { record_id } if record_id == [9; 16]),
+            "unexpected: {err:?}"
+        );
     }
 }
