@@ -54,11 +54,14 @@ impl<R: BufRead, W: Write> TtyVetoUx<R, W> {
 impl<R: BufRead, W: Write> VetoUx for TtyVetoUx<R, W> {
     fn decide(&mut self, vetoes: &[RecordTombstoneVeto]) -> Vec<VetoDecision> {
         let mut out: Vec<VetoDecision> = Vec::with_capacity(vetoes.len());
-        // EOF (`read_line` → `Ok(0)`) is final: no further reply can ever
+        // EOF (`read_until` → `Ok(0)`) is final: no further reply can ever
         // arrive on this reader. Track whether we've already surfaced
         // that to the operator so we emit the breadcrumb at most once
         // even when several vetoes default in sequence.
         let mut eof_logged = false;
+        // Spans vetoes: an over-long line cut at the read bound must not
+        // have its tail taken as the next veto's answer.
+        let mut mid_line = false;
         for veto in vetoes {
             let mut invalid_replies = 0;
             loop {
@@ -75,12 +78,14 @@ impl<R: BufRead, W: Write> VetoUx for TtyVetoUx<R, W> {
                     crate::state::canonical_hex(veto.record_id)
                 );
                 let _ = self.writer.flush();
-                let mut line = String::new();
+                let mut bytes = Vec::new();
                 // Bounded so a newline-free stream yields chunks that count
-                // as invalid replies instead of growing `line` forever.
+                // as invalid replies instead of growing `bytes` forever.
+                // Bytes, not `read_line`: the bound can split a UTF-8
+                // sequence, which must read as garbage, not an I/O error.
                 let read = (&mut self.reader)
                     .take(MAX_REPLY_BYTES)
-                    .read_line(&mut line);
+                    .read_until(b'\n', &mut bytes);
                 if read.is_err() {
                     // I/O error reading the reply: conservative
                     // safe-default per `DEFAULT_DECISION_LABEL`. Errors
@@ -106,21 +111,30 @@ impl<R: BufRead, W: Write> VetoUx for TtyVetoUx<R, W> {
                     let _ = self.writer.flush();
                     eof_logged = true;
                 }
-                let trimmed = line.trim();
-                match trimmed {
-                    "y" | "Y" | "yes" | "" => {
-                        out.push(VetoDecision::KeepLocal {
+                // A chunk that filled the bound without a newline is part of
+                // an over-long line; that chunk and every later chunk of the
+                // same line are garbage, never a reply (nor the next veto's).
+                let in_over_long_line = mid_line;
+                mid_line = bytes.len() as u64 == MAX_REPLY_BYTES && bytes.last() != Some(&b'\n');
+                let reply = if in_over_long_line || mid_line {
+                    None
+                } else {
+                    match String::from_utf8_lossy(&bytes).trim() {
+                        "y" | "Y" | "yes" | "" => Some(VetoDecision::KeepLocal {
                             record_id: veto.record_id,
-                        });
+                        }),
+                        "n" | "N" | "no" => Some(VetoDecision::AcceptTombstone {
+                            record_id: veto.record_id,
+                        }),
+                        _ => None,
+                    }
+                };
+                match reply {
+                    Some(decision) => {
+                        out.push(decision);
                         break;
                     }
-                    "n" | "N" | "no" => {
-                        out.push(VetoDecision::AcceptTombstone {
-                            record_id: veto.record_id,
-                        });
-                        break;
-                    }
-                    _ => {
+                    None => {
                         invalid_replies += 1;
                         if invalid_replies >= MAX_INVALID_REPLIES {
                             let _ = writeln!(
@@ -202,7 +216,7 @@ mod tests {
 
     #[test]
     fn scripted_eof_with_no_input_defaults_to_keep_local() {
-        // Empty reply stream — read_line returns Ok(0) immediately,
+        // Empty reply stream — read_until returns Ok(0) immediately,
         // line stays "", trim is "", match falls into the empty-line
         // branch which is KeepLocal (the documented safe default).
         let mut ux = make_ux(b"");
@@ -356,6 +370,56 @@ mod tests {
         );
         let decisions = ux.decide(&[dummy_veto(1)]);
         assert!(matches!(decisions[0], VetoDecision::KeepLocal { .. }));
+    }
+
+    /// A line longer than `MAX_REPLY_BYTES` followed by `n\n` on the SAME
+    /// line, then `y\n` on the next.
+    fn over_long_line_ending_in(filler: &[u8], tail: &[u8]) -> Vec<u8> {
+        let mut replies = filler.repeat(MAX_REPLY_BYTES as usize);
+        replies.extend_from_slice(tail);
+        replies.extend_from_slice(b"y\n");
+        replies
+    }
+
+    #[test]
+    fn tail_of_an_over_long_line_is_not_read_as_a_reply() {
+        // The whole first line is one invalid reply; its `n` tail must
+        // not be taken as AcceptTombstone.
+        let mut ux = make_ux(&over_long_line_ending_in(b"x", b"n\n"));
+        let decisions = ux.decide(&[dummy_veto(1)]);
+        assert!(matches!(decisions[0], VetoDecision::KeepLocal { .. }));
+    }
+
+    #[test]
+    fn over_long_line_does_not_answer_the_next_veto() {
+        // All-space first chunk must not read as an empty (default) reply
+        // for veto 1 and hand its `n` tail to veto 2.
+        let mut ux = make_ux(&over_long_line_ending_in(b" ", b"n\n"));
+        let decisions = ux.decide(&[dummy_veto(1), dummy_veto(2)]);
+        assert!(matches!(decisions[0], VetoDecision::KeepLocal { .. }));
+        // Veto 1 is decided by the following `y` line after a re-prompt,
+        // so veto 2 meets EOF and defaults; neither sees the `n` tail.
+        assert!(matches!(decisions[1], VetoDecision::KeepLocal { .. }));
+        let written = String::from_utf8(ux.writer.into_inner()).expect("UTF-8");
+        assert!(written.contains("(please answer y or n)"), "{written}");
+    }
+
+    #[test]
+    fn utf8_split_at_the_read_bound_is_an_invalid_reply_not_an_io_error() {
+        // `é` (2 bytes) straddles the bound; the line is re-prompted, and
+        // the reply on the next line is honoured.
+        let mut replies = b"x".repeat(MAX_REPLY_BYTES as usize - 1);
+        replies.extend_from_slice("é\nn\n".as_bytes());
+        let mut ux = make_ux(&replies);
+        let decisions = ux.decide(&[dummy_veto(1)]);
+        assert!(matches!(decisions[0], VetoDecision::AcceptTombstone { .. }));
+    }
+
+    #[test]
+    fn reply_without_trailing_newline_at_eof_is_honoured() {
+        let mut ux = make_ux(b"n");
+        let decisions = ux.decide(&[dummy_veto(1)]);
+        assert!(matches!(decisions[0], VetoDecision::AcceptTombstone { .. }));
     }
 
     #[test]
