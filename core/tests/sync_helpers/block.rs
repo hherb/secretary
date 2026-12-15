@@ -193,12 +193,14 @@ pub fn rewrite_block_with_records_at_clock(
         open,
         block_uuid,
         new_records,
-        block_clock,
-        entry.block_name.clone(),
-        BTreeMap::new(),
-        V1_BLOCK_VERSIONS,
-        entry.created_at_ms,
-        entry.last_mod_ms,
+        BlockMeta {
+            block_clock,
+            block_name: entry.block_name,
+            unknown: BTreeMap::new(),
+            versions: V1_BLOCK_VERSIONS,
+            created_at_ms: entry.created_at_ms,
+            last_mod_ms: entry.last_mod_ms,
+        },
         aead_nonce,
     );
 

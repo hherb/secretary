@@ -137,24 +137,28 @@ pub fn fresh_vault_two_concurrent_blocks_with_versions(
         &open,
         block_uuid,
         canonical_records,
-        canonical_block_clock.clone(),
-        golden_entry.block_name.clone(),
-        BTreeMap::new(),
-        canonical_versions,
-        golden_entry.created_at_ms,
-        now_ms,
+        BlockMeta {
+            block_clock: canonical_block_clock.clone(),
+            block_name: golden_entry.block_name.clone(),
+            unknown: BTreeMap::new(),
+            versions: canonical_versions,
+            created_at_ms: golden_entry.created_at_ms,
+            last_mod_ms: now_ms,
+        },
         &BLOCK_NONCE_E,
     );
     let (sibling_fp, sibling_bytes) = encrypt_block_bytes_for_uuid(
         &open,
         block_uuid,
         sibling_records,
-        sibling_block_clock.clone(),
-        golden_entry.block_name.clone(),
-        BTreeMap::new(),
-        V1_BLOCK_VERSIONS,
-        golden_entry.created_at_ms,
-        now_ms,
+        BlockMeta {
+            block_clock: sibling_block_clock.clone(),
+            block_name: golden_entry.block_name.clone(),
+            unknown: BTreeMap::new(),
+            versions: V1_BLOCK_VERSIONS,
+            created_at_ms: golden_entry.created_at_ms,
+            last_mod_ms: now_ms,
+        },
         &BLOCK_NONCE_F,
     );
 
@@ -183,11 +187,13 @@ pub fn fresh_vault_two_concurrent_blocks_with_versions(
         &folder,
         &open,
         MANIFEST_FILENAME,
-        block_uuid,
-        canonical_fp,
-        canonical_block_clock,
-        canonical_manifest_clock,
-        now_ms,
+        ManifestBlockUpdate {
+            block_uuid,
+            block_fingerprint: canonical_fp,
+            block_clock: canonical_block_clock,
+            manifest_clock: canonical_manifest_clock,
+            block_last_mod_ms: now_ms,
+        },
         &CANONICAL_NONCE_A,
     );
 
@@ -198,11 +204,13 @@ pub fn fresh_vault_two_concurrent_blocks_with_versions(
         &folder,
         &open,
         sibling_manifest_filename,
-        block_uuid,
-        sibling_fp,
-        sibling_block_clock,
-        sibling_manifest_clock,
-        now_ms,
+        ManifestBlockUpdate {
+            block_uuid,
+            block_fingerprint: sibling_fp,
+            block_clock: sibling_block_clock,
+            manifest_clock: sibling_manifest_clock,
+            block_last_mod_ms: now_ms,
+        },
         &SIBLING_NONCE_B,
     );
 

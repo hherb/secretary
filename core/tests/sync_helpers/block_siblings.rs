@@ -78,12 +78,14 @@ pub fn add_block_sibling_with_meta(
         &open,
         block_uuid,
         records,
-        block_clock.clone(),
-        block_name.map_or(entry.block_name, str::to_string),
-        unknown,
-        versions,
-        entry.created_at_ms,
-        now_ms,
+        BlockMeta {
+            block_clock: block_clock.clone(),
+            block_name: block_name.map_or(entry.block_name, str::to_string),
+            unknown,
+            versions,
+            created_at_ms: entry.created_at_ms,
+            last_mod_ms: now_ms,
+        },
         &BLOCK_NONCE_G,
     );
     let canonical_path = block_file_path(folder, &block_uuid);
@@ -98,13 +100,27 @@ pub fn add_block_sibling_with_meta(
         folder,
         &open,
         manifest_filename,
-        block_uuid,
-        fp,
-        block_clock,
-        manifest_clock,
-        now_ms,
+        ManifestBlockUpdate {
+            block_uuid,
+            block_fingerprint: fp,
+            block_clock,
+            manifest_clock,
+            block_last_mod_ms: now_ms,
+        },
         &SIBLING_NONCE_C,
     );
+}
+
+/// What [`write_manifest_with_block_entry`] changes in the cached manifest:
+/// one `BlockEntry` (by `block_uuid`) and the manifest-level clock (#105).
+pub(super) struct ManifestBlockUpdate {
+    pub block_uuid: [u8; SYNC_HELPERS_UUID_LEN],
+    pub block_fingerprint: [u8; 32],
+    /// The entry's new `vector_clock_summary`.
+    pub block_clock: Vec<VectorClockEntry>,
+    /// The manifest-level `vector_clock`.
+    pub manifest_clock: Vec<VectorClockEntry>,
+    pub block_last_mod_ms: u64,
 }
 
 /// Build + sign a manifest from a cached `OpenVault`, replacing one
@@ -119,18 +135,20 @@ pub fn add_block_sibling_with_meta(
 /// `open_vault` call (necessary because the disk is in a fingerprint-
 /// inconsistent state between block writes and manifest writes — D6
 /// would reject a fresh open).
-#[allow(clippy::too_many_arguments)]
 pub(super) fn write_manifest_with_block_entry(
     folder: &Path,
     open: &secretary_core::vault::OpenVault,
     filename: &str,
-    block_uuid: [u8; SYNC_HELPERS_UUID_LEN],
-    block_fingerprint: [u8; 32],
-    block_clock: Vec<VectorClockEntry>,
-    manifest_clock: Vec<VectorClockEntry>,
-    block_last_mod_ms: u64,
+    update: ManifestBlockUpdate,
     manifest_aead_nonce: &[u8; AEAD_NONCE_LEN],
 ) {
+    let ManifestBlockUpdate {
+        block_uuid,
+        block_fingerprint,
+        block_clock,
+        manifest_clock,
+        block_last_mod_ms,
+    } = update;
     let mut manifest = open.manifest.clone();
     let idx = manifest
         .blocks
