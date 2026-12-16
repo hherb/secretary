@@ -24,8 +24,8 @@ use std::time::Duration;
 /// Suffix patterns that mark a file as not-yet-fully-downloaded.
 ///
 /// Sourced from spec §D6 (canonical pattern table). Comparison is
-/// case-insensitive via [`str::to_ascii_lowercase`] in
-/// [`matches_partial_pattern`]; the entries here are pre-lowercased.
+/// ASCII-case-insensitive via [`ends_with_ignore_ascii_case`] in
+/// [`matches_partial_pattern`], so the entries' own case does not matter.
 /// Order is recognition-priority only and not semantically significant
 /// — any match wins.
 const PARTIAL_SUFFIXES: &[&str] = &[
@@ -48,7 +48,7 @@ const PARTIAL_SUFFIXES: &[&str] = &[
 /// **Case-folding intentionally omitted.** Every entry is pure
 /// punctuation, so `starts_with` matches identically on any platform's
 /// case-folding rules. A future letter-bearing entry would need the
-/// same `to_ascii_lowercase` treatment that `PARTIAL_SUFFIXES` uses;
+/// same ASCII-case-insensitive treatment that `PARTIAL_SUFFIXES` uses;
 /// the case-insensitive `PARTIAL_BASENAMES` check is a third path.
 const PARTIAL_PREFIXES: &[&str] = &[".~", "~$"];
 
@@ -82,8 +82,21 @@ pub fn matches_partial_pattern(path: &Path) -> bool {
     if PARTIAL_PREFIXES.iter().any(|p| basename.starts_with(p)) {
         return true;
     }
-    let lowered = basename.to_ascii_lowercase();
-    PARTIAL_SUFFIXES.iter().any(|s| lowered.ends_with(s))
+    PARTIAL_SUFFIXES
+        .iter()
+        .any(|s| ends_with_ignore_ascii_case(basename, s))
+}
+
+/// ASCII-case-insensitive `ends_with` that allocates nothing — this runs
+/// on every path the watcher emits (#120).
+///
+/// Compares bytes, so a non-ASCII tail simply fails to match an ASCII
+/// `needle`, and the byte slice needs no char boundary, so it cannot panic.
+fn ends_with_ignore_ascii_case(haystack: &str, needle: &str) -> bool {
+    haystack
+        .len()
+        .checked_sub(needle.len())
+        .is_some_and(|start| haystack.as_bytes()[start..].eq_ignore_ascii_case(needle.as_bytes()))
 }
 
 /// True iff two [`Metadata`] snapshots indicate the file is the same
@@ -190,8 +203,8 @@ mod tests {
     fn icloud_partial_marker_caught() {
         assert!(matches_partial_pattern(&p("foo.icloud")));
         assert!(matches_partial_pattern(&p("dir/sub/bar.icloud")));
-        // Case-insensitive suffix match — pins the `to_ascii_lowercase`
-        // branch against drift (analogous to dotted_metadata_caught's
+        // Case-insensitive suffix match — pins the suffix branch's
+        // case folding against drift (analogous to dotted_metadata_caught's
         // DESKTOP.INI coverage of the basename branch).
         assert!(matches_partial_pattern(&p("Photo.ICLOUD")));
         assert!(matches_partial_pattern(&p("Photo.iCloud")));
@@ -249,6 +262,21 @@ mod tests {
         // Case-insensitive — Windows case-folds, and macOS case-folded
         // volumes lookup either way.
         assert!(matches_partial_pattern(&p("DESKTOP.INI")));
+    }
+
+    // ---------- ends_with_ignore_ascii_case: the alloc-free suffix helper ----------
+
+    #[test]
+    fn ends_with_ignore_ascii_case_table() {
+        assert!(ends_with_ignore_ascii_case("a.TMP", ".tmp"));
+        assert!(ends_with_ignore_ascii_case(".tmp", ".tmp")); // exact length
+        assert!(!ends_with_ignore_ascii_case("tmp", ".tmp")); // haystack shorter
+        assert!(!ends_with_ignore_ascii_case("a.tmpx", ".tmp"));
+        assert!(ends_with_ignore_ascii_case("anything", ""));
+        // A multi-byte tail never matches an ASCII needle, and the byte
+        // slice cannot panic on a char boundary.
+        assert!(!ends_with_ignore_ascii_case("fooé", ".tmp"));
+        assert!(!ends_with_ignore_ascii_case("é", "x"));
     }
 
     // ---------- matches_partial_pattern: negative cases (vault content) ----------
