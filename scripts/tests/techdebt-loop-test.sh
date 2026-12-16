@@ -1063,6 +1063,20 @@ t_assert_ok "worker skill refuses to claim a loop:agent-filed issue" \
   grep -q "loop:agent-filed" "$SKILLS_DIR/techdebt-next/SKILL.md"
 t_assert_ok "triage skill withholds eligibility from loop:agent-filed" \
   grep -q "loop:agent-filed" "$SKILLS_DIR/techdebt-loop/SKILL.md"
+
+# The harness refuses any Bash call that changes directory and then runs git,
+# and one denial stops the whole run (#840). Flag a `cd` command line or a
+# `cd … && git` chain inside the worker skill's fenced blocks: each block is
+# one Bash call, and every one of them runs git or gh.
+t_assert_eq "no fenced block in the worker skill changes directory" "" \
+  "$(awk '/^ *```/ { f = !f; next } f && /(^|[ ;&])cd /' \
+       "$SKILLS_DIR/techdebt-next/SKILL.md")"
+
+# `gh issue list` returns newest first, so a short --limit hides the oldest
+# issues, which are the ones the loop works first (#839).
+t_assert_eq "both skills list the ready queue with --limit 1000" "2" \
+  "$(cat "$SKILLS_DIR/techdebt-loop/SKILL.md" "$SKILLS_DIR/techdebt-next/SKILL.md" \
+     | grep -c 'gh issue list --state open --label "loop:ready" --limit 1000 ')"
 t_teardown
 
 t_summary
