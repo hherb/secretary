@@ -25,8 +25,7 @@ use std::time::Duration;
 ///
 /// Sourced from spec §D6 (canonical pattern table). Comparison is
 /// ASCII-case-insensitive via [`ends_with_ignore_ascii_case`] in
-/// [`matches_partial_pattern`]; the entries here are lowercase by
-/// convention.
+/// [`matches_partial_pattern`], so the entries' own case does not matter.
 /// Order is recognition-priority only and not semantically significant
 /// — any match wins.
 const PARTIAL_SUFFIXES: &[&str] = &[
@@ -92,7 +91,7 @@ pub fn matches_partial_pattern(path: &Path) -> bool {
 /// on every path the watcher emits (#120).
 ///
 /// Compares bytes, so a non-ASCII tail simply fails to match an ASCII
-/// `needle` and slicing can never land on a char boundary.
+/// `needle`, and the byte slice needs no char boundary, so it cannot panic.
 fn ends_with_ignore_ascii_case(haystack: &str, needle: &str) -> bool {
     haystack
         .len()
