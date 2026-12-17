@@ -2880,11 +2880,11 @@ claiming more coverage than the code delivers:
   `std::io::Error::other(err.to_string())` over a `notify::Error` — **not a
   `format!`**, which is what this bullet and the guard's own `#494` register
   both said until the final review re-read the file (`cli/src/daemon/`
-  contains zero `format!`). The gap is identical
-  either way: E3 gates the io payload argument, and nothing gates it out of
-  root. Not a live exposure — the bridge imports only
-  `secretary_cli::{state, pipeline}`, never `daemon` — but tracked by
-  **#494**, and dropped from this list entirely in an earlier draft.
+  contains zero `format!`). The gap is identical either way: E3 gates the io
+  payload argument, and nothing gates it out of root. Not a live exposure —
+  the bridge imports only `secretary_cli::{state, pipeline}`, never
+  `daemon` — but tracked by **#494**, and dropped from this list entirely in
+  an earlier draft.
 
 What #496 CLOSED, all fail-open holes in the guard's own wiring rather than
 in any scanned source: a scan root whose path moved contributed zero files

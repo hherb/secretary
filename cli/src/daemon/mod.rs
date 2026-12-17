@@ -23,7 +23,7 @@
 //! deviation" in the handoff) used a blocking `std::thread::sleep` in
 //! the match arm and effectively degraded to *leading-edge with burst
 //! coalescing* — that contradicted the semantic Task 6's debounce
-//! module + its 5 unit tests pin. The closure-shaped loop here uses
+//! module + its 5 unit tests pin. The closure-shaped loop (`runtime`) uses
 //! the `poll` timeout itself as the debounce timer, which is the
 //! straightforward implementation of trailing-edge semantics.
 //!

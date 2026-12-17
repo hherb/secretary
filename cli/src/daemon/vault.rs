@@ -59,7 +59,7 @@ pub const READY_NOT_READY_WARN_THRESHOLD: u32 = 5;
 /// the integration test suite (Task 10) will exercise it end-to-end
 /// against `golden_vault_001`. Each individual piece (`NotifyWatcher`,
 /// `debounce_step`, `wait_for_ready`, `run_one`, `after_sync`) is
-/// unit-tested in place.
+/// unit-tested on its own.
 #[allow(clippy::too_many_arguments)] // production seam — all params are distinct, non-groupable
 pub fn run_against_vault(
     vault_folder: &Path,

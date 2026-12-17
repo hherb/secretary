@@ -394,8 +394,9 @@ pub(crate) fn gated_with_path_and_advice(
 /// `io::Error::new` / `io::Error::other` as a construction site for exactly
 /// that reason, and this is the sanctioned way to satisfy it. It is the ONLY
 /// such constructor, because this CRATE has exactly one production io mint
-/// (the tree has a second, `cli/src/daemon.rs:424`, outside every scan root
-/// — #494; this said "the tree" until #515)
+/// (the tree has a second, `cli/src/daemon/vault.rs`'s
+/// `notify_start_to_sync_error`, outside every scan root — #494; this said
+/// "the tree" until #515)
 /// (`repair::orchestration`'s §10 baseline read); #487's `io_gated` /
 /// `io_gated_with_path` pair was retired in #496 once that site moved off
 /// the leading-context ordering and nothing else called them.
