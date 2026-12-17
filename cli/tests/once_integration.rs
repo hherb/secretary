@@ -16,7 +16,7 @@
 //!   `notify` quirk pin. The `run` subcommand's `--ready-window-ms`,
 //!   `--debounce-ms`, and `--poll-interval-secs` flags are covered by
 //!   `cli/src/args.rs::tests` (parse-only) and by the daemon's own unit
-//!   tests in `cli/src/daemon.rs`; this file exercises the `once`
+//!   tests in `cli/src/daemon/tests/`; this file exercises the `once`
 //!   pipeline only.
 //!
 //! ## Why these tests live in a separate file
