@@ -125,7 +125,7 @@ fn vault_uuid_from(vault_dir: &Path) -> [u8; 16] {
 /// buffer, and the handles close when the returned [`ChildGuard`] drops.
 fn spawn_daemon(vault_dir: &Path, state_dir: &Path) -> ChildGuard {
     let bin = std::env::var(BIN_ENV_VAR).expect("cargo sets CARGO_BIN_EXE_secretary-sync");
-    let mut child = Command::new(bin)
+    let child = Command::new(bin)
         .args([
             "run",
             "--password-stdin",
@@ -145,19 +145,22 @@ fn spawn_daemon(vault_dir: &Path, state_dir: &Path) -> ChildGuard {
         .stderr(Stdio::piped())
         .spawn()
         .expect("spawn secretary-sync run");
+    // Guard before the fallible stdin write, so its `expect` cannot
+    // leak the child.
+    let mut child = ChildGuard(child);
 
     // Scope: write password then drop the stdin handle so the daemon's
     // `read_to_end` returns. Without the explicit scope, stdin stays
     // open for the lifetime of `child` and the unlock layer blocks
     // forever waiting on EOF.
     {
-        let mut stdin = child.stdin.take().expect("piped stdin handle");
+        let mut stdin = child.0.stdin.take().expect("piped stdin handle");
         stdin
             .write_all(&golden_vault_001_password())
             .expect("write password to child stdin");
     }
 
-    ChildGuard(child)
+    child
 }
 
 /// Send SIGTERM to `pid` by shelling out to `/bin/kill`. The system
