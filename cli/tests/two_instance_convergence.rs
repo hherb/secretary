@@ -39,7 +39,7 @@
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 use tempfile::TempDir;
@@ -120,11 +120,12 @@ fn vault_uuid_from(vault_dir: &Path) -> [u8; 16] {
 /// the handle so the daemon's `read_to_end` returns and unlock proceeds.
 ///
 /// Stdout/stderr are captured (piped) so they don't interleave with
-/// the test runner's own diagnostic stream. The captured streams are
-/// drained by [`wait_for_child_exit`] when the daemon shuts down.
-fn spawn_daemon(vault_dir: &Path, state_dir: &Path) -> Child {
+/// the test runner's own diagnostic stream. Nothing reads them: the
+/// daemon's output over this test's few seconds is far below the pipe
+/// buffer, and the handles close when the returned [`ChildGuard`] drops.
+fn spawn_daemon(vault_dir: &Path, state_dir: &Path) -> ChildGuard {
     let bin = std::env::var(BIN_ENV_VAR).expect("cargo sets CARGO_BIN_EXE_secretary-sync");
-    let mut child = Command::new(bin)
+    let child = Command::new(bin)
         .args([
             "run",
             "--password-stdin",
@@ -144,13 +145,16 @@ fn spawn_daemon(vault_dir: &Path, state_dir: &Path) -> Child {
         .stderr(Stdio::piped())
         .spawn()
         .expect("spawn secretary-sync run");
+    // Guard before the fallible stdin write, so its `expect` cannot
+    // leak the child.
+    let mut child = ChildGuard(child);
 
     // Scope: write password then drop the stdin handle so the daemon's
     // `read_to_end` returns. Without the explicit scope, stdin stays
     // open for the lifetime of `child` and the unlock layer blocks
     // forever waiting on EOF.
     {
-        let mut stdin = child.stdin.take().expect("piped stdin handle");
+        let mut stdin = child.0.stdin.take().expect("piped stdin handle");
         stdin
             .write_all(&golden_vault_001_password())
             .expect("write password to child stdin");
@@ -176,31 +180,80 @@ fn send_sigterm(pid: u32) {
     assert!(status.success(), "kill -TERM {pid} exit status: {status:?}");
 }
 
-/// Poll a child for exit, sleeping [`WAIT_POLL_INTERVAL`] between
-/// checks, up to `timeout`. Returns `true` if the child exited within
-/// the budget; `false` on timeout. Always drains stdout/stderr after
-/// exit so the captured streams don't keep file descriptors alive.
-fn wait_for_child_exit(child: &mut Child, timeout: Duration) -> bool {
-    let deadline = Instant::now() + timeout;
-    while Instant::now() < deadline {
-        match child.try_wait().expect("try_wait must not error") {
-            Some(_status) => return true,
-            None => std::thread::sleep(WAIT_POLL_INTERVAL),
-        }
+/// Owns a spawned child and guarantees it is gone when the guard
+/// drops: a child still running at that point is SIGKILLed and reaped.
+///
+/// This makes cleanup a property of the type. A failed `assert!`
+/// anywhere in a test unwinds through the guards, so no
+/// `secretary-sync` daemon outlives a failing test and no test body
+/// has to remember to kill before it panics.
+struct ChildGuard(Child);
+
+impl ChildGuard {
+    fn id(&self) -> u32 {
+        self.0.id()
     }
-    false
+
+    /// Poll the child for exit, sleeping [`WAIT_POLL_INTERVAL`] between
+    /// checks, up to `timeout`. Returns `true` if it exited within the
+    /// budget; `false` on timeout.
+    fn try_wait_for(&mut self, timeout: Duration) -> bool {
+        let deadline = Instant::now() + timeout;
+        while Instant::now() < deadline {
+            match self.0.try_wait().expect("try_wait must not error") {
+                Some(_status) => return true,
+                None => std::thread::sleep(WAIT_POLL_INTERVAL),
+            }
+        }
+        false
+    }
+
+    /// Block until the child exits and return its status. `std` caches
+    /// the status, so this is safe after [`Self::try_wait_for`] has
+    /// already observed the exit.
+    fn wait(&mut self) -> ExitStatus {
+        self.0.wait().expect("wait on child")
+    }
 }
 
-/// Best-effort cleanup: SIGKILL a still-running child if SIGTERM didn't
-/// take. Used as the panic-safe fallback so a flaky test doesn't leak
-/// long-running secretary-sync processes after a failure.
-///
-/// Calls [`Child::kill`] which sends SIGKILL on Unix; the kernel
-/// guarantees process teardown even if the daemon's normal shutdown
-/// path is broken.
-fn force_kill(child: &mut Child) {
-    let _ = child.kill();
-    let _ = child.wait();
+impl Drop for ChildGuard {
+    /// Best-effort: [`Child::kill`] sends SIGKILL on Unix, so the kernel
+    /// tears the process down even if the daemon's own shutdown path is
+    /// broken. Errors are ignored: a `Drop` that panics during an
+    /// unwind aborts the test binary.
+    fn drop(&mut self) {
+        if let Ok(None) = self.0.try_wait() {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+        }
+    }
+}
+
+/// Dropping a [`ChildGuard`] whose child is still running must leave no
+/// process behind: `kill -0 <pid>` fails once the pid is killed AND
+/// reaped (an unreaped zombie would still answer it).
+#[test]
+fn child_guard_drop_kills_and_reaps_a_live_child() {
+    let guard = ChildGuard(
+        Command::new("sleep")
+            .arg("30")
+            .spawn()
+            .expect("spawn sleep"),
+    );
+    let pid = guard.id();
+
+    drop(guard);
+
+    let probe = Command::new("kill")
+        .arg("-0")
+        .arg(pid.to_string())
+        .stderr(Stdio::null())
+        .status()
+        .expect("invoke kill -0");
+    assert!(
+        !probe.success(),
+        "pid {pid} still exists after its ChildGuard was dropped"
+    );
 }
 
 /// Two daemons watching the same shared vault folder, each with its
@@ -252,6 +305,8 @@ fn two_instances_converge_to_same_highest_vector_clock_seen() {
     let state_b = TempDir::new().expect("state_b tempdir");
     let vault_uuid = vault_uuid_from(&vault_dir);
 
+    // Both guards exist before the first assertion, so every panic
+    // below unwinds through both and neither daemon is leaked.
     let mut child_a = spawn_daemon(&vault_dir, state_a.path());
     let mut child_b = spawn_daemon(&vault_dir, state_b.path());
 
@@ -260,21 +315,17 @@ fn two_instances_converge_to_same_highest_vector_clock_seen() {
     send_sigterm(child_a.id());
     send_sigterm(child_b.id());
 
-    let a_exited = wait_for_child_exit(&mut child_a, SIGTERM_GRACE);
-    let b_exited = wait_for_child_exit(&mut child_b, SIGTERM_GRACE);
+    assert!(
+        child_a.try_wait_for(SIGTERM_GRACE),
+        "daemon A did not exit within {SIGTERM_GRACE:?} after SIGTERM"
+    );
+    assert!(
+        child_b.try_wait_for(SIGTERM_GRACE),
+        "daemon B did not exit within {SIGTERM_GRACE:?} after SIGTERM"
+    );
 
-    if !a_exited {
-        force_kill(&mut child_a);
-        force_kill(&mut child_b);
-        panic!("daemon A did not exit within {SIGTERM_GRACE:?} after SIGTERM");
-    }
-    if !b_exited {
-        force_kill(&mut child_b);
-        panic!("daemon B did not exit within {SIGTERM_GRACE:?} after SIGTERM");
-    }
-
-    let status_a = child_a.wait().expect("wait child_a");
-    let status_b = child_b.wait().expect("wait child_b");
+    let status_a = child_a.wait();
+    let status_b = child_b.wait();
     assert!(
         status_a.success(),
         "daemon A exit status: {status_a:?} (expected exit 0 after SIGTERM)"
