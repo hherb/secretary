@@ -8,8 +8,13 @@
 //! - a [`SyncCounter`] (records how many times the loop fired
 //!   `on_sync`).
 //!
-//! Debounce windows are kept short (~50 ms) so the suite stays
-//! under a second of real time.
+//! The wall-clock constants below are larger than the loop strictly
+//! needs (#123): a burst collapses only if no scheduling stall between
+//! two back-to-back loop iterations reaches the debounce window, and on
+//! a loaded shared CI runner a 50 ms stall is plausible. The suite pays
+//! a few seconds of real time for that. Do not loosen the assertions
+//! instead: that would weaken the trailing-edge debounce contract they
+//! pin.
 
 use std::collections::VecDeque;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,25 +25,34 @@ use crate::daemon::runtime::{compute_wait, run};
 use crate::daemon::{DaemonConfig, DEFAULT_SHUTDOWN_POLL_INTERVAL};
 use crate::watcher::WatcherEvent;
 
-/// Short debounce window used across daemon tests. Tuned to be
-/// comfortably larger than typical iteration overhead (sub-ms)
-/// while keeping the whole suite well under a second.
-const TEST_DEBOUNCE: Duration = Duration::from_millis(50);
+/// Debounce window for the tests that drive [`run`] against real
+/// wall-clock time. Far larger than typical iteration overhead
+/// (sub-ms), so CI scheduling jitter cannot let the window elapse
+/// between two scripted events (#123).
+const TEST_DEBOUNCE: Duration = Duration::from_millis(200);
 
 /// Short periodic-poll interval for the periodic-poll test.
 /// Picked at 2× `TEST_DEBOUNCE` so the test scenario reads
 /// cleanly: one debounce window of "did nothing" then one poll
 /// fire.
-const TEST_POLL_INTERVAL: Duration = Duration::from_millis(100);
+const TEST_POLL_INTERVAL: Duration = Duration::from_millis(400);
 
 /// Short shutdown-poll interval for tests. Keeps
-/// [`run_exits_when_shutdown_flag_flips_mid_loop`] under ~400 ms
+/// [`run_exits_when_shutdown_flag_flips_mid_loop`] under ~1.2 s
 /// instead of paying [`DEFAULT_SHUTDOWN_POLL_INTERVAL`] (1 s) per
 /// iteration. Deliberately set ≥ [`TEST_POLL_INTERVAL`] so the
 /// shutdown interval never fragments a scripted `None` slot that
 /// is meant to elapse the full periodic-poll interval — see the
 /// scripting model in [`ScriptedPoller`].
-const TEST_SHUTDOWN_INTERVAL: Duration = Duration::from_millis(200);
+const TEST_SHUTDOWN_INTERVAL: Duration = Duration::from_millis(600);
+
+/// Debounce window and poll interval for the pure [`compute_wait`]
+/// tests. Those pass `now` in and never sleep, so jitter cannot reach
+/// them; they keep their own values because their hand-computed
+/// expectations would otherwise depend on the wall-clock constants
+/// above.
+const PURE_DEBOUNCE: Duration = Duration::from_millis(50);
+const PURE_POLL_INTERVAL: Duration = Duration::from_millis(100);
 
 /// Sentinel that ends scripts in tests. The poller exhausting
 /// its script returns this so the loop exits deterministically.
@@ -116,7 +130,7 @@ fn compute_wait_returns_shutdown_interval_with_no_constraints() {
     let wait = compute_wait(
         now,
         None,
-        TEST_DEBOUNCE,
+        PURE_DEBOUNCE,
         None,
         DEFAULT_SHUTDOWN_POLL_INTERVAL,
     );
@@ -134,7 +148,7 @@ fn compute_wait_caps_at_remaining_debounce_window() {
     let wait = compute_wait(
         now,
         Some(pending),
-        TEST_DEBOUNCE,
+        PURE_DEBOUNCE,
         None,
         DEFAULT_SHUTDOWN_POLL_INTERVAL,
     );
@@ -157,7 +171,7 @@ fn compute_wait_returns_zero_when_debounce_elapsed() {
     let wait = compute_wait(
         now,
         Some(pending),
-        TEST_DEBOUNCE,
+        PURE_DEBOUNCE,
         None,
         DEFAULT_SHUTDOWN_POLL_INTERVAL,
     );
@@ -175,8 +189,8 @@ fn compute_wait_caps_at_remaining_poll_interval() {
     let wait = compute_wait(
         now,
         None,
-        TEST_DEBOUNCE,
-        Some((TEST_POLL_INTERVAL, last_poll)),
+        PURE_DEBOUNCE,
+        Some((PURE_POLL_INTERVAL, last_poll)),
         DEFAULT_SHUTDOWN_POLL_INTERVAL,
     );
     assert!(
@@ -196,8 +210,8 @@ fn compute_wait_picks_smallest_constraint() {
     let wait = compute_wait(
         now,
         Some(pending),
-        TEST_DEBOUNCE,
-        Some((TEST_POLL_INTERVAL, last_poll)),
+        PURE_DEBOUNCE,
+        Some((PURE_POLL_INTERVAL, last_poll)),
         DEFAULT_SHUTDOWN_POLL_INTERVAL,
     );
     assert!(
@@ -300,7 +314,7 @@ fn run_fires_periodic_poll_when_interval_elapses_without_events() {
     // One None to advance wall-clock past the poll interval, then
     // SCRIPT_END terminates the loop. The None's sleep is bounded
     // by `compute_wait`, which here returns at most
-    // TEST_POLL_INTERVAL (since shutdown_interval is much larger).
+    // TEST_POLL_INTERVAL (since shutdown_interval is larger).
     let mut poller = ScriptedPoller::new([None]);
     let config = DaemonConfig {
         debounce: TEST_DEBOUNCE,
@@ -324,7 +338,7 @@ fn run_exits_when_shutdown_flag_flips_mid_loop() {
     // TEST_SHUTDOWN_INTERVAL-bounded waits; the side thread flips
     // the flag during the first sleep. The loop catches it at the
     // top of the next iteration. Total wall-clock is bounded by
-    // 2× TEST_SHUTDOWN_INTERVAL (≈400 ms) — without the test
+    // 2× TEST_SHUTDOWN_INTERVAL (≈1.2 s) — without the test
     // override this would be 2 s.
     let mut poller = ScriptedPoller::new([None, None]);
     let config = DaemonConfig {
