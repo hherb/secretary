@@ -27,8 +27,8 @@ use crate::watcher::WatcherEvent;
 
 /// Debounce window for the tests that drive [`run`] against real
 /// wall-clock time. Far larger than typical iteration overhead
-/// (sub-ms), so CI scheduling jitter cannot let the window elapse
-/// between two scripted events (#123).
+/// (sub-ms), so only a stall of 200 ms or more under CI load could let
+/// the window elapse between two scripted events (#123).
 const TEST_DEBOUNCE: Duration = Duration::from_millis(200);
 
 /// Short periodic-poll interval for the periodic-poll test.
