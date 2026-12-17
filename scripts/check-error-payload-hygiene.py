@@ -889,10 +889,11 @@ the two are a DELIBERATE two-site register and must be edited together.
 Filing a new one means adding it here AND there.
 
 - #494  An `io::Error` minted from a runtime string at
-        `cli/src/daemon.rs:424`, in a tree no scan root covers. The shape
+        `cli/src/daemon/vault.rs` (`notify_start_to_sync_error`), in a
+        tree no scan root covers. The shape
         is `std::io::Error::other(err.to_string())` over a
         `notify::Error` — NOT a `format!`, as this line and CLAUDE.md's
-        twin both said until final review re-read it (`cli/src/daemon.rs`
+        twin both said until final review re-read it (`cli/src/daemon/`
         contains zero `format!`). The gap is the same either way: rule E3
         gates the io payload ARGUMENT, and nothing gates it out of root.
         Not reachable from the bridge today.

@@ -2873,12 +2873,14 @@ claiming more coverage than the code delivers:
   scoped to the enclosing `fn`. **#498 stays OPEN** for the structural fix (a
   closed `enum Context` / `enum ArgField`), which is the only thing that
   would make a leaked `&'static str` unrepresentable.
-- **The out-of-root `io::Error` mint.** `cli/src/daemon.rs:424` synthesizes
-  a `std::io::Error` from a runtime string in a tree no scan root covers.
-  The shape is `std::io::Error::other(err.to_string())` over a
-  `notify::Error` — **not a `format!`**, which is what this bullet and the
-  guard's own `#494` register both said until the final review re-read the
-  file (`cli/src/daemon.rs` contains zero `format!`). The gap is identical
+- **The out-of-root `io::Error` mint.** `cli/src/daemon/vault.rs`'s
+  `notify_start_to_sync_error` synthesizes a `std::io::Error` from a runtime
+  string in a tree no scan root covers (it was `cli/src/daemon.rs:424`
+  before #122 split that file). The shape is
+  `std::io::Error::other(err.to_string())` over a `notify::Error` — **not a
+  `format!`**, which is what this bullet and the guard's own `#494` register
+  both said until the final review re-read the file (`cli/src/daemon/`
+  contains zero `format!`). The gap is identical
   either way: E3 gates the io payload argument, and nothing gates it out of
   root. Not a live exposure — the bridge imports only
   `secretary_cli::{state, pipeline}`, never `daemon` — but tracked by
@@ -2898,7 +2900,7 @@ degraded a control to "something fired".
 
 **Open issues against this guard**, so the list above can be cross-checked
 against the tracker rather than trusted: **#494** (the out-of-root
-`cli/src/daemon.rs` `io::Error` mint), **#495** (`discovery.py` is two
+`cli/src/daemon/vault.rs` `io::Error` mint), **#495** (`discovery.py` is two
 unrelated parsers in one file), **#498** — its cheaper half landed in #500,
 its **structural half stays open** and must not be written as closed —
 **#499** (`E5` misses the macro-rename and `format_args!` spellings of
