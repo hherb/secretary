@@ -107,7 +107,10 @@ end your turn. Touch nothing else — no labels, no issues, no branches.
   it, remove its `loop:ready`/`loop:retry`/`loop:epic` label if present and
   proceed even if it has none — this is the one sanctioned exception to the
   "never touch issues without a `loop:*` label" hard rule.
-- Else: lowest-numbered open issue labeled `loop:ready`. If none and
+- Else: lowest-numbered open issue labeled `loop:ready`:
+  `gh issue list --state open --label "loop:ready" --limit 1000 --json number --jq 'map(.number) | min'`
+  (`gh` lists newest first, so a short limit hides the oldest issues; the
+  same goes for the label queries below). If none and
   `TECHDEBT_INCLUDE_EPICS=1`, lowest open `loop:epic`. If none at all —
   check `loop:retry`: lowest open `loop:retry` is eligible ONCE more.
   If still none, write outcome `dry` and stop.
@@ -162,16 +165,21 @@ write outcome `skipped`, stop.
 
 ```bash
 git worktree add .worktrees/loop-issue-<n> -b loop/<n>-<short-slug> origin/main
-cd .worktrees/loop-issue-<n>
-pwd && git branch --show-current   # CLAUDE.md working-directory discipline
+git -C <abs worktree path> branch --show-current   # CLAUDE.md working-directory discipline
 ```
 
-Every later command runs in this worktree — never `cargo`, `git commit` or
-`git push` from the main checkout. Shell state does not persist between Bash
-calls, so chain `cd <abs worktree path> && …` or use absolute paths.
+Every later command acts on this worktree, never on the main checkout. Do not
+rely on the shell's current directory; name the worktree in every command:
 
-```bash
-```
+- **NEVER put `cd` and `git` in the same Bash call.** The harness refuses
+  that shape whatever the allowlist says, and the denial stops the whole run
+  (#840). Write `git -C <abs worktree path> add …`, `… commit …`, `… diff …`.
+- Push by branch name, without `-C`: `git push -u origin loop/<n>-<short-slug>`
+  (branches are shared between worktrees, so this is right from any
+  directory). The force-push deny rules match the command's prefix, and
+  `git -C … push` would slip past them. Likewise pass
+  `--head loop/<n>-<short-slug>` to `gh pr create`.
+- Anything that is not git: `cd <abs worktree path> && cargo …`.
 
 ## Step 3 — plan
 
@@ -219,10 +227,10 @@ re-read the matching memo in `docs/manual/contributors/` first.
 ## Step 6 — pre-PR review
 
 Dispatch the `pr-review-toolkit:code-reviewer` agent on your working diff
-(`git diff origin/main...HEAD`). Fix every finding it confirms; re-run the
-local gate after fixes. A finding genuinely out of scope for this issue
-gets a follow-up GitHub issue instead (CLAUDE.md's "fix it or file it") — never drop it
-silently.
+(`git -C <abs worktree path> diff origin/main...HEAD`). Fix every finding it
+confirms; re-run the local gate after fixes. A finding genuinely out of scope
+for this issue gets a follow-up GitHub issue instead (CLAUDE.md's "fix it or
+file it") — never drop it silently.
 
 **Every issue YOU file carries `loop:agent-filed`** (see Step 7's rule).
 
@@ -316,8 +324,10 @@ silently.
 
 ## Step 9 — cleanup and report
 
+Run `cd <repo root>` as its own Bash call first (the shell may still be in
+the worktree you are about to delete), then:
+
 ```bash
-cd <repo root>
 git worktree remove .worktrees/loop-issue-<n> --force
 git branch -D loop/<n>-<short-slug> 2>/dev/null || true
 git push origin --delete "loop/<n>-<short-slug>" 2>/dev/null || true  # repo doesn't auto-delete merged heads

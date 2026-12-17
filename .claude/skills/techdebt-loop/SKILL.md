@@ -42,11 +42,13 @@ yourself (triage only, no launch).
 - **Inspect the head of the queue before launching unpinned.** The worker
   takes the LOWEST-numbered open `loop:ready` issue, and §2 triage never
   re-checks issues already labeled `loop:ready` — so a stale or mistaken
-  ready label sits at the front of the queue indefinitely:
+  ready label sits at the front of the queue indefinitely. Keep the high
+  `--limit`: `gh` lists newest first, so a short one hides exactly the
+  oldest issues, which are the head (#839):
 
   ```bash
-  gh issue list --state open --label "loop:ready" --limit 60 \
-    --json number,title --jq 'sort_by(.number) | .[] | "#\(.number)  \(.title[0:78])"'
+  gh issue list --state open --label "loop:ready" --limit 1000 \
+    --json number,title --jq 'sort_by(.number) | .[0:15][] | "#\(.number)  \(.title[0:78])"'
   ```
 
   Read the first few and sanity-check them yourself: is the blocker really
@@ -62,8 +64,10 @@ yourself (triage only, no launch).
 
 ## 2. Triage (design doc §5)
 
-Collect issues to classify: every OPEN issue with NO `loop:*` label, plus
-every `loop:blocked` issue (re-check whether its blocker has cleared).
+Collect issues to classify (list with `--limit 1000`): every OPEN issue with
+NO `loop:*` label other than `loop:agent-filed` (that one is provenance, not a
+classification), plus every `loop:blocked` issue (re-check whether its blocker
+has cleared).
 
 Classify in parallel: dispatch Explore subagents in batches of ~8 issues.
 Each subagent's prompt MUST state: "Read-only triage: do not run any
