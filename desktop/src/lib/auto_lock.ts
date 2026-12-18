@@ -7,8 +7,9 @@
 //
 // Why a free-standing module (not a Svelte action): the listener target
 // is `document`, not a Svelte-mounted element, so component lifecycle
-// isn't the natural binding point. App.svelte calls startActivityTracking
-// once at mount and the returned cleanup runs on unmount.
+// isn't the natural binding point. App.svelte's `$effect` calls
+// startActivityTracking each time the session becomes unlocked, and the
+// returned cleanup runs when it leaves that state (or on unmount).
 
 import { notifyActivity } from './ipc';
 import { autoLockNotice } from './stores';
@@ -72,11 +73,15 @@ function maybeNotify(): void {
 /// Install document-level mousemove + keydown listeners. Returns a cleanup
 /// function — call it on unmount to detach the listeners and clear any
 /// pending timeout. Calling startActivityTracking twice is safe: the
-/// previous installation is torn down first.
+/// previous installation is torn down first. Each install starts with
+/// fresh counters (#158): App.svelte installs once per unlocked session,
+/// so a prior session's failure count must not pre-arm the toast.
 export function startActivityTracking(): () => void {
   if (cleanup) {
     cleanup();
   }
+  lastNotifyMs = 0;
+  consecutiveNotifyFailures = 0;
   document.addEventListener('mousemove', maybeNotify, { passive: true });
   document.addEventListener('keydown', maybeNotify, { passive: true });
   const installed = () => {
