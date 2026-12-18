@@ -24,8 +24,10 @@ export const ACTIVITY_NOTIFY_MIN_INTERVAL_MS = 2_000;
 // After this many consecutive notifyActivity() rejections, surface a
 // `keep_alive_failing` toast so the user has some signal that the vault
 // may auto-lock unexpectedly. Two failures filters one-off transient
-// errors (e.g. the user clicked Lock between the debounce and the IPC)
-// without burying a sustained failure.
+// errors (e.g. a backend idle lock rejecting a notify before its
+// `vault-locked` event reaches the frontend) without burying a sustained
+// failure. A rejection after a manual lock is handled by the session
+// status check in recordNotifyOutcome, not by this threshold.
 const KEEP_ALIVE_FAILURE_NOTICE_THRESHOLD = 2;
 
 let lastNotifyMs = 0;
