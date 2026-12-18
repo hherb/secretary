@@ -48,7 +48,7 @@ core/tests/python/conformance_lib/         — DIRECTORY module (#593), the veri
                                              drivers and the registry `main()` iterates
 core/fuzz/           — `cargo-fuzz` harness, EXCLUDED from the workspace; nightly toolchain
 docs/                — normative specs (see "Spec is normative" below)
-docs/adr/            — architecture decision records, numbered 0001..0010
+docs/adr/            — architecture decision records, numbered 0001..0011
 ffi/secretary-ffi-bridge                        — the single source of FFI code truth (pure-safe Rust)
 ffi/secretary-ffi-py, ffi/secretary-ffi-uniffi  — PyO3 / uniffi (Swift + Kotlin) binding crates over the bridge
 desktop/             — Tauri 2 desktop client (Rust backend + Svelte/TypeScript frontend)

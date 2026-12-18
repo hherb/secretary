@@ -145,22 +145,24 @@ The user-facing application and the source code are *both* free of charge. Only 
 
 ## Project status
 
-The Rust core and vault format are complete and frozen for v1; the FFI bindings, sync orchestration and working apps for every target platform are built on top of it. Each row below is a one-line summary. [ROADMAP.md](ROADMAP.md) holds the per-slice detail and dates, and [docs/handoffs/](docs/handoffs/) the session-by-session history.
+The Rust core and vault format are complete and frozen for v1; the FFI bindings, sync orchestration and working desktop, macOS, iOS and Android apps are built on top of it. Each row below is a one-line summary. [ROADMAP.md](ROADMAP.md) holds the per-slice detail and dates, and [docs/handoffs/](docs/handoffs/) the session-by-session history.
 
 | Area | Status |
 |---|---|
 | **A — Rust core**: crypto design + on-disk format, primitives (NIST KAT-pinned), unlock, block + manifest formats, orchestrators, CRDT merge | ✅ Complete; format frozen for v1 |
-| Clean-room conformance (`conformance.py`, `golden_vault_001/`) + coverage-guided fuzzing with cross-language differential replay | ✅ Running in CI |
+| Clean-room conformance (`conformance.py`, `golden_vault_001/`) + cross-language differential replay | ✅ In CI, over the committed corpus |
+| Coverage-guided fuzzing of the seven wire-format decoders | ✅ Harness in place; campaigns run locally, findings promoted to committed regressions |
 | Hardening: side-channel review, memory-hygiene audit, threat-model and format-spec pass (Phase A.7) | ✅ Internal pass done |
 | 2026-07-02 pre-release security audit ([#349](https://github.com/hherb/secretary/issues/349)–[#370](https://github.com/hherb/secretary/issues/370)) | ✅ All 22 findings closed, including crash recovery via `repair_vault` ([#350](https://github.com/hherb/secretary/issues/350)) |
 | External cryptographic audit | 🚧 Pending |
 | **B — FFI bindings**: one shared bridge projected onto PyO3 (Python) and uniffi (Swift / Kotlin) — unlock, create, open, block read / save / share / trash / restore / purge, record edit, block CRUD, sync | ✅ Complete through B.6 v2 |
 | Per-device wrap slot for biometric unlock ([ADR 0009](docs/adr/0009-per-device-wrap-slot.md)) | ✅ Core + FFI |
-| **C — Sync orchestration**: folder watching, conflict detection and resolution, merge through the open session, `secretary-sync` CLI daemon | ✅ Through C.4 (cross-device convergence) |
-| **D — Desktop** (Tauri 2: macOS / Linux / Windows) | ✅ Browse, edit, block CRUD, sharing + contacts + revoke, sync with conflict resolution, trash / purge / retention, password and Touch ID write re-auth |
+| **C — Sync orchestration**: folder watching, conflict detection and resolution, merge through the open session, `secretary-sync` CLI daemon | 🚧 C.1, C.2 and C.4 (cross-device convergence) done; C.3 mobile adapters mostly shipped |
+| **D — Desktop** (Tauri 2; macOS + Linux, Windows not a primary target) | 🚧 D.1 features shipped, D.2 packaging open: browse, edit, block CRUD, sharing + contacts + revoke, sync with conflict resolution, trash / purge / retention, password and Touch ID write re-auth |
 | **D — Native macOS** (SwiftUI, [ADR 0011](docs/adr/0011-macos-native-swiftui.md)) | ✅ D.5.1–D.5.5; coexists with the Tauri macOS build until cutover |
 | **D — iOS** (SwiftUI) | ✅ Password / recovery / Face ID unlock, browse, record + block CRUD, create / import, sync, trash, settings |
 | **D — Android** (Jetpack Compose) | ✅ Same feature set, plus cloud-drive (SAF) vaults |
+| **D — Browser autofill** ([ADR 0010](docs/adr/0010-browser-autofill-native-messaging.md)) | 🚧 Native-messaging host and per-fill open shipped; origin matching in progress |
 
 A clean-room implementation in any language can be built from `docs/` alone. [core/tests/python/conformance.py](core/tests/python/conformance.py) proves it: a `uv run` script with no dependency on `secretary-core` that decrypts and verifies the `golden_vault_001/` reference vault, replays the cross-language merge and decoder KATs, and serves the fuzz harness's `--diff-replay` mode, all from the spec docs alone.
 
