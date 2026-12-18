@@ -6,7 +6,9 @@
 //! - `UnlockedSession::Drop` calls `manifest.wipe()` BEFORE `identity.wipe()`
 //!   so any signature material the manifest holds is gone before the
 //!   identity keys themselves are zeroized.
-//! - `unlock()` rejects with `AlreadyUnlocked` if a session is in progress.
+//! - `unlock()` rejects with `AlreadyUnlocked` if a session is in progress,
+//!   and so does `begin_unlock()` while another unlock's KDF is running
+//!   outside the session mutex (#144).
 //! - `notify_activity()` is a silent no-op when locked.
 //! - `with_unlocked<F>(f)` is the only path commands have to reach into
 //!   the unlocked state — borrows the manifest immutably, returns `f`'s
@@ -84,7 +86,19 @@ pub struct VaultSession {
     /// `inner` so it is reachable while locked (create/probe/unlock and their
     /// pickers all run locked). Cleared on `lock()`.
     approvals: PathApprovals,
+    /// #144: ticket of the password unlock whose KDF is running with the
+    /// session mutex released, if any. `lock()` clears it, cancelling that
+    /// attempt.
+    unlock_in_flight: Option<u64>,
+    /// Source of [`UnlockTicket`] values; never reused within a process, so a
+    /// ticket cancelled by `lock()` cannot match a later attempt's.
+    next_unlock_ticket: u64,
 }
+
+/// #144: proof that [`VaultSession::begin_unlock`] reserved the unlock slot.
+/// Opaque outside this module, so it cannot be forged.
+#[derive(Debug)]
+pub struct UnlockTicket(u64);
 
 impl VaultSession {
     /// Build a fresh locked session that will store per-vault device UUIDs
@@ -97,6 +111,8 @@ impl VaultSession {
             idle: IdleTracker::new(now_ms()),
             device_data_dir,
             approvals: PathApprovals::default(),
+            unlock_in_flight: None,
+            next_unlock_ticket: 0,
         }
     }
 
@@ -229,22 +245,72 @@ impl VaultSession {
     /// session is populated exactly as for an ordinary unlock. If that
     /// resolution fails after a reset, the baseline already holds the clock
     /// the user accepted, so a retry opens normally.
+    ///
+    /// This form runs `open` while `self` is borrowed, i.e. under the caller's
+    /// session mutex. The IPC commands instead split it into
+    /// [`Self::begin_unlock`] / [`Self::finish_unlock`] so the Argon2id KDF in
+    /// `open` runs with the mutex released (#144).
     pub fn unlock_with(
         &mut self,
         folder: &Path,
         open: impl FnOnce() -> Result<OpenVaultOutput, FfiVaultError>,
     ) -> Result<(), AppError> {
+        let ticket = self.begin_unlock()?;
+        self.finish_unlock(ticket, folder, open())
+    }
+
+    /// #144, stage 1 of a two-stage unlock: reserve the unlock slot. Rejects
+    /// with `AlreadyUnlocked` when a vault is unlocked OR another unlock is
+    /// already in flight, so overlapping unlocks are refused
+    /// deterministically. The caller then runs the open with the session
+    /// mutex released and hands its result to [`Self::finish_unlock`] — or,
+    /// on any exit that never reaches it, to [`Self::abandon_unlock`].
+    pub fn begin_unlock(&mut self) -> Result<UnlockTicket, AppError> {
+        if self.inner.is_some() || self.unlock_in_flight.is_some() {
+            return Err(AppError::AlreadyUnlocked);
+        }
+        self.next_unlock_ticket += 1;
+        self.unlock_in_flight = Some(self.next_unlock_ticket);
+        Ok(UnlockTicket(self.next_unlock_ticket))
+    }
+
+    /// #144, stage 2: release the slot and, if the open succeeded, populate
+    /// the session exactly as an ordinary unlock does. A ticket that is no
+    /// longer current — `lock()` ran while the KDF did — reports
+    /// `NotUnlocked` and drops `open`'s handles (the bridge wipes them on
+    /// drop): a lock that lands mid-unlock wins, as it did when the KDF held
+    /// the mutex and the lock simply waited for it.
+    pub fn finish_unlock(
+        &mut self,
+        ticket: UnlockTicket,
+        folder: &Path,
+        open: Result<OpenVaultOutput, FfiVaultError>,
+    ) -> Result<(), AppError> {
+        if self.unlock_in_flight != Some(ticket.0) {
+            return Err(AppError::NotUnlocked);
+        }
+        self.unlock_in_flight = None;
+        let output = open?;
+        // `repair` does not take the slot, so it can have installed a session
+        // while this attempt's KDF ran.
         if self.inner.is_some() {
             return Err(AppError::AlreadyUnlocked);
         }
-
-        let output = open()?;
         let vault_uuid_bytes = output.manifest.vault_uuid();
         let device_uuid =
             settings::load_or_create_device_uuid_in(&self.device_data_dir, &vault_uuid_bytes)?;
 
         self.populate_unlocked(output, device_uuid, folder);
         Ok(())
+    }
+
+    /// #144: release the slot `ticket` reserved, if it still holds it. A
+    /// no-op for a ticket already finished, or cancelled by `lock()`, so a
+    /// later attempt's reservation is never released by an earlier one.
+    pub fn abandon_unlock(&mut self, ticket: &UnlockTicket) {
+        if self.unlock_in_flight == Some(ticket.0) {
+            self.unlock_in_flight = None;
+        }
     }
 
     /// Attempt to repair a vault with crash residue (#350/#374), authenticating
@@ -416,10 +482,12 @@ impl VaultSession {
 
     /// Explicit lock — drops `inner`, triggering the `UnlockedSession` Drop
     /// chain (manifest.wipe → identity.wipe). Idempotent: locking an
-    /// already-locked session is a no-op.
+    /// already-locked session is a no-op. Also cancels an in-flight unlock
+    /// (#144), whose [`Self::finish_unlock`] then reports `NotUnlocked`.
     pub fn lock(&mut self) {
         self.inner = None;
         self.approvals.clear();
+        self.unlock_in_flight = None;
     }
 
     /// Persist new settings to the vault. Validates bounds via
@@ -554,6 +622,65 @@ mod tests {
     fn vault_uuid_is_none_while_locked() {
         let session = VaultSession::new(std::env::temp_dir());
         assert_eq!(session.vault_uuid(), None);
+    }
+
+    fn failed_open() -> Result<OpenVaultOutput, FfiVaultError> {
+        Err(FfiVaultError::WrongPasswordOrCorrupt)
+    }
+
+    /// #144: a second unlock cannot start while one is running its KDF
+    /// outside the mutex, and a finished attempt frees the slot.
+    #[test]
+    fn an_in_flight_unlock_rejects_an_overlapping_one_until_finished() {
+        let dir = tempdir().unwrap();
+        let mut session = VaultSession::new(std::env::temp_dir());
+        let ticket = session.begin_unlock().expect("first begin");
+        assert!(matches!(
+            session.begin_unlock(),
+            Err(AppError::AlreadyUnlocked)
+        ));
+        let err = session
+            .finish_unlock(ticket, dir.path(), failed_open())
+            .expect_err("failed open");
+        assert!(matches!(err, AppError::WrongPassword), "got {err:?}");
+        assert!(!session.is_unlocked());
+        session.begin_unlock().expect("slot freed after finish");
+    }
+
+    /// #144: `lock()` landing mid-KDF wins — the in-flight attempt is
+    /// cancelled and reports `NotUnlocked`, whatever its open produced.
+    #[test]
+    fn lock_cancels_an_in_flight_unlock() {
+        let dir = tempdir().unwrap();
+        let mut session = VaultSession::new(std::env::temp_dir());
+        let stale = session.begin_unlock().unwrap();
+        session.lock();
+        let fresh = session.begin_unlock().expect("lock freed the slot");
+        let err = session
+            .finish_unlock(stale, dir.path(), failed_open())
+            .expect_err("stale ticket");
+        assert!(matches!(err, AppError::NotUnlocked), "got {err:?}");
+        // The stale finish must not have released the newer attempt's slot.
+        assert!(matches!(
+            session.begin_unlock(),
+            Err(AppError::AlreadyUnlocked)
+        ));
+        session.abandon_unlock(&fresh);
+        session.begin_unlock().expect("abandon freed the slot");
+    }
+
+    /// #144: abandoning a stale ticket is a no-op on the current attempt.
+    #[test]
+    fn abandoning_a_stale_ticket_leaves_the_current_attempt_alone() {
+        let mut session = VaultSession::new(std::env::temp_dir());
+        let stale = session.begin_unlock().unwrap();
+        session.lock();
+        let _current = session.begin_unlock().unwrap();
+        session.abandon_unlock(&stale);
+        assert!(matches!(
+            session.begin_unlock(),
+            Err(AppError::AlreadyUnlocked)
+        ));
     }
 
     /// #277: `device_data_dir_clone()` returns the same directory the
