@@ -11,8 +11,9 @@
 // startActivityTracking each time the session becomes unlocked, and the
 // returned cleanup runs when it leaves that state (or on unmount).
 
+import { get } from 'svelte/store';
 import { notifyActivity } from './ipc';
-import { autoLockNotice } from './stores';
+import { autoLockNotice, sessionState } from './stores';
 
 // Must match Rust-side ACTIVITY_NOTIFY_MIN_INTERVAL_MS in
 // src-tauri/src/constants.rs. Changing one without the other breaks the
@@ -23,8 +24,10 @@ export const ACTIVITY_NOTIFY_MIN_INTERVAL_MS = 2_000;
 // After this many consecutive notifyActivity() rejections, surface a
 // `keep_alive_failing` toast so the user has some signal that the vault
 // may auto-lock unexpectedly. Two failures filters one-off transient
-// errors (e.g. the user clicked Lock between the debounce and the IPC)
-// without burying a sustained failure.
+// errors (e.g. a backend idle lock rejecting a notify before its
+// `vault-locked` event reaches the frontend) without burying a sustained
+// failure. A rejection after a manual lock is handled by the session
+// status check in recordNotifyOutcome, not by this threshold.
 const KEEP_ALIVE_FAILURE_NOTICE_THRESHOLD = 2;
 
 let lastNotifyMs = 0;
@@ -46,7 +49,13 @@ function recordNotifyOutcome(promise: Promise<void>): void {
         `notifyActivity failed (consecutive=${consecutiveNotifyFailures})`,
         e
       );
-      if (consecutiveNotifyFailures >= KEEP_ALIVE_FAILURE_NOTICE_THRESHOLD) {
+      // A rejection once the session has left `unlocked` (a lock in flight
+      // or done) is the expected lock-boundary failure, not a keep-alive
+      // problem: the toast would land on the Unlock screen (#159).
+      if (
+        consecutiveNotifyFailures >= KEEP_ALIVE_FAILURE_NOTICE_THRESHOLD &&
+        get(sessionState).status === 'unlocked'
+      ) {
         autoLockNotice.set({ reason: 'keep_alive_failing', at: Date.now() });
       }
     }

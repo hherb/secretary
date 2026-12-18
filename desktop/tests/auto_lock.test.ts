@@ -14,13 +14,51 @@ import {
   _resetActivityTrackingForTest,
   ACTIVITY_NOTIFY_MIN_INTERVAL_MS
 } from '../src/lib/auto_lock';
-import { autoLockNotice } from '../src/lib/stores';
+import {
+  autoLockNotice,
+  beginLock,
+  beginUnlock,
+  unlockSucceeded,
+  vaultLocked,
+  _resetSessionStateForTest
+} from '../src/lib/stores';
+import type { ManifestDto, SettingsDto } from '../src/lib/ipc';
+
+const MANIFEST: ManifestDto = {
+  vaultUuidHex: 'aa',
+  ownerUserUuidHex: 'bb',
+  blockCount: 0,
+  blockSummaries: [],
+  warnings: []
+};
+const SETTINGS: SettingsDto = {
+  autoLockTimeoutMs: 600_000,
+  requirePasswordBeforeEdits: false,
+  reauthGraceWindowMs: 120_000,
+  retentionWindowMs: 7_776_000_000
+};
+
+// Two leading-edge notifies, each past the debounce window, with the
+// rejected promises flushed after each.
+async function twoNotifies(): Promise<void> {
+  document.dispatchEvent(new MouseEvent('mousemove'));
+  await Promise.resolve();
+  await Promise.resolve();
+  await vi.advanceTimersByTimeAsync(ACTIVITY_NOTIFY_MIN_INTERVAL_MS + 1);
+  document.dispatchEvent(new MouseEvent('mousemove'));
+  await Promise.resolve();
+  await Promise.resolve();
+}
 
 beforeEach(() => {
   vi.useFakeTimers();
   notifyActivityMock.mockReset();
   notifyActivityMock.mockResolvedValue(undefined);
   _resetActivityTrackingForTest();
+  // Tracking only runs while unlocked (App.svelte), so that is the baseline.
+  _resetSessionStateForTest();
+  beginUnlock();
+  unlockSucceeded(MANIFEST, SETTINGS);
   autoLockNotice.set(null);
   // Suppress the warn breadcrumb from the failure path; tests that
   // assert on it re-spy with their own implementation.
@@ -188,6 +226,24 @@ describe('notifyActivity failure handling', () => {
     await Promise.resolve();
     await Promise.resolve();
 
+    expect(get(autoLockNotice)).toBeNull();
+  });
+
+  it('rejections after a manual lock do not raise the toast (#159)', async () => {
+    notifyActivityMock.mockRejectedValue(new Error('NotUnlocked'));
+    startActivityTracking();
+    vaultLocked('manual');
+    await twoNotifies();
+    expect(notifyActivityMock).toHaveBeenCalledTimes(2);
+    expect(get(autoLockNotice)).toBeNull();
+  });
+
+  it('rejections while a lock is in flight do not raise the toast (#159)', async () => {
+    notifyActivityMock.mockRejectedValue(new Error('NotUnlocked'));
+    startActivityTracking();
+    beginLock();
+    await twoNotifies();
+    expect(notifyActivityMock).toHaveBeenCalledTimes(2);
     expect(get(autoLockNotice)).toBeNull();
   });
 });
