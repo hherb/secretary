@@ -8,9 +8,21 @@ import SecretaryVaultAccessUI
 /// persisted `VaultLocation` so the host can route to the unlock screen
 /// (re-enter password — desktop D.1.3 parity, no auto-open).
 struct CreateVaultWizardView: View {
-    @ObservedObject var viewModel: VaultProvisioningViewModel
+    /// `@StateObject`, not `@ObservedObject` (#224): `RootView` re-evaluates its
+    /// `body` on every `scenePhase` change, and an inline-built observed model
+    /// would be rebuilt each time, losing the wizard step and the recovery
+    /// phrase. Built once per entry into `.create`, so a fresh entry is clean.
+    @StateObject private var viewModel: VaultProvisioningViewModel
     let onCreated: (VaultLocation) -> Void
     let onCancel: () -> Void
+
+    init(viewModel: @autoclosure @escaping () -> VaultProvisioningViewModel,
+         onCreated: @escaping (VaultLocation) -> Void,
+         onCancel: @escaping () -> Void) {
+        self._viewModel = StateObject(wrappedValue: viewModel())
+        self.onCreated = onCreated
+        self.onCancel = onCancel
+    }
 
     @State private var pickingParent = false
     @State private var parentURL: URL?
