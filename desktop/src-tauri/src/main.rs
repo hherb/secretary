@@ -6,8 +6,10 @@
 //! `tests/*.rs` can reach them. Task 4 wired the [`commands`] surface
 //! into the Tauri `invoke_handler`; Task 5 adds the auto-lock timer
 //! thread, spawned between `Builder::build` and `App::run`. A startup
-//! failure is logged as one structured `error!` line and exits non-zero
-//! (#133); nothing on the startup path panics.
+//! failure up to `App::run` is logged as one structured `error!` line and
+//! exits non-zero (#133). Not covered: Tauri creates the config-declared
+//! window inside `App::run` (its private setup, at the `Ready` event) and
+//! panics if that fails, so a window/webview creation failure still panics.
 
 // Hide the console window on Windows in release builds. Cosmetic for D.1.1
 // but the macro is canonical Tauri practice — keep it from day one.
@@ -73,8 +75,9 @@ enum StartupError {
     /// directory, so the per-vault device-UUID files have nowhere to live.
     #[error("the platform reports no persistent data directory (dirs::data_dir() is None)")]
     NoDataDir,
-    /// Tauri could not build the application (bad config, webview runtime
-    /// missing, window creation failed, ...).
+    /// `Builder::build` failed (runtime/event-loop creation, plugin or
+    /// resource init, ...). Window creation is NOT among them: Tauri does
+    /// that later, inside `App::run`, where a failure panics.
     #[error("could not build the Tauri application: {0}")]
     Tauri(#[from] tauri::Error),
     /// The OS refused the auto-lock timer thread. Fail closed: the app never
