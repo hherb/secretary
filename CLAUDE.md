@@ -48,11 +48,15 @@ core/tests/python/conformance_lib/         — DIRECTORY module (#593), the veri
                                              drivers and the registry `main()` iterates
 core/fuzz/           — `cargo-fuzz` harness, EXCLUDED from the workspace; nightly toolchain
 docs/                — normative specs (see "Spec is normative" below)
-docs/adr/            — architecture decision records, numbered 0001..0010
+docs/adr/            — architecture decision records, numbered 0001..0011
+docs/manual/         — informal companions: user-guide/ (end users), primer/ (crypto primer),
+                       contributors/ (audit memos + wire contracts); docs/handoffs/ holds per-session handoffs
+cli/                 — crate `secretary-cli`, binary `secretary-sync`: the headless sync CLI (C.2; `once` / `run`)
+browser/             — D.4 browser autofill: `secretary-browser-host` native-messaging host + MV3 extension
 ffi/secretary-ffi-bridge                        — the single source of FFI code truth (pure-safe Rust)
 ffi/secretary-ffi-py, ffi/secretary-ffi-uniffi  — PyO3 / uniffi (Swift + Kotlin) binding crates over the bridge
 desktop/             — Tauri 2 desktop client (Rust backend + Svelte/TypeScript frontend)
-ios/                 — native SwiftUI app + Swift packages (SecretaryKit / SecretaryVaultAccess / SecretaryDeviceUnlock)
+ios/                 — native SwiftUI iOS app + native macOS app (SecretaryMacApp, D.5) + Swift packages (SecretaryKit / SecretaryVaultAccess / SecretaryDeviceUnlock)
 android/             — native Jetpack Compose app + Gradle modules (:app, :kit, :vault-access, :sync-ui, :browse-ui)
 test-utils/          — dev-only crate `secretary-test-utils`: THE canonical `copy_dir_recursive` /
                        `copy_dir_to_tempdir` / `core_test_data_dir` / `golden_vault_001_password` (#90) —
