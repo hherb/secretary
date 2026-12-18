@@ -1077,6 +1077,12 @@ t_assert_eq "no fenced block in the worker skill changes directory" "" \
 t_assert_eq "both skills list the ready queue with --limit 1000" "2" \
   "$(cat "$SKILLS_DIR/techdebt-loop/SKILL.md" "$SKILLS_DIR/techdebt-next/SKILL.md" \
      | grep -c 'gh issue list --state open --label "loop:ready" --limit 1000 ')"
+# #133's run: a python3 heredoc edit was denied, and a leftover local branch
+# would make the adopting worker's `worktree add -b` fail.
+t_assert_eq "worker hard rules forbid script edits" "1" \
+  "$(grep -c '^- Edit files ONLY with the Edit and Write tools' "$SKILLS_DIR/techdebt-next/SKILL.md")"
+t_assert_eq "worker recovery deletes the leftover local branch" "1" \
+  "$(grep -c 'git branch -D <that branch>' "$SKILLS_DIR/techdebt-next/SKILL.md")"
 t_teardown
 
 t_summary
