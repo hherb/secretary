@@ -167,4 +167,38 @@ describe('notifyActivity failure handling', () => {
 
     expect(get(autoLockNotice)).toBeNull();
   });
+
+  it('a fresh install starts with a zero failure counter (#158)', async () => {
+    // Session 1: one failure, then lock (stop).
+    notifyActivityMock.mockRejectedValueOnce(new Error('transient'));
+    const stop = startActivityTracking();
+    document.dispatchEvent(new MouseEvent('mousemove'));
+    await Promise.resolve();
+    await Promise.resolve();
+    stop();
+    // Past the debounce window, so this pins the counter alone (the
+    // lastNotifyMs reset is pinned separately under 'install boundary').
+    await vi.advanceTimersByTimeAsync(ACTIVITY_NOTIFY_MIN_INTERVAL_MS + 1);
+
+    // Session 2 (unlock → start): its first single failure must not
+    // inherit session 1's count and raise the threshold-2 toast.
+    notifyActivityMock.mockRejectedValueOnce(new Error('transient2'));
+    startActivityTracking();
+    document.dispatchEvent(new MouseEvent('mousemove'));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(get(autoLockNotice)).toBeNull();
+  });
+});
+
+describe('install boundary', () => {
+  it('first event of a fresh install notifies immediately even inside the prior debounce window (#158)', () => {
+    const stop = startActivityTracking();
+    document.dispatchEvent(new MouseEvent('mousemove'));
+    stop();
+    startActivityTracking();
+    document.dispatchEvent(new MouseEvent('mousemove'));
+    expect(notifyActivityMock).toHaveBeenCalledTimes(2);
+  });
 });
