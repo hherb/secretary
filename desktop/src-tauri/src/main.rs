@@ -5,12 +5,15 @@
 //! library crate ([`secretary_desktop`]) so integration tests in
 //! `tests/*.rs` can reach them. Task 4 wired the [`commands`] surface
 //! into the Tauri `invoke_handler`; Task 5 adds the auto-lock timer
-//! thread spawned from `Builder::setup`.
+//! thread, spawned between `Builder::build` and `App::run`. A startup
+//! failure is logged as one structured `error!` line and exits non-zero
+//! (#133); nothing on the startup path panics.
 
 // Hide the console window on Windows in release builds. Cosmetic for D.1.1
 // but the macro is canonical Tauri practice — keep it from day one.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use std::process::ExitCode;
 use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
@@ -62,7 +65,25 @@ fn navigation_guard_plugin<R: tauri::Runtime>() -> tauri::plugin::TauriPlugin<R>
         .build()
 }
 
-fn main() {
+/// Why the desktop app could not start. Every variant is fatal: [`main`] logs
+/// it as one structured `error!` line and exits non-zero instead of panicking.
+#[derive(Debug, thiserror::Error)]
+enum StartupError {
+    /// `dirs::data_dir()` returned `None`: no persistent per-user data
+    /// directory, so the per-vault device-UUID files have nowhere to live.
+    #[error("the platform reports no persistent data directory (dirs::data_dir() is None)")]
+    NoDataDir,
+    /// Tauri could not build the application (bad config, webview runtime
+    /// missing, window creation failed, ...).
+    #[error("could not build the Tauri application: {0}")]
+    Tauri(#[from] tauri::Error),
+    /// The OS refused the auto-lock timer thread. Fail closed: the app never
+    /// runs without it.
+    #[error("could not spawn the auto-lock timer thread: {0}")]
+    TimerThread(#[source] std::io::Error),
+}
+
+fn main() -> ExitCode {
     // Init `tracing` subscriber for structured logs on stderr. Developer-
     // facing `detail` fields stripped from `AppError` at the IPC seam are
     // still logged at `warn` level here so they're visible to whoever is
@@ -76,22 +97,34 @@ fn main() {
         .with_writer(std::io::stderr)
         .init();
 
+    exit_code(start())
+}
+
+/// Map the outcome of [`start`] to the process exit code, logging a failure
+/// as one structured `error!` line. Split out so a test can drive it under a
+/// capturing subscriber.
+fn exit_code(outcome: Result<(), StartupError>) -> ExitCode {
+    match outcome {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            tracing::error!(error = %e, "secretary-desktop failed to start");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Build the Tauri app, spawn the auto-lock timer and run the event loop.
+/// Returns only once the app exits (or failed to start).
+fn start() -> Result<(), StartupError> {
     // Resolve the platform-canonical data directory once at startup.
     // `dirs::data_dir()` returns `~/Library/Application Support` on macOS,
     // `~/.local/share` on Linux, `%APPDATA%` on Windows. The per-vault
     // device-UUID files land under `<data_dir>/secretary-desktop/devices/`
     // (see [`secretary_desktop::settings::load_or_create_device_uuid_in`]).
-    //
-    // Panicking here is appropriate: every platform we ship on (macOS,
-    // Linux, Windows) returns `Some` for `data_dir()`; a `None` would
-    // mean the user is running on an unsupported / broken platform where
-    // no amount of degraded behaviour would be helpful.
-    let device_data_dir = dirs::data_dir().expect(
-        "platform data_dir() must return Some on macOS/Linux/Windows; \
-         secretary-desktop cannot run without a persistent data directory",
-    );
+    // Every platform we ship on returns `Some`; a `None` is fatal.
+    let device_data_dir = dirs::data_dir().ok_or(StartupError::NoDataDir)?;
 
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         // SECURITY (DT-1): pin webview navigation to the app's own origin.
         // Tauri 2 allows navigation to any URL by default and the CSP's
         // `connect-src`/`form-action` do not govern top-level navigation, so
@@ -168,33 +201,36 @@ fn main() {
             retention::purge_block,
             retention::empty_trash,
         ])
-        .setup(|app| {
-            // Spawn the auto-lock timer thread. It lives for the lifetime of
-            // the process — the OS reclaims it on exit. No graceful join:
-            // the thread sleeps between ticks and the body is pure (no
-            // external resource that would leak), so abrupt termination
-            // is fine for the D.1.1 walking skeleton.
-            //
-            // The `AppHandle` is `Clone` and cheap; it carries the state
-            // manager so the thread can fetch the `Mutex<VaultSession>`
-            // each tick.
-            let app_handle = app.handle().clone();
-            thread::Builder::new()
-                .name("secretary-auto-lock-timer".to_string())
-                .spawn(move || auto_lock_timer_loop(app_handle))
-                .expect("OS must allow spawning the auto-lock timer thread");
-            Ok(())
-        })
-        .run(tauri::generate_context!())
-        .expect("error while running Secretary tauri application");
+        .build(tauri::generate_context!())?;
+
+    // Spawn the auto-lock timer thread. It lives for the lifetime of the
+    // process — the OS reclaims it on exit. No graceful join: the thread
+    // sleeps between ticks and the body is pure (no external resource that
+    // would leak), so abrupt termination is fine.
+    //
+    // Spawned here, after `build` and before `run`, rather than in a
+    // `Builder::setup` closure: Tauri panics when `setup` returns `Err`
+    // ("Failed to setup app"), so a failure there could not be returned.
+    // `manage()` registered the session state during `build`, so the thread
+    // can already fetch the `Mutex<VaultSession>`; it sleeps a full tick
+    // before its first access anyway. `Builder::run` is exactly
+    // `build(..)?.run(|_, _| {})`, so nothing else moves.
+    let app_handle = app.handle().clone();
+    thread::Builder::new()
+        .name("secretary-auto-lock-timer".to_string())
+        .spawn(move || auto_lock_timer_loop(app_handle))
+        .map_err(StartupError::TimerThread)?;
+
+    app.run(|_, _| {});
+    Ok(())
 }
 
 /// OS thread that drives [`tick`] on a fixed interval. On
 /// [`TickOutcome::AutoLocked`] emits the `vault-locked` Tauri event with
 /// `{ "reason": "auto" }` so the frontend can render its toast.
 ///
-/// Pulled out as a free function so the `setup` closure stays terse and the
-/// loop body is easy to read top-down.
+/// Pulled out as a free function so [`start`] stays terse and the loop body
+/// is easy to read top-down.
 fn auto_lock_timer_loop(app: tauri::AppHandle) {
     let tick_interval = Duration::from_millis(AUTO_LOCK_TICK_MS);
     // One-shot latch: a poisoned session mutex stays poisoned for the life of
@@ -256,5 +292,82 @@ fn emit_vault_locked(app: &tauri::AppHandle, on_failure: &str) {
             outcome = on_failure,
             "failed to emit vault-locked event"
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io;
+    use std::sync::{Arc, Mutex};
+
+    /// A `tracing` writer appending into a shared buffer, so a test can read
+    /// the line the startup-failure path logged (same shape as the CLI's).
+    #[derive(Clone)]
+    struct CaptureWriter(Arc<Mutex<Vec<u8>>>);
+
+    impl io::Write for CaptureWriter {
+        fn write(&mut self, buf: &[u8]) -> io::Result<usize> {
+            self.0
+                .lock()
+                .expect("capture buffer poisoned")
+                .extend_from_slice(buf);
+            Ok(buf.len())
+        }
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for CaptureWriter {
+        type Writer = CaptureWriter;
+        fn make_writer(&'a self) -> Self::Writer {
+            self.clone()
+        }
+    }
+
+    /// Run [`exit_code`] under a capturing subscriber; returns the code's
+    /// `Debug` form (`ExitCode` has no `PartialEq`) and the log text.
+    fn capture(outcome: Result<(), StartupError>) -> (String, String) {
+        let buf = Arc::new(Mutex::new(Vec::new()));
+        let subscriber = tracing_subscriber::fmt()
+            .with_writer(CaptureWriter(buf.clone()))
+            .with_ansi(false)
+            .without_time()
+            .finish();
+        let code = tracing::subscriber::with_default(subscriber, || exit_code(outcome));
+        let text = String::from_utf8(buf.lock().expect("capture buffer poisoned").clone())
+            .expect("log output is valid UTF-8");
+        (format!("{code:?}"), text)
+    }
+
+    #[test]
+    fn a_startup_failure_is_logged_and_exits_non_zero() {
+        let (code, logs) = capture(Err(StartupError::NoDataDir));
+        assert_eq!(code, format!("{:?}", ExitCode::FAILURE));
+        assert_ne!(code, format!("{:?}", ExitCode::SUCCESS));
+        assert_eq!(logs.lines().count(), 1, "one structured line: {logs:?}");
+        assert!(logs.contains("ERROR"), "{logs:?}");
+        assert!(logs.contains("failed to start"), "{logs:?}");
+        assert!(
+            logs.contains(&StartupError::NoDataDir.to_string()),
+            "the line must carry the error text: {logs:?}"
+        );
+    }
+
+    #[test]
+    fn a_source_error_is_carried_into_the_log_line() {
+        let source = io::Error::other("thread quota exhausted");
+        let (code, logs) = capture(Err(StartupError::TimerThread(source)));
+        assert_eq!(code, format!("{:?}", ExitCode::FAILURE));
+        assert!(logs.contains("auto-lock timer"), "{logs:?}");
+        assert!(logs.contains("thread quota exhausted"), "{logs:?}");
+    }
+
+    #[test]
+    fn a_clean_run_exits_zero_and_logs_nothing() {
+        let (code, logs) = capture(Ok(()));
+        assert_eq!(code, format!("{:?}", ExitCode::SUCCESS));
+        assert!(logs.is_empty(), "{logs:?}");
     }
 }
