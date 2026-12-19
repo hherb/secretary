@@ -225,9 +225,12 @@ re-read the matching memo in `docs/manual/contributors/` first.
   `bash ffi/secretary-ffi-uniffi/tests/kotlin/run_conformance.sh`;
   `ios/SecretaryDeviceUnlock/` or `ios/SecretaryVaultAccess/` →
   `cd <abs worktree path>/ios/<package> && swift test` (the FFI-free
-  packages CI's `ios host` job tests). SecretaryKit, the iOS app and
-  Android host tests are left to CI (their required contexts gate the
-  merge).
+  packages CI's `ios host` job tests); `ios/SecretaryApp/` →
+  `cd <abs worktree path> && bash ios/scripts/build-app.sh` (the iOS app
+  compile proof: CI's `macos-host` job runs it but is not a required
+  check, so auto-merge does not wait for it; the first run builds the
+  xcframework and takes several minutes, in the foreground). SecretaryKit
+  and Android host tests are left to CI.
 - A workflow file touched: `actionlint`.
 
 ## Step 6 — pre-PR review
