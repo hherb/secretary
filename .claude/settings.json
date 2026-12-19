@@ -8,6 +8,7 @@
       "Bash(pnpm:*)",
       "Bash(swift build:*)",
       "Bash(swift test:*)",
+      "Bash(bash ios/scripts/build-app.sh:*)",
       "Bash(jq:*)",
       "Bash(shellcheck:*)",
       "Bash(actionlint:*)",

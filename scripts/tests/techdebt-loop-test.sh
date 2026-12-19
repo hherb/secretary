@@ -1083,6 +1083,10 @@ t_assert_eq "worker hard rules forbid script edits" "1" \
   "$(grep -c '^- Edit files ONLY with the Edit and Write tools' "$SKILLS_DIR/techdebt-next/SKILL.md")"
 t_assert_eq "worker recovery deletes the leftover local branch" "1" \
   "$(grep -c 'git branch -D <that branch>' "$SKILLS_DIR/techdebt-next/SKILL.md")"
+# #234's run: an iOS app change needs a local compile proof, since the
+# macos-host job that builds the app is not a required check.
+t_assert_eq "worker compiles iOS app changes with build-app.sh" "1" \
+  "$(grep -c 'cd <abs worktree path> && bash ios/scripts/build-app.sh' "$SKILLS_DIR/techdebt-next/SKILL.md")"
 t_teardown
 
 t_summary
