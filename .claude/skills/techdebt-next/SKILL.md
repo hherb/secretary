@@ -222,7 +222,10 @@ re-read the matching memo in `docs/manual/contributors/` first.
   `pnpm --dir desktop test`, `pnpm --dir desktop svelte-check`,
   `pnpm --dir desktop lint`; a uniffi/FFI signature →
   `bash ffi/secretary-ffi-uniffi/tests/swift/run_conformance.sh` and
-  `bash ffi/secretary-ffi-uniffi/tests/kotlin/run_conformance.sh`. iOS and
+  `bash ffi/secretary-ffi-uniffi/tests/kotlin/run_conformance.sh`;
+  `ios/SecretaryDeviceUnlock/` or `ios/SecretaryVaultAccess/` →
+  `cd <abs worktree path>/ios/<package> && swift test` (the FFI-free
+  packages CI's `ios host` job tests). SecretaryKit, the iOS app and
   Android host tests are left to CI (their required contexts gate the
   merge).
 - A workflow file touched: `actionlint`.
