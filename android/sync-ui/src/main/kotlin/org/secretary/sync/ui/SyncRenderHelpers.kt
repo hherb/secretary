@@ -24,7 +24,7 @@ private const val DAY_MS = 24 * HOUR_MS
 private const val JUST_NOW_CUTOFF_MS = MINUTE_MS
 
 /** How often the badge re-reads the clock: the minute-granularity label is at most 30 s stale. */
-const val SYNC_BADGE_TICK_MS = 30_000L
+private const val SYNC_BADGE_TICK_MS = 30_000L
 
 // ---------------------------------------------------------------------------
 // Clock ticker
