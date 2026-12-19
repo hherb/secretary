@@ -4,13 +4,21 @@ import SecretaryVaultAccess
 
 /// Toolbar badge rendering `SyncBadgeState`. Tapping (when not syncing) starts an
 /// interactive sync. The "synced … ago" label is computed from the state's epoch
-/// millis against `nowMs` supplied by the parent.
+/// millis against the time a `TimelineView` supplies, so it moves forward on its
+/// own between syncs (#234). A `nowMs` the parent sampled at render time stayed
+/// frozen until some unrelated `@Published` change re-rendered the badge.
 struct SyncBadgeView: View {
     let state: SyncBadgeState
-    let nowMs: UInt64
     let onTap: () -> Void
 
     var body: some View {
+        // 30 s keeps the minute-granularity label at most half a minute stale.
+        TimelineView(.periodic(from: .now, by: 30)) { context in
+            badge(nowMs: UInt64(context.date.timeIntervalSince1970 * 1_000))
+        }
+    }
+
+    private func badge(nowMs: UInt64) -> some View {
         Button(action: onTap) {
             switch state {
             case .syncing:
