@@ -6,6 +6,9 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.ui.graphics.vector.ImageVector
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
 import org.secretary.sync.SyncBadgeState
 import org.secretary.sync.VaultSyncError
 
@@ -20,6 +23,28 @@ private const val DAY_MS = 24 * HOUR_MS
 /** Under this threshold the elapsed time reads as "just now". */
 private const val JUST_NOW_CUTOFF_MS = MINUTE_MS
 
+/** How often the badge re-reads the clock: the minute-granularity label is at most 30 s stale. */
+const val SYNC_BADGE_TICK_MS = 30_000L
+
+// ---------------------------------------------------------------------------
+// Clock ticker
+// ---------------------------------------------------------------------------
+
+/**
+ * Emits [clock] immediately, then again every [periodMs]. [SyncScreen] collects it so the
+ * relative "synced N ago" label advances while the screen sits idle (#246); without it the
+ * label froze at whatever `nowMs` the last unrelated recomposition happened to sample.
+ */
+fun nowMsTicks(
+    periodMs: Long = SYNC_BADGE_TICK_MS,
+    clock: () -> ULong = { System.currentTimeMillis().toULong() },
+): Flow<ULong> = flow {
+    while (true) {
+        emit(clock())
+        delay(periodMs)
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Label helpers
 // ---------------------------------------------------------------------------
@@ -28,9 +53,9 @@ private const val JUST_NOW_CUTOFF_MS = MINUTE_MS
  * Returns a human-readable relative-time string for a sync that completed at [sinceMs]
  * epoch millis, evaluated at [nowMs] epoch millis.
  *
- * This function is **pure** — it never reads the real clock. The caller is responsible for
- * supplying `nowMs` (e.g. `System.currentTimeMillis().toULong()`) at render time, which
- * makes the output trivially testable on the JVM host without an emulator.
+ * This function is **pure** — it never reads the real clock. The caller supplies `nowMs`
+ * (in the app, the latest [nowMsTicks] value), which makes the output trivially testable
+ * on the JVM host without an emulator.
  *
  * A [sinceMs] ahead of [nowMs] (clock skew) clamps to "just now".
  */
@@ -48,8 +73,7 @@ fun relativeSyncedLabel(sinceMs: ULong, nowMs: ULong): String {
 /**
  * Returns the display label for a [SyncBadgeState], evaluated at [nowMs] epoch millis.
  *
- * This function is **pure** — it never reads the real clock. Supply
- * `System.currentTimeMillis().toULong()` at the call site.
+ * This function is **pure** — it never reads the real clock; the caller supplies [nowMs].
  */
 fun badgeLabel(state: SyncBadgeState, nowMs: ULong): String = when (state) {
     SyncBadgeState.NeverSynced -> "Never synced"
