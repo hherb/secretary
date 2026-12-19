@@ -6,6 +6,8 @@
       "Bash(cargo:*)",
       "Bash(uv:*)",
       "Bash(pnpm:*)",
+      "Bash(swift build:*)",
+      "Bash(swift test:*)",
       "Bash(jq:*)",
       "Bash(shellcheck:*)",
       "Bash(actionlint:*)",
