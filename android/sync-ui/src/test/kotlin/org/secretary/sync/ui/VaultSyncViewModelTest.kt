@@ -15,6 +15,9 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.secretary.sync.FakeSyncMonitorHook
+import org.secretary.sync.FakeWallClock
+import org.secretary.sync.ScriptedSyncPort
 import org.secretary.sync.SyncBadgeState
 import org.secretary.sync.SyncCoordinator
 import org.secretary.sync.SyncOutcome
@@ -33,7 +36,7 @@ class VaultSyncViewModelTest {
     private fun viewModel(outcome: SyncOutcome): VaultSyncViewModel {
         val port = ScriptedSyncPort(outcome)
         val coordinator = SyncCoordinator(port, stateDir = "s")
-        val model = VaultSyncModel(coordinator, ZeroWallClock(), NoopMonitorHook, vaultUuid = null, gate = NoopReauthGate)
+        val model = VaultSyncModel(coordinator, FakeWallClock(), FakeSyncMonitorHook(), vaultUuid = null, gate = NoopReauthGate)
         return VaultSyncViewModel(model)
     }
 
@@ -41,7 +44,7 @@ class VaultSyncViewModelTest {
     fun beginInteractiveSync_runsOnePassAndForwardsBadge() = runTest(dispatcher) {
         val port = ScriptedSyncPort(SyncOutcome.MergedClean)
         val coordinator = SyncCoordinator(port, stateDir = "s")
-        val model = VaultSyncModel(coordinator, ZeroWallClock(), NoopMonitorHook, vaultUuid = null, gate = NoopReauthGate)
+        val model = VaultSyncModel(coordinator, FakeWallClock(), FakeSyncMonitorHook(), vaultUuid = null, gate = NoopReauthGate)
         val vm = VaultSyncViewModel(model)
 
         vm.beginInteractiveSync()
@@ -64,7 +67,7 @@ class VaultSyncViewModelTest {
         )
         val port = ScriptedSyncPort(syncOutcome = conflict, commitOutcome = SyncOutcome.MergedClean)
         val coordinator = SyncCoordinator(port, stateDir = "s")
-        val model = VaultSyncModel(coordinator, ZeroWallClock(), NoopMonitorHook, vaultUuid = null, gate = NoopReauthGate)
+        val model = VaultSyncModel(coordinator, FakeWallClock(), FakeSyncMonitorHook(), vaultUuid = null, gate = NoopReauthGate)
         val vm = VaultSyncViewModel(model)
 
         vm.beginInteractiveSync()

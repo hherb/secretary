@@ -1,22 +1,19 @@
-package org.secretary.sync.ui
+package org.secretary.sync
 
-import org.secretary.sync.SyncMonitorHook
-import org.secretary.sync.SyncOutcome
-import org.secretary.sync.SyncStatus
-import org.secretary.sync.SyncVetoDecision
-import org.secretary.sync.VaultSyncPort
-import org.secretary.sync.WallClock
-
-// Local minimal test doubles — :vault-access's test fakes are not visible across modules (no
-// test-fixtures configuration); replace with shared fixtures if one is introduced later.
-
-/** Returns a fixed outcome for sync/commit and an empty status. Counts the calls. */
+/**
+ * Minimal [VaultSyncPort] for consumer-module tests (`:sync-ui` host + instrumented): returns
+ * the same [syncOutcome] from every [sync] and [commitOutcome] from every [commitDecisions], an
+ * empty [status], and counts the calls. Use `FakeVaultSyncPort` (this module's src/test) when a test needs per-call
+ * scripting (FIFO queues), seeded failures or recorded arguments.
+ */
 class ScriptedSyncPort(
     private val syncOutcome: SyncOutcome,
     private val commitOutcome: SyncOutcome = syncOutcome,
 ) : VaultSyncPort {
     var syncCalls: Int = 0
+        private set
     var commitCalls: Int = 0
+        private set
 
     override suspend fun status(stateDir: String, vaultUuid: ByteArray): SyncStatus =
         SyncStatus(hasState = false, deviceClocks = emptyList(), lastStateWriteMs = null)
@@ -35,13 +32,4 @@ class ScriptedSyncPort(
         commitCalls++
         return commitOutcome
     }
-}
-
-class ZeroWallClock : WallClock {
-    override fun nowMs(): ULong = 0uL
-}
-
-object NoopMonitorHook : SyncMonitorHook {
-    override fun muteSelfWrite() {}
-    override fun acknowledge() {}
 }
