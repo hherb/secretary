@@ -1,32 +1,38 @@
 # desktop/
 
-Sub-project D — Tauri 2 universal client for Secretary (Rust backend + Svelte/TypeScript frontend). Currently being scaffolded for the D.1.1 walking skeleton — see [`docs/superpowers/specs/2026-05-27-d11-tauri-walking-skeleton-design.md`](../docs/superpowers/specs/2026-05-27-d11-tauri-walking-skeleton-design.md) for the design and [ADR-0007](../docs/adr/0007-d-row-tauri.md) for the rationale behind the Tauri pivot from the original NiceGUI plan.
+Sub-project D — the Tauri 2 desktop client for Secretary (Rust backend + Svelte/TypeScript frontend), one codebase for macOS, Linux and Windows. See [ADR-0007](../docs/adr/0007-d-row-tauri.md) for the pivot from the original NiceGUI plan. Mobile is **not** built from this directory: per [ADR-0008](../docs/adr/0008-native-mobile-via-uniffi.md) iOS and Android are native apps (`ios/`, `android/`), and per [ADR-0011](../docs/adr/0011-macos-native-swiftui.md) a native macOS app (`ios/SecretaryMacApp/`) will take over macOS once it reaches parity; until then this app is the macOS client too.
 
-This directory will contain a single Tauri app targeting macOS, Linux, Windows desktop and (in D.3) iOS and Android. The Python (`ffi/secretary-ffi-py`) and uniffi-Swift/Kotlin (`ffi/secretary-ffi-uniffi`) bindings stay in the project as third-party-consumer paths but are no longer the UI path.
+End-user instructions: [docs/manual/user-guide/](../docs/manual/user-guide/index.md).
 
-## Layout (post-scaffold)
+## Status (2026-12-18)
+
+D.1.1–D.1.17 have shipped (per-slice history in [ROADMAP.md](../ROADMAP.md)). The app can: create a vault (Folder → Credentials → Recovery wizard, 24-word phrase); unlock by **password** (the most recent vault is pre-filled); browse blocks / records with reveal (auto-hides after 20 s) and copy (clipboard cleared after 30 s, kept out of clipboard history on macOS / Windows); add / edit / move / delete / restore records; create / rename / trash blocks; Trash (restore, delete forever, empty, run retention now); **share** a block with a contact, import contact cards, export your own card, **revoke** a recipient; **sync** on demand with a conflict-resolution dialog; a user-confirmed "Reset and open" when an open is refused as a possible rollback (#746); **repair** an interrupted write, with explicit consent before any repair that would grant a contact access; auto-lock after inactivity (default 10 min); password (or, on a signed macOS build, Touch ID) re-auth before writes, inside a grace window (default 2 min).
+
+Not yet: recovery-phrase unlock (the Unlock screen says "coming soon"), automatic sync on folder changes, automatic retention purge, lock on sleep / window close, Touch ID off macOS, password change, D.2 packaging (`.deb` / `.AppImage` / `.rpm` / `.msi`), signing and notarization. The L4 end-to-end test is manual-only ([#161](https://github.com/hherb/secretary/issues/161)).
+
+## Layout
 
 ```
 desktop/
-├── package.json                # frontend deps (Svelte, TS, Vite)
-├── pnpm-lock.yaml
-├── tsconfig.json
-├── vite.config.ts
-├── svelte.config.js
-├── src/                        # Frontend (Svelte + TS, runs in WebView)
-│   ├── main.ts                 # Svelte mount point
-│   ├── App.svelte              # root — routes between Unlock and Vault
-│   ├── lib/                    # pure TS modules (auto_lock, errors, ipc, stores)
-│   ├── routes/                 # Unlock.svelte, Vault.svelte
-│   ├── components/             # leaf components (BlockCard, PathPicker, …)
-│   └── theme.css               # CSS custom properties
-├── src-tauri/                  # Backend (Rust, in-process; consumes secretary-core directly)
-│   ├── Cargo.toml              # workspace member
-│   ├── tauri.conf.json
-│   └── src/                    # main.rs + session.rs + settings.rs + auto_lock.rs + errors.rs + commands/
+├── package.json, pnpm-lock.yaml, vite.config.ts, svelte.config.js, tsconfig.json
+├── src/                        # Frontend (Svelte + TS, runs in the WebView)
+│   ├── App.svelte              # root router: Unlock / CreateVault / Vault
+│   ├── routes/                 # Unlock.svelte, CreateVault.svelte, Vault.svelte
+│   ├── components/             # TopBar, BlockSidebar, RecordList, FieldViewer, SyncPill,
+│   │                           # ConflictResolutionDialog, SettingsDialog, RepairConsentDialog, …
+│   │   └── create/ edit/ delete/ share/ contacts/   # per-feature components
+│   └── lib/                    # pure TS: ipc, errors, auto_lock, writeGuard, sync, editor, constants, …
+├── src-tauri/                  # Backend (Rust, in-process; consumes secretary-core + the bridge)
+│   └── src/                    # main.rs, session.rs, auto_lock.rs, reveal.rs, recent_vault.rs, …
+│       └── commands/           # one module per IPC surface: unlock, create, browse, edit, delete,
+│                               # contacts, shared, sync, repair, retention, settings, reauth, clipboard, …
+├── secretary-desktop-presence/ # the isolated macOS LocalAuthentication (Touch ID) FFI crate —
+│                               # the one desktop crate allowed `unsafe` (objc2), see its Cargo.toml
 ├── tests/                      # Vitest unit tests for pure TS modules
-└── e2e/                        # tauri-driver + WDIO end-to-end smoke
+└── e2e/                        # tauri-driver + WDIO end-to-end smoke (local only)
 ```
+
+There is no localhost HTTP server: Tauri IPC is in-process, and secrets stay in the Rust backend (a revealed value crosses to the WebView only for the field being shown).
 
 ## Prerequisites
 
@@ -40,7 +46,7 @@ desktop/
 
 macOS needs only the first three; Linux adds webkit2gtk. Windows is not a primary target.
 
-## Dev loop (once D.1.1 task 1 has scaffolded the project)
+## Dev loop
 
 ```bash
 cd desktop
@@ -106,4 +112,4 @@ pnpm e2e                                # tauri-driver + WDIO end-to-end smoke
 
 ## Where to start
 
-Read the design spec for D.1.1: [`docs/superpowers/specs/2026-05-27-d11-tauri-walking-skeleton-design.md`](../docs/superpowers/specs/2026-05-27-d11-tauri-walking-skeleton-design.md). It's the source of truth for the layout, IPC contracts, session lifecycle, settings schema, error model, and test plan.
+Start with the D.1.1 design spec, [`docs/superpowers/specs/2026-05-27-d11-tauri-walking-skeleton-design.md`](../docs/superpowers/specs/2026-05-27-d11-tauri-walking-skeleton-design.md) (layout, IPC contracts, session lifecycle, settings schema, error model, test plan), then the later slice specs in [`docs/superpowers/specs/`](../docs/superpowers/specs/) and the handoffs in [`docs/handoffs/`](../docs/handoffs/). Every write command goes through the re-auth gate (`src/lib/writeGuard.ts`); the vitest guard ([#280](https://github.com/hherb/secretary/issues/280)) fails if a newly registered Tauri command is not classified in `src/lib/writeCommands.ts`.

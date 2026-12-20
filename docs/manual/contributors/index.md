@@ -7,6 +7,7 @@ memos that record the methodology and findings of the cross-cutting
 hardening passes.
 
 It is **not** user-facing documentation — for that, see
+[../user-guide/index.md](../user-guide/index.md) (how to use the apps),
 [../primer/cryptography/index.md](../primer/cryptography/index.md) (the
 plain-language cryptography primer) and
 [../hardening-security.md](../hardening-security.md) (the user-facing

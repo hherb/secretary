@@ -15,6 +15,18 @@ the other Secretary sub-projects.
 >
 > D.4.1 (the underlying native-messaging walking skeleton — framing codec,
 > `query → available` no-op, manifest binding, no socket) shipped first.
+>
+> **D.4.3 (origin matching) is in progress** (as of 2026-12-18): the pure
+> origin-matching engine (`src/origin_match.rs`, PSL-gated registrable-domain
+> matching, 28-vector KAT) has landed, and the host already applies its
+> page-level gate (`page_affordance_allowed`): a non-HTTPS page or a
+> cross-origin iframe gets `count: 0`. The count for an allowed page is still
+> the vault's live-block count, not yet per-credential.
+>
+> **Nothing is filled into a page yet**, and the only secret source is the
+> dev-only, feature-gated `DevFileSecretSource`: a plain release build has no
+> secret source and cannot be enrolled (BR-1). This track is for developers,
+> not end users.
 
 ## Why native messaging (the architecture in one paragraph)
 
@@ -116,7 +128,10 @@ malformed input — a bad length, truncated frame, or non-JSON body is a typed
 
 ```bash
 # from the repo root
-cargo build --release -p secretary-browser-host        # → target/release/{secretary-browser-host,secretary-browser-enroll}
+cargo build --release -p secretary-browser-host        # → target/release/secretary-browser-host (no secret source: answers count 0)
+# The dev enroller and the dev file secret source need the feature:
+cargo build --release -p secretary-browser-host --features dev-secret-source
+#   → target/release/{secretary-browser-host,secretary-browser-enroll}
 cargo test  --release -p secretary-browser-host        # codec + config + per-fill open + enroll
 cargo clippy --release -p secretary-browser-host --tests --bins -- -D warnings
 ```
@@ -127,7 +142,11 @@ cargo clippy --release -p secretary-browser-host --tests --bins -- -D warnings
 and writes the helper config + the dev secret file. It is a stand-in for the
 design's native-app enrollment until the desktop UI lands — and it writes the
 device secret to a **cleartext file** (see the dev-only warning above), so it is
-for development only.
+for development only. It exists only in a `--features dev-secret-source`
+build, and the host that reads its config must be built with the same feature:
+a plain release host that finds a dev-file config exits with a config error.
+(`host-manifest/install-dev.sh` builds without the feature, so pass
+`--skip-build` after building with it yourself if you mean to enroll.)
 
 ```bash
 # password from an env var (or it prompts on stdin, echoing — dev tool)
@@ -170,7 +189,7 @@ NativeMessagingHosts install locations, and a troubleshooting table are in
 
 | Slice | Adds |
 |---|---|
-| D.4.3 | Real origin matching (PSL, bindings, iframe rules) — so the count reflects the page; + the real OS-keystore `DeviceSecretSource` adapters and the desktop enrollment UI |
+| D.4.3 (in progress: engine + page gate landed) | Real origin matching (PSL, bindings, iframe rules) — so the count reflects the page; + the real OS-keystore `DeviceSecretSource` adapters and the desktop enrollment UI |
 | D.4.4 | Click-to-fill, native confirmation dialog, credential injection |
 | D.4.5 | `origin_binding` record metadata + tiering guard-rails |
 | D.4.6 | Firefox + Safari + Windows registry + signing/packaging |
