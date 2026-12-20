@@ -229,8 +229,13 @@ re-read the matching memo in `docs/manual/contributors/` first.
   `cd <abs worktree path> && bash ios/scripts/build-app.sh` (the iOS app
   compile proof: CI's `macos-host` job runs it but is not a required
   check, so auto-merge does not wait for it; the first run builds the
-  xcframework and takes several minutes, in the foreground). SecretaryKit
-  and Android host tests are left to CI.
+  xcframework and takes several minutes, in the foreground). `android/` →
+  `cd <abs worktree path>/android && ./gradlew --console=plain <tasks>`,
+  one task per module the diff touches: `:vault-access:test`, or
+  `:<module>:testDebugUnitTest` for `:sync-ui`, `:browse-ui`, `:kit` and
+  `:app`, plus `:<module>:compileDebugAndroidTestKotlin` when its
+  `src/androidTest/` changed. CI runs only `:vault-access:test`, so every
+  other module is checked here or not at all. SecretaryKit is left to CI.
 - A workflow file touched: `actionlint`.
 
 ## Step 6 — pre-PR review
