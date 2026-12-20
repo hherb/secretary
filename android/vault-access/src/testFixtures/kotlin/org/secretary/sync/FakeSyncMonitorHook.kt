@@ -1,6 +1,6 @@
 package org.secretary.sync
 
-/** Host-test [SyncMonitorHook] that counts forwarded calls (spy). */
+/** Test [SyncMonitorHook] that counts forwarded calls (spy). */
 class FakeSyncMonitorHook : SyncMonitorHook {
     var muteCount: Int = 0
         private set

@@ -101,6 +101,8 @@ dependencies {
         version { strictly("1.8.0") }
     }
     testImplementation("androidx.lifecycle:lifecycle-viewmodel:2.8.6")
+    // Shared sync doubles (ScriptedSyncPort, FakeWallClock, FakeSyncMonitorHook), #247.
+    testImplementation(testFixtures(project(":vault-access")))
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 
     // --- Instrumented Compose UI tests (run on the emulator) ---
@@ -109,5 +111,6 @@ dependencies {
     androidTestImplementation("androidx.test.ext:junit:1.2.1")
     androidTestImplementation("androidx.test:runner:1.6.2")
     androidTestImplementation("androidx.test.espresso:espresso-core:3.7.0")
+    androidTestImplementation(testFixtures(project(":vault-access")))
     debugImplementation("androidx.compose.ui:ui-test-manifest")
 }
