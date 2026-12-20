@@ -7,11 +7,13 @@
 //
 // Why a free-standing module (not a Svelte action): the listener target
 // is `document`, not a Svelte-mounted element, so component lifecycle
-// isn't the natural binding point. App.svelte calls startActivityTracking
-// once at mount and the returned cleanup runs on unmount.
+// isn't the natural binding point. App.svelte's `$effect` calls
+// startActivityTracking each time the session becomes unlocked, and the
+// returned cleanup runs when it leaves that state (or on unmount).
 
+import { get } from 'svelte/store';
 import { notifyActivity } from './ipc';
-import { autoLockNotice } from './stores';
+import { autoLockNotice, sessionState } from './stores';
 
 // Must match Rust-side ACTIVITY_NOTIFY_MIN_INTERVAL_MS in
 // src-tauri/src/constants.rs. Changing one without the other breaks the
@@ -22,8 +24,10 @@ export const ACTIVITY_NOTIFY_MIN_INTERVAL_MS = 2_000;
 // After this many consecutive notifyActivity() rejections, surface a
 // `keep_alive_failing` toast so the user has some signal that the vault
 // may auto-lock unexpectedly. Two failures filters one-off transient
-// errors (e.g. the user clicked Lock between the debounce and the IPC)
-// without burying a sustained failure.
+// errors (e.g. a backend idle lock rejecting a notify before its
+// `vault-locked` event reaches the frontend) without burying a sustained
+// failure. A rejection after a manual lock is handled by the session
+// status check in recordNotifyOutcome, not by this threshold.
 const KEEP_ALIVE_FAILURE_NOTICE_THRESHOLD = 2;
 
 let lastNotifyMs = 0;
@@ -45,7 +49,13 @@ function recordNotifyOutcome(promise: Promise<void>): void {
         `notifyActivity failed (consecutive=${consecutiveNotifyFailures})`,
         e
       );
-      if (consecutiveNotifyFailures >= KEEP_ALIVE_FAILURE_NOTICE_THRESHOLD) {
+      // A rejection once the session has left `unlocked` (a lock in flight
+      // or done) is the expected lock-boundary failure, not a keep-alive
+      // problem: the toast would land on the Unlock screen (#159).
+      if (
+        consecutiveNotifyFailures >= KEEP_ALIVE_FAILURE_NOTICE_THRESHOLD &&
+        get(sessionState).status === 'unlocked'
+      ) {
         autoLockNotice.set({ reason: 'keep_alive_failing', at: Date.now() });
       }
     }
@@ -72,11 +82,15 @@ function maybeNotify(): void {
 /// Install document-level mousemove + keydown listeners. Returns a cleanup
 /// function — call it on unmount to detach the listeners and clear any
 /// pending timeout. Calling startActivityTracking twice is safe: the
-/// previous installation is torn down first.
+/// previous installation is torn down first. Each install starts with
+/// fresh counters (#158): App.svelte installs once per unlocked session,
+/// so a prior session's failure count must not pre-arm the toast.
 export function startActivityTracking(): () => void {
   if (cleanup) {
     cleanup();
   }
+  lastNotifyMs = 0;
+  consecutiveNotifyFailures = 0;
   document.addEventListener('mousemove', maybeNotify, { passive: true });
   document.addEventListener('keydown', maybeNotify, { passive: true });
   const installed = () => {

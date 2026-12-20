@@ -1,5 +1,8 @@
 plugins {
     kotlin("jvm")
+    // Shares the sync test doubles (src/testFixtures) with :sync-ui's host and instrumented
+    // tests, which cannot see this module's src/test (#247).
+    `java-test-fixtures`
 }
 
 kotlin {

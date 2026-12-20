@@ -9,6 +9,9 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.secretary.sync.FakeSyncMonitorHook
+import org.secretary.sync.FakeWallClock
+import org.secretary.sync.ScriptedSyncPort
 import org.secretary.sync.SyncCollision
 import org.secretary.sync.SyncCoordinator
 import org.secretary.sync.SyncOutcome
@@ -38,7 +41,7 @@ class SyncScreenUiTest {
         // First interactive pass surfaces a conflict; the resolve commit comes back clean.
         val port = ScriptedSyncPort(syncOutcome = conflict, commitOutcome = SyncOutcome.MergedClean)
         val coordinator = SyncCoordinator(port, stateDir = "s")
-        return VaultSyncModel(coordinator, ZeroWallClock(), NoopMonitorHook, vaultUuid = null, gate = NoopReauthGate)
+        return VaultSyncModel(coordinator, FakeWallClock(), FakeSyncMonitorHook(), vaultUuid = null, gate = NoopReauthGate)
     }
 
     /**

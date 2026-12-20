@@ -38,9 +38,9 @@ private val BADGE_ICON_LABEL_GAP = 6.dp // gap between icon/spinner and the labe
  * [SyncBadgeState] values.
  *
  * @param state  Current sync status to render.
- * @param nowMs  Current epoch milliseconds, evaluated by the caller at render time via
- *               `System.currentTimeMillis().toULong()`. Feeds the relative "synced N ago" label
- *               through [badgeLabel].
+ * @param nowMs  Current epoch milliseconds. Feeds the relative "synced N ago" label through
+ *               [badgeLabel]. Pass a value that keeps advancing ([SyncScreen] collects
+ *               [nowMsTicks]); a value sampled once at composition freezes the label (#246).
  * @param onTap  Invoked when the user taps the badge. Ignored while [SyncBadgeState.Syncing].
  * @param modifier Modifier chain forwarded to the outer [Row].
  */

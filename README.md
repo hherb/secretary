@@ -158,7 +158,7 @@ The user-facing application and the source code are *both* free of charge. Only 
 
 The table below is the cumulative per-slice history (repository initialized April 2026):
 
-| Component | Status |
+| Area | Status |
 |---|---|
 | Cryptographic design + on-disk format spec (frozen for v1) | ✅ Complete |
 | Cryptographic primitives (AEAD, KDF, KEM, sig, hash, identity) | ✅ Complete, NIST KAT-pinned |
