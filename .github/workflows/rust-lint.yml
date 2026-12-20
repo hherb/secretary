@@ -148,6 +148,12 @@ jobs:
     # needs no GTK/WebKit/Tauri system libs and runs ubuntu-only and fast.
     runs-on: ubuntu-latest
     timeout-minutes: 30   # runaway cap (vs the 6h default); provisional, uniform with test.yml (#427)
+    # This job has no rust-cache, so every run fetches the crates.io sparse
+    # index cold, and runners intermittently throw curl's "[16] Error in the
+    # HTTP2 framing layer" mid-fetch (#323). Retry harder and force HTTP/1.1.
+    env:
+      CARGO_NET_RETRY: "5"
+      CARGO_HTTP_MULTIPLEXING: "false"
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       # Prove the matcher actually fires (positive control) before trusting a
