@@ -3,8 +3,8 @@ package org.secretary.sync
 /**
  * Minimal [VaultSyncPort] for consumer-module tests (`:sync-ui` host + instrumented): returns
  * the same [syncOutcome] from every [sync] and [commitOutcome] from every [commitDecisions], an
- * empty [status], and counts the calls. Use `FakeVaultSyncPort` (this module's src/test) when a test needs per-call
- * scripting (FIFO queues), seeded failures or recorded arguments.
+ * empty [status], and counts the calls. Use `FakeVaultSyncPort` (this module's src/test) when
+ * a test needs per-call scripting (FIFO queues), seeded failures or recorded arguments.
  */
 class ScriptedSyncPort(
     private val syncOutcome: SyncOutcome,
