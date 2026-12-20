@@ -76,7 +76,6 @@ struct VaultBrowseScreen: View {
         // trailing actions, the badge got squeezed to a bare glyph nobody read as sync.
         ToolbarItem(placement: .bottomBar) {
             SyncBadgeView(state: syncModel.badge,
-                          nowMs: UInt64(Date().timeIntervalSince1970 * 1_000),
                           onTap: { Task { await syncModel.syncNow() } })
         }
         // Manual lock: wipe the session, release the scope, and return to the vault

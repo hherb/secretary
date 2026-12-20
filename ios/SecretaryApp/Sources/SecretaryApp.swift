@@ -223,10 +223,9 @@ private struct RootView: View {
             // at the `.inactive` transition (BEFORE `.background`), so secret content
             // on screen — most acutely the create wizard's 24-word recovery phrase,
             // but also browse-screen reveals — would otherwise be captured. An opaque
-            // cover whenever the scene is not `.active` keeps the snapshot blank. A
-            // brief interruption (notification banner, incoming call) goes
-            // `.inactive → .active` without `.background`, so the cover lifts and the
-            // wizard resumes; only a full `.background` scrubs (see below).
+            // cover whenever the scene is not `.active` keeps the snapshot blank. The
+            // cover lifts on return to `.active`, and the create wizard resumes where
+            // it was, after a brief interruption or a full `.background` alike (#224).
             if scenePhase != .active {
                 PrivacyCover()
             }
@@ -244,13 +243,14 @@ private struct RootView: View {
             case .unlock(let scoped):
                 scoped.end()
                 route = .select
-            case .create:
-                // The mnemonic step holds the recovery phrase in memory; routing to
-                // `.select` drops the inline-constructed `VaultProvisioningViewModel`,
-                // whose `deinit` scrubs the retained phrase. The vault was already
-                // created + persisted by this point, so the user simply re-opens it.
-                route = .select
-            case .select:
+            case .create, .select:
+                // The create wizard survives backgrounding, recovery-phrase step
+                // included (#224, operator decision 2026-12-17): the user may leave
+                // to fetch pen and paper, the new vault holds no secrets yet, and
+                // `create()` has already persisted it, so dropping the phrase here
+                // would lose it for good. `PrivacyCover` still blanks the
+                // app-switcher snapshot; the phrase is scrubbed on acknowledge,
+                // cancel and the view model's `deinit`.
                 break
             }
         }

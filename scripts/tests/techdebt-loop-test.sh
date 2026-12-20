@@ -1077,6 +1077,23 @@ t_assert_eq "no fenced block in the worker skill changes directory" "" \
 t_assert_eq "both skills list the ready queue with --limit 1000" "2" \
   "$(cat "$SKILLS_DIR/techdebt-loop/SKILL.md" "$SKILLS_DIR/techdebt-next/SKILL.md" \
      | grep -c 'gh issue list --state open --label "loop:ready" --limit 1000 ')"
+# #133's run: a python3 heredoc edit was denied, and a leftover local branch
+# would make the adopting worker's `worktree add -b` fail.
+t_assert_eq "worker hard rules forbid script edits" "1" \
+  "$(grep -c '^- Edit files ONLY with the Edit and Write tools' "$SKILLS_DIR/techdebt-next/SKILL.md")"
+t_assert_eq "worker recovery deletes the leftover local branch" "1" \
+  "$(grep -c 'git branch -D <that branch>' "$SKILLS_DIR/techdebt-next/SKILL.md")"
+# #234's run: an iOS app change needs a local compile proof, since the
+# macos-host job that builds the app is not a required check.
+t_assert_eq "worker compiles iOS app changes with build-app.sh" "1" \
+  "$(grep -c 'cd <abs worktree path> && bash ios/scripts/build-app.sh' "$SKILLS_DIR/techdebt-next/SKILL.md")"
+
+# #247's run: CI runs only :vault-access:test, so other Android modules need
+# a local Gradle run.
+t_assert_eq "worker runs Gradle for Android changes" "1" \
+  "$(grep -c 'cd <abs worktree path>/android && ./gradlew' "$SKILLS_DIR/techdebt-next/SKILL.md")"
+t_assert_eq "worker skill no longer leaves Android tests to CI" "0" \
+  "$(grep -c 'Android host tests are left to CI' "$SKILLS_DIR/techdebt-next/SKILL.md")"
 t_teardown
 
 t_summary

@@ -12,8 +12,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use secretary_ffi_bridge::vault::open_vault_with_password;
 use secretary_ffi_bridge::{
     reset_sync_state_and_open_with_password, reset_sync_state_and_open_with_password_in,
+    FfiVaultError, OpenVaultOutput,
 };
 use tauri::State;
 
@@ -22,7 +24,7 @@ use crate::dtos::ManifestDto;
 use crate::errors::AppError;
 use crate::path_auth::{MatchMode, PathPurpose};
 use crate::secret_arg::Password;
-use crate::session::VaultSession;
+use crate::session::{UnlockTicket, VaultSession};
 
 /// Canonical files expected at the root of a vault folder. Their presence
 /// is a necessary (not sufficient) condition — the bridge's
@@ -56,8 +58,8 @@ pub async fn unlock_with_password(
 
 /// Testable core. Synchronous, no Tauri runtime needed. Validates the
 /// folder path up front (so the UI gets a path-aware error before the
-/// bridge spends Argon2id time on a hopeless input), then delegates to
-/// `VaultSession::unlock` under the session mutex.
+/// bridge spends Argon2id time on a hopeless input), then opens the vault
+/// with the session mutex released (#144) — see `open_approved_folder`.
 ///
 /// Returns the populated [`ManifestDto`] with `UnlockedSession::pending_warnings`
 /// threaded through — the frontend uses these to render a banner alongside
@@ -67,8 +69,8 @@ pub fn unlock_with_password_impl(
     folder_path: &str,
     password: &[u8],
 ) -> Result<ManifestDto, AppError> {
-    open_approved_folder(state, folder_path, |session, folder| {
-        session.unlock(folder, password)
+    open_approved_folder(state, folder_path, |folder| {
+        open_vault_with_password(folder, password)
     })
 }
 
@@ -105,44 +107,92 @@ fn reset_sync_state_and_unlock_core(
     folder_path: &str,
     password: &[u8],
 ) -> Result<ManifestDto, AppError> {
-    open_approved_folder(state, folder_path, |session, folder| {
-        session.unlock_with(folder, || match state_dir {
-            Some(d) => reset_sync_state_and_open_with_password_in(d, folder, password),
-            None => reset_sync_state_and_open_with_password(folder, password),
-        })
+    open_approved_folder(state, folder_path, |folder| match state_dir {
+        Some(d) => reset_sync_state_and_open_with_password_in(d, folder, password),
+        None => reset_sync_state_and_open_with_password(folder, password),
     })
 }
 
-/// Shared shell of every password-style unlock command: the #353 approval
-/// gate, then [`validate_vault_path`], then `open` under the session mutex,
-/// then the [`ManifestDto`] (with pending warnings) of the opened session.
+/// Shared shell of every password-style unlock command, a two-stage acquire
+/// (#144) so the Argon2id KDF inside `open` never runs under the session
+/// mutex (it would block every other command, and the auto-lock timer, for
+/// the seconds the KDF takes):
+///
+/// 1. under the mutex: the #353 approval gate, then
+///    [`VaultSession::begin_unlock`], which reserves the unlock slot and
+///    refuses an overlapping unlock;
+/// 2. mutex released: [`validate_vault_path`], then `open`;
+/// 3. under the mutex again: [`VaultSession::finish_unlock`], then the
+///    [`ManifestDto`] (with pending warnings) of the opened session.
 fn open_approved_folder(
     state: &Mutex<VaultSession>,
     folder_path: &str,
-    open: impl FnOnce(&mut VaultSession, &Path) -> Result<(), AppError>,
+    open: impl FnOnce(&Path) -> Result<OpenVaultOutput, FfiVaultError>,
 ) -> Result<ManifestDto, AppError> {
     let folder = PathBuf::from(folder_path);
-    // #353: the folder must be one the user picked via pick_vault_folder.
-    {
-        let session = lock_session(state)?;
+    let reservation = {
+        let mut session = lock_session(state)?;
+        // #353: the folder must be one the user picked via pick_vault_folder.
         if !session.is_path_approved(PathPurpose::VaultFolder, &folder, MatchMode::Exact) {
             return Err(AppError::PathNotApproved {
                 path: folder_path.to_string(),
             });
         }
-    }
+        UnlockReservation {
+            state,
+            ticket: Some(session.begin_unlock()?),
+        }
+    };
     validate_vault_path(&folder, folder_path)?;
 
+    let opened = open(&folder);
+
     let mut session = lock_session(state)?;
-
-    open(&mut session, &folder)?;
-
+    reservation.finish(&mut session, &folder, opened)?;
     session.with_unlocked(|u| {
         Ok(ManifestDto::from_manifest_with_warnings(
             &u.manifest,
             u.pending_warnings.clone(),
         ))
     })
+}
+
+/// #144: an unlock slot reserved by [`VaultSession::begin_unlock`]. Dropping
+/// it unfinished — an early `?`, or a panic while the mutex is released —
+/// abandons the slot, so a failed attempt can never wedge later unlocks
+/// behind `AlreadyUnlocked`.
+struct UnlockReservation<'a> {
+    state: &'a Mutex<VaultSession>,
+    ticket: Option<UnlockTicket>,
+}
+
+impl UnlockReservation<'_> {
+    /// Hand the open's result to [`VaultSession::finish_unlock`] under the
+    /// caller's guard; disarms the abandon-on-drop.
+    fn finish(
+        mut self,
+        session: &mut VaultSession,
+        folder: &Path,
+        opened: Result<OpenVaultOutput, FfiVaultError>,
+    ) -> Result<(), AppError> {
+        match self.ticket.take() {
+            Some(ticket) => session.finish_unlock(ticket, folder, opened),
+            None => Err(AppError::Internal {
+                detail: "unlock reservation already finished".to_string(),
+            }),
+        }
+    }
+}
+
+impl Drop for UnlockReservation<'_> {
+    fn drop(&mut self) {
+        if let Some(ticket) = &self.ticket {
+            // A poisoned mutex fails every later command anyway.
+            if let Ok(mut session) = self.state.lock() {
+                session.abandon_unlock(ticket);
+            }
+        }
+    }
 }
 
 /// Pre-bridge sanity check on the user-picked folder path. Distinguishes
@@ -273,6 +323,75 @@ mod tests {
             matches!(err, AppError::PathNotApproved { .. }),
             "got {err:?}"
         );
+    }
+
+    /// An approved folder holding the two canonical filenames, so it passes
+    /// `validate_vault_path` and reaches the `open` closure.
+    fn approved_stub_vault(state: &Mutex<VaultSession>) -> tempfile::TempDir {
+        use crate::path_auth::canonicalize_for_auth;
+        let temp = tempdir().expect("tempdir");
+        std::fs::write(temp.path().join(VAULT_TOML_FILENAME), b"stub").expect("write");
+        std::fs::write(temp.path().join(IDENTITY_BUNDLE_FILENAME), b"stub").expect("write");
+        state.lock().unwrap().approve_path(
+            PathPurpose::VaultFolder,
+            canonicalize_for_auth(temp.path()).unwrap(),
+        );
+        temp
+    }
+
+    /// #144: the KDF-bearing `open` runs with the session mutex RELEASED, and
+    /// an overlapping unlock started meanwhile is rejected deterministically.
+    #[test]
+    fn open_runs_without_the_session_mutex_and_rejects_an_overlapping_unlock() {
+        use secretary_ffi_bridge::FfiVaultError;
+        let state = Mutex::new(VaultSession::new(std::env::temp_dir()));
+        let vault = approved_stub_vault(&state);
+        let folder = vault.path().to_str().unwrap();
+        let err = open_approved_folder(&state, folder, |_| {
+            assert!(
+                state.try_lock().is_ok(),
+                "session mutex must be free while the KDF runs"
+            );
+            let overlap = unlock_with_password_impl(&state, folder, &any_password())
+                .expect_err("overlapping unlock");
+            assert!(
+                matches!(overlap, AppError::AlreadyUnlocked),
+                "got {overlap:?}"
+            );
+            Err(FfiVaultError::WrongPasswordOrCorrupt)
+        })
+        .expect_err("open failed");
+        assert!(matches!(err, AppError::WrongPassword), "got {err:?}");
+        // The failed attempt released its slot: the next one reaches `open`.
+        let mut reached = false;
+        let _ = open_approved_folder(&state, folder, |_| {
+            reached = true;
+            Err(FfiVaultError::WrongPasswordOrCorrupt)
+        });
+        assert!(reached, "a finished attempt must not wedge the next one");
+    }
+
+    /// #144: an attempt that exits before `open` (here: not a vault) releases
+    /// its in-flight slot, so a retry fails on validation again, not with
+    /// `AlreadyUnlocked`.
+    #[test]
+    fn an_early_exit_releases_the_unlock_slot() {
+        use crate::path_auth::canonicalize_for_auth;
+        let temp = tempdir().expect("tempdir");
+        let state = Mutex::new(VaultSession::new(std::env::temp_dir()));
+        state.lock().unwrap().approve_path(
+            PathPurpose::VaultFolder,
+            canonicalize_for_auth(temp.path()).unwrap(),
+        );
+        for _ in 0..2 {
+            let err =
+                unlock_with_password_impl(&state, temp.path().to_str().unwrap(), &any_password())
+                    .expect_err("not a vault");
+            assert!(
+                matches!(err, AppError::VaultPathNotAVault { .. }),
+                "got {err:?}"
+            );
+        }
     }
 
     #[test]
