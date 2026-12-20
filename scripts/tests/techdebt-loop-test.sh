@@ -1087,6 +1087,13 @@ t_assert_eq "worker recovery deletes the leftover local branch" "1" \
 # macos-host job that builds the app is not a required check.
 t_assert_eq "worker compiles iOS app changes with build-app.sh" "1" \
   "$(grep -c 'cd <abs worktree path> && bash ios/scripts/build-app.sh' "$SKILLS_DIR/techdebt-next/SKILL.md")"
+
+# #247's run: CI runs only :vault-access:test, so other Android modules need
+# a local Gradle run.
+t_assert_eq "worker runs Gradle for Android changes" "1" \
+  "$(grep -c 'cd <abs worktree path>/android && ./gradlew' "$SKILLS_DIR/techdebt-next/SKILL.md")"
+t_assert_eq "worker skill no longer leaves Android tests to CI" "0" \
+  "$(grep -c 'Android host tests are left to CI' "$SKILLS_DIR/techdebt-next/SKILL.md")"
 t_teardown
 
 t_summary
