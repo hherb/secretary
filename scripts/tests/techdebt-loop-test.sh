@@ -1094,6 +1094,11 @@ t_assert_eq "worker runs Gradle for Android changes" "1" \
   "$(grep -c 'cd <abs worktree path>/android && ./gradlew' "$SKILLS_DIR/techdebt-next/SKILL.md")"
 t_assert_eq "worker skill no longer leaves Android tests to CI" "0" \
   "$(grep -c 'Android host tests are left to CI' "$SKILLS_DIR/techdebt-next/SKILL.md")"
+# #483's and #499's runs: a denied optional check stopped the whole run.
+t_assert_eq "worker drops a denied optional check" "1" \
+  "$(grep -c '^- \*\*Optional\*\* .* extra survey or check' "$SKILLS_DIR/techdebt-next/SKILL.md")"
+t_assert_eq "worker still stops on a denied required call" "1" \
+  "$(grep -c '^- \*\*Required\*\* .* any call you are unsure about' "$SKILLS_DIR/techdebt-next/SKILL.md")"
 t_teardown
 
 t_summary

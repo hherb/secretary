@@ -56,10 +56,19 @@ Read `TECHDEBT_*` variables with the allowlisted idiom
 `env` and `printenv` are not on the permission allowlist.
 
 **Permission denials:** if any tool call fails because permission was
-denied, do NOT improvise around it with different commands. Roll back
-nothing, write outcome `failed-permission` with the denied command in
-`detail`, and end your turn. The operator extends the allowlist and
-re-runs; the issue's labels must be left exactly as you found them.
+denied, do NOT improvise around it with different commands. What happens
+next depends on whether the call was required:
+
+- **Optional** — an extra survey or check that neither this file, CLAUDE.md
+  nor the issue asks for, and that the fix, its tests and its reviews do not
+  rest on (#483's `awk` survey, #499's `rustc` probe). Drop it and carry on.
+  Do not get the same answer another way. Name the dropped check in the PR
+  body, and state nothing it would have proved as fact: leave the claim out
+  or mark it unverified.
+- **Required** — everything else, and any call you are unsure about. Roll
+  back nothing, write outcome `failed-permission` with the denied command in
+  `detail`, and end your turn. The operator extends the allowlist and
+  re-runs; the issue's labels must be left exactly as you found them.
 
 ## Smoke mode
 
@@ -383,8 +392,8 @@ outcome `merged` (step "cleanup", pr number filled in). End your turn.
   `python3`, `perl`, `sed`, `awk` or heredoc script: those commands are not
   allowlisted, and the denial stops the whole run (#133's run).
 - Never put `cd` and `git` in the same Bash call; use `git -C <abs path>`
-  (Step 2, #840). If a call is denied anyway, do not work around it: write
-  `failed-permission` with the denied command and end the turn.
+  (Step 2, #840). If a call is denied anyway, do not work around it: follow
+  "Permission denials" above.
 - Never background anything; never end a turn while ANY task is still
   running. Headless sessions die at turn end and background work never
   re-invokes them (cairn-ehr#320). Every wait is foreground, inside the turn; the
