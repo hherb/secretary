@@ -2904,9 +2904,9 @@ degraded a control to "something fired".
 
 **Open issues against this guard**, so the list above can be cross-checked
 against the tracker rather than trusted: **#494** (the out-of-root
-`cli/src/daemon/vault.rs` `io::Error` mint), **#495** (`discovery.py` is two
-unrelated parsers in one file), **#498** — its cheaper half landed in #500,
-its **structural half stays open** and must not be written as closed —
+`cli/src/daemon/vault.rs` `io::Error` mint), **#498** — its cheaper half
+landed in #500, its **structural half stays open** and must not be written
+as closed —
 **#499** (`E5` misses the macro-rename and `format_args!` spellings of
 `format!`), **#501** (ffi-py's pytest suite never runs in CI), **#502**
 (`desktop/src-tauri` builds its own `AppError { detail: String }` outside
@@ -2923,11 +2923,15 @@ LIVE tree; removed in a `finally` and `.gitignore`d, but the window races a
 parallel session and hides residue from `git status`), **#517** (`E6` and
 the derived `SHADOWABLE_PARAM_IDENTS` set carry E4's alias/macro blind
 spots, and unlike `GatedDetail` there is no `Sealed` equivalent for a
-tuple-struct constructor — same root cause as #512), and
+tuple-struct constructor — same root cause as #512),
 **#514** (`check-test-support-placement.py`'s manifest discovery carries the
 same `rglob` symlink gap plus a `target` path-COMPONENT exclusion that drops
 a legitimately-named subtree; #510 is scoped to `payload_guard`, so nothing
-tracked the placement guard's copies until this — latent, not live).
+tracked the placement guard's copies until this — latent, not live), and
+**#874** (`payload_guard/discovery.py` is still about twice the 500-line
+convention after #495's split). **#495** is closed **in code**: the
+`use`-tree / foreign-name parser, `foreign_use_names` included, moved
+verbatim to `payload_guard/use_tree.py`.
 **#505** (`DEFAULT_ROOTS` completeness now DERIVED from the root manifest's
 `[workspace] members`), **#507** (`lexer.py`'s dangling `BP46` citation
 corrected to `BP45`) and **#511** (control-label uniqueness now checked on

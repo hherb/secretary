@@ -7,8 +7,9 @@ Moved out of the former single-file `scripts/check-error-payload-hygiene.py`
 in #486 (task 5); extended with the wrapper-root controls in #486 (task 9).
 Nothing in this package may import `selftest` — it sits at the TOP of the
 dependency order, alongside `controls/*`, consuming
-`config` -> `lexer`, `parsing` -> `types` -> `discovery` -> `rules/*` ->
-`scan` from below. Read the entry point's module docstring first for the WHY.
+`config` -> `lexer`, `parsing` -> `types`, `use_tree` -> `discovery` ->
+`rules/*` -> `scan` from below. Read the entry point's module docstring first
+for the WHY.
 """
 
 from __future__ import annotations
@@ -29,7 +30,7 @@ from payload_guard.controls.wrapper import (
 )
 from payload_guard.discovery import (
     _discover_tier_inputs, discover_declarations, discover_local_detail_decoys,
-    discover_scanned_error_type_names, foreign_use_names, resolve_consts,
+    discover_scanned_error_type_names, resolve_consts,
 )
 from payload_guard.lexer import LEXER_SAMPLE, discovery_view, lex_spans, strip_comments
 from payload_guard.roots import SCAN_ROOTS, ScanRoot
@@ -43,6 +44,7 @@ from payload_guard.rules.e4 import scan_bridge_gated_detail_impls
 from payload_guard.rules.e5 import scan_wrapper_format_confinement
 from payload_guard.scan import run_real_scan
 from payload_guard.types import Finding
+from payload_guard.use_tree import foreign_use_names
 
 # `(variant, field, field_type, field_type_prefix)` claims a POSITIVE control
 # makes about the finding it expects, beyond "something fired". `unparsed`
