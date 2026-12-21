@@ -46,19 +46,28 @@ combine" and "can only render" wrongly implies every OTHER combining
 construct is covered by the same argument. It is not; the four named above
 are covered by nothing but this census, re-run and quoted here (2026-08-09).
 
-Two further evasions of this rule were found in #496's review and are NOT
-`format!`-alternatives but `format!` ITSELF, spelled so the matcher misses
-it. Both compile; both produce zero findings today; neither has a live
-producer:
+Two further evasions were found in #496's review and are NOT
+`format!`-alternatives but `format!` ITSELF, spelled so the matcher missed
+it. Both compiled and scanned with zero findings; neither had a live
+producer. #499 closed both (controls WP13-WP15, WN5):
 
     use std::format as fmt2;                       // macro RENAME
     ... fmt2!("{e}")
     std::fmt::format(format_args!("{e}"))          // what format! expands to
 
-The first is structurally the same blind spot rule E4 discloses for
-`use detail::GatedDetail as GD;` — a text matcher cannot see through an
-alias. Closing either is cheap (both are zero-false-positive greps today)
-and deliberately deferred rather than silently omitted.
+`format_args!` is now matched exactly like `format!`, with the same
+detail-module confinement. A rename cannot be matched at its call sites —
+`fmt2!` carries no spelling a text matcher knows, the same blind spot rule
+E4 discloses for `use detail::GatedDetail as GD;` — so the RENAME ITSELF
+(`format as` / `format_args as`) is the finding, in every file of the root
+INCLUDING the sanctioned detail module: a `pub(crate) use std::format_args
+as fa;` there would re-export the macro crate-wide under a name no call
+site reveals. Census at #499: zero hits of either spelling in both wrapper
+crates, so no allowlist entry was needed. What stays open is a macro
+produced by ANOTHER macro (below) and a rename through an intermediate
+path the matcher does not spell, e.g. a crate that re-exports `format`
+under another name and is then imported plainly — no such crate is a
+dependency of either wrapper today.
 
     $ grep -rnE "push_str|write!\s*\(|\.join\s*\(|String::from\s*\(" \
         ffi/secretary-ffi-py/src ffi/secretary-ffi-uniffi/src
@@ -131,35 +140,66 @@ from payload_guard.discovery import _inside, discovery_cfg_test_spans_strict
 from payload_guard.lexer import discovery_view, strip_comments
 from payload_guard.types import Finding
 
-FORMAT_MACRO_RE = re.compile(r"\bformat\s*!\s*[\(\[\{]")
+# `format_args!` is what `format!` expands to (#499), so it is the same site.
+FORMAT_MACRO_RE = re.compile(r"\b(format(?:_args)?)\s*!\s*[\(\[\{]")
+# A rename hides every later call site (`fmt2!(..)`), so the IMPORT is the
+# finding (#499). Matched as `<name> as` anywhere, not only inside a `use`:
+# over-matching here is fail-closed.
+FORMAT_RENAME_RE = re.compile(r"\bformat(?:_args)?\s+as\b")
 
 
 def scan_wrapper_format_confinement(
     path_label: str, raw: str, detail_module_rel: str | None
 ) -> list[Finding]:
-    """Every `format!` outside this root's sanctioned detail module."""
-    if detail_module_rel and path_label.replace("\\", "/") == detail_module_rel:
-        return []
+    """Every `format!` / `format_args!` outside this root's sanctioned detail
+    module, and every rename of either macro in ANY file of the root."""
+    in_detail_module = bool(
+        detail_module_rel and path_label.replace("\\", "/") == detail_module_rel
+    )
     depth_view = discovery_view(raw)
     src = strip_comments(raw)
     # STRICT: a skip here means the `format!` is not scanned (#496).
     excluded = discovery_cfg_test_spans_strict(raw)
-    findings: list[Finding] = []
-    for m in FORMAT_MACRO_RE.finditer(depth_view):
-        if _inside(m.start(), excluded):
-            continue
-        line_start = src.rfind("\n", 0, m.start()) + 1
-        line_end = src.find("\n", m.start())
+
+    def finding(at: int, variant: str, field: str, why: str) -> Finding:
+        line_start = src.rfind("\n", 0, at) + 1
+        line_end = src.find("\n", at)
         line_end = len(src) if line_end == -1 else line_end
-        findings.append(
-            Finding(
-                path=path_label,
-                line=src.count("\n", 0, m.start()) + 1,
-                source_line=" ".join(src[line_start:line_end].split()),
-                variant="<format! outside detail.rs>",
-                field="format!",
-                field_type=f"must be built in {detail_module_rel}",
-                rule="E5",
-            )
+        return Finding(
+            path=path_label,
+            line=src.count("\n", 0, at) + 1,
+            source_line=" ".join(src[line_start:line_end].split()),
+            variant=variant,
+            field=field,
+            field_type=why,
+            rule="E5",
         )
+
+    findings: list[Finding] = []
+    # The rename check has NO detail-module exemption: a rename there
+    # re-exports the macro crate-wide under a name no call site reveals.
+    for m in FORMAT_RENAME_RE.finditer(depth_view):
+        if not _inside(m.start(), excluded):
+            findings.append(
+                finding(
+                    m.start(),
+                    "<format! renamed>",
+                    "format as",
+                    "a renamed macro hides its call sites from this rule; "
+                    "spell it `format!`",
+                )
+            )
+    if in_detail_module:
+        return findings
+    for m in FORMAT_MACRO_RE.finditer(depth_view):
+        if not _inside(m.start(), excluded):
+            findings.append(
+                finding(
+                    m.start(),
+                    "<format! outside detail.rs>",
+                    f"{m.group(1)}!",
+                    f"outside the sanctioned detail module; must be built "
+                    f"in {detail_module_rel}",
+                )
+            )
     return findings

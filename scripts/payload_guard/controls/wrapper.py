@@ -260,6 +260,36 @@ WRAPPER_POSITIVE_CONTROLS: list[tuple] = [
         {"rule": "E3", "field": "detail"},
         {"detail_src": SELF_TEST_WRAPPER_DETAIL_SRC_WITH_PATH_DECOY},
     ),
+    (
+        "WP13 #499: `format_args!` is `format!` under its expansion's name. "
+        "`std::fmt::format(format_args!(..))` is literally what `format!` "
+        "expands to, compiles, and scanned with ZERO findings while the "
+        "matcher knew only the spelling `format!`",
+        ''' fn f(e: &E) -> PyErr { PyErr::new_err(std::fmt::format(format_args!("{e}"))) } ''',
+        {"rule": "E5", "field": "format_args!"},
+    ),
+    (
+        "WP14 #499: a macro RENAME. After `use std::format as fmt2;` the call "
+        "site `fmt2!(..)` carries no spelling a text matcher can know, so "
+        "the IMPORT is the finding. The call below must not be what fires: "
+        "the expectation pins the rename's own field",
+        ''' use std::format as fmt2;
+            fn f(e: &E) -> PyErr { PyErr::new_err(fmt2!("{e}")) } ''',
+        {"rule": "E5", "field": "format as"},
+    ),
+    (
+        "WP15 #499: the rename is a finding INSIDE the sanctioned detail "
+        "module too. `format!` is legal there (WN2), but `pub(crate) use "
+        "std::format_args as fa;` in detail.rs re-exports the macro, and "
+        "`std::fmt::format(crate::detail::fa!(..))` then composes a string "
+        "anywhere in the crate with no call site this rule can see. Moving "
+        "the rename check behind the detail-module exemption must make this "
+        "stop firing. The fixture renames `format_args` and WP14 renames "
+        "`format`, so each name the matcher knows has its own control",
+        ''' pub(crate) use std::format_args as fa; ''',
+        {"rule": "E5", "field": "format as"},
+        {"path_label": "ffi/secretary-ffi-py/src/detail.rs"},
+    ),
 ]
 
 WRAPPER_NEGATIVE_CONTROLS: list[tuple] = [
@@ -291,5 +321,13 @@ WRAPPER_NEGATIVE_CONTROLS: list[tuple] = [
         "reds the real scan at 27 sites",
         ''' fn f(a: A) -> E { E::V { uuid_hex: detail::project(a.uuid_hex) } } ''',
         {"detail_src": SELF_TEST_WRAPPER_DETAIL_SRC_WITH_PROJECT},
+    ),
+    (
+        "WN5 #499: the rename matcher keys on the whole identifier. An "
+        "`as` cast or rename of a name that merely CONTAINS `format` "
+        "(`Formatter`, `preformat`, `format_width`) is not a rename of the "
+        "macro",
+        ''' use std::fmt::Formatter as Fmt;
+            fn f(preformat: u8, format_width: u8) -> usize { preformat as usize + format_width as usize } ''',
     ),
 ]

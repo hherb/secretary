@@ -172,7 +172,8 @@ the rule — that an impl inside `detail.rs` names a type the guard scans.
 INITIALIZERS; a binding wrapper's platform sink is not one — ffi-py's
 `VaultNotAuthor::new_err(format!("expected={a}, got={b}"))` hands `format!`'s
 result to a function ARGUMENT, a shape no extension of E3's initializer model
-reaches. E5 gates the SOURCE instead of the sink: `format!` is confined to
+reaches. E5 gates the SOURCE instead of the sink: `format!` (and, since
+#499, `format_args!`, plus a ban on renaming either) is confined to
 each wrapper crate's own sanctioned `detail.rs`, the same sink-pinning move
 `error/detail.rs` makes for the bridge (E3/E4). Viable because, censused,
 100% of production `format!` in the wrapper crates is error-bound — zero
@@ -476,12 +477,18 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   point-in-time decision, not a structural guarantee — if any census stops
   holding, E5 widens to cover it.
   Two MORE evasions of the same rule were found in #496's review and are
-  not in that census: `use std::format as fmt2;` then `fmt2!(...)` — the
+  not in that census, because they are `format!` itself rather than an
+  alternative to it: `use std::format as fmt2;` then `fmt2!(...)` — the
   macro-RENAME blind spot, structurally identical to the `use
   detail::GatedDetail as GD;` one rule E4 discloses — and
   `std::fmt::format(format_args!("{e}"))`, which is literally what
-  `format!` expands to. Both compile and both pass E5 today. Neither has a
-  live producer.
+  `format!` expands to. Both are CLOSED since #499: `format_args!` is
+  confined exactly like `format!`, and since a renamed call site carries
+  no spelling a text matcher knows, the RENAME (`format as` /
+  `format_args as`) is itself the finding, in every wrapper file including
+  the sanctioned detail.rs (a rename there re-exports the macro crate-wide).
+  Still open: a re-export of `format` by some intermediate crate imported
+  under a plain name (no such crate is a dependency of either wrapper).
 - RULE E5's `#[cfg(test)]` CARVE-OUT is not visible from the rule's summary
   above (#496). E5 skips any `format!` inside a `#[cfg(test)]` span, and
   ten live sites depend on it — the `let rendered = format!("{err}")`
@@ -903,8 +910,10 @@ Filing a new one means adding it here AND there.
         rule) landed in #500; a closed `enum Context` / `enum ArgField` is
         what would make a leaked `&'static str` unrepresentable. See the
         `&'static str` bullet above — do not write #498 as closed.
-- #499  E5 misses two spellings of `format!` itself: a macro RENAME
-        (`use std::format as fmt2;`) and `std::fmt::format(format_args!(…))`.
+- #499  CLOSED IN CODE: E5 now matches `format_args!` like `format!`, and
+        flags a rename of either macro (`format as` / `format_args as`) in
+        every wrapper file, the sanctioned detail.rs included. Controls
+        WP13-WP15, WN5.
 - #501  ffi-py's pytest suite never runs in CI.
 - #502  `desktop/src-tauri` builds its own `AppError { detail: String }`
         outside every scan root.
