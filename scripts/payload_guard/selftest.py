@@ -8,7 +8,8 @@ in #486 (task 5); extended with the wrapper-root controls in #486 (task 9).
 Nothing in this package may import `selftest` — it sits at the TOP of the
 dependency order, alongside `controls/*`, consuming
 `config` -> `lexer`, `parsing` -> `types`, `use_tree` -> `discovery` ->
-`rules/*` -> `scan` from below. Read the entry point's module docstring first for the WHY.
+`rules/*` -> `scan` from below. Read the entry point's module docstring first
+for the WHY.
 """
 
 from __future__ import annotations
