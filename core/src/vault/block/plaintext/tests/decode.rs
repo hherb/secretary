@@ -4,23 +4,7 @@
 use ciborium::Value;
 
 use super::*;
-
-/// Encode a list of `(key, value)` entries as a definite-length CBOR
-/// map *without* canonical sorting. Length prefix uses ciborium's
-/// shortest-form rules (so the only non-canonical aspect is key
-/// order). For maps with up to 23 entries this produces `0xa0 + n`
-/// followed by entries in the order given.
-///
-/// Mirrors `record.rs`'s private test helper of the same name (no
-/// shared test-utils home for this one-liner; both modules keep
-/// their own copy rather than promoting a cross-module dependency
-/// for a single `ciborium::ser::into_writer` call).
-fn cbor_map_bytes_unsorted(entries: &[(Value, Value)]) -> Vec<u8> {
-    let mut buf = Vec::new();
-    ciborium::ser::into_writer(&Value::Map(entries.to_vec()), &mut buf)
-        .expect("ciborium encode of unsorted map");
-    buf
-}
+use crate::vault::test_support::cbor_map_bytes_unsorted;
 
 /// Navigate a parsed block-plaintext `Value` tree to the `Value` for
 /// the first entry of its `records` array. Shared by the two tamper

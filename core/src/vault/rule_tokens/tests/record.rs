@@ -1,16 +1,13 @@
 //! Which token each `RecordError` variant carries.
 
-use crate::cbor::{CborErrorKind, CborFault};
+use super::fault;
+use crate::cbor::CborErrorKind;
 use crate::vault::manifest::RuleToken;
 use crate::vault::record::RecordError;
 
 /// `RecordError`'s variant count. A new variant is a compile error in the
 /// exhaustive match below first, and a failure of this count second.
 const RECORD_ERROR_VARIANTS: usize = 14;
-
-fn fault(kind: CborErrorKind) -> CborFault {
-    CborFault { kind, offset: None }
-}
 
 fn every_variant_and_its_token() -> Vec<(RecordError, RuleToken)> {
     vec![

@@ -3,6 +3,7 @@
 
 use crate::vault::record::test_support::*;
 use crate::vault::record::*;
+use crate::vault::test_support::cbor_map_bytes_unsorted;
 
 // ---- Strict canonical-input rejection --------------------------------
 

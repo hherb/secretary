@@ -107,18 +107,6 @@ pub(super) fn cbor_value_bytes(v: &Value) -> Vec<u8> {
     buf
 }
 
-/// Encode a list of `(key, value)` entries as a definite-length CBOR
-/// map *without* canonical sorting. Length prefix uses ciborium's
-/// shortest-form rules (so the only non-canonical aspect is key
-/// order). For maps with up to 23 entries this produces `0xa0 + n`
-/// followed by entries in the order given.
-pub(super) fn cbor_map_bytes_unsorted(entries: &[(Value, Value)]) -> Vec<u8> {
-    let mut buf = Vec::new();
-    ciborium::ser::into_writer(&Value::Map(entries.to_vec()), &mut buf)
-        .expect("ciborium encode of unsorted map");
-    buf
-}
-
 /// Build a baseline canonical record-map entry list (the exact
 /// `(key, value)` pairs the encoder would emit for `record`,
 /// pre-canonical-sort). Used by tests that want to mutate one entry

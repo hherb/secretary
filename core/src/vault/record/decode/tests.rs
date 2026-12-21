@@ -2,6 +2,7 @@
 
 use crate::vault::record::test_support::*;
 use crate::vault::record::*;
+use crate::vault::test_support::cbor_map_bytes_unsorted;
 
 use super::{parse_field_map, take_fields_map};
 
