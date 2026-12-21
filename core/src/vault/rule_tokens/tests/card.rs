@@ -1,6 +1,7 @@
 //! Which token each `CardError` variant carries.
 
-use crate::cbor::{CborErrorKind, CborFault};
+use super::fault;
+use crate::cbor::CborErrorKind;
 use crate::crypto::sig::SigError;
 use crate::identity::card::CardError;
 use crate::vault::manifest::RuleToken;
@@ -8,10 +9,6 @@ use crate::vault::manifest::RuleToken;
 /// `CardError`'s variant count. A new variant is a compile error in the
 /// exhaustive match below first, and a failure of this count second.
 const CARD_ERROR_VARIANTS: usize = 15;
-
-fn fault(kind: CborErrorKind) -> CborFault {
-    CborFault { kind, offset: None }
-}
 
 fn every_variant_and_its_token() -> Vec<(CardError, RuleToken)> {
     vec![
