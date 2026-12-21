@@ -38,6 +38,8 @@ mod repair;
 pub mod retention;
 mod rule_tokens;
 pub(crate) mod session_state;
+#[cfg(test)]
+pub(crate) mod test_support;
 pub mod trash_merge;
 pub(crate) mod trash_orphans;
 pub(crate) mod trash_relocation;
