@@ -32,7 +32,8 @@ non-error use. Confining `format!` there would buy one rule at the price of
 allowlist's highest-weight sections exist to carry. The bridge's error
 strings are already gated at their initializers by E3.
 
-SCOPE: `format!` ONLY — and that scope is a CENSUS FINDING, not a claim that
+SCOPE: `format!` ONLY (with its own spellings — `format_args!` and a rename,
+below) — and that scope is a CENSUS FINDING, not a claim that
 `format!` is the only construct CAPABLE of composing a runtime string from
 several parts. It is not: `String::push_str`, `write!`/`writeln!` into a
 `String` buffer, the `+` operator on an owned `String`, and `.join()` on a

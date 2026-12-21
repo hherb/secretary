@@ -444,7 +444,8 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   dotless local reassignment — and closing THAT gap does not depend on
   closing this one: this fix denies the declaration outright; it does not
   make the subsequent bare reassignment visible to any regex.
-- RULE E5's SCOPE IS `format!` ONLY, and that scope is a CENSUS FINDING, not
+- RULE E5's SCOPE IS `format!` ONLY (with its own spellings `format_args!`
+  and a rename, since #499), and that scope is a CENSUS FINDING, not
   a claim that `format!` is the only construct CAPABLE of composing a
   runtime string from several parts (`payload_guard/rules/e5.py`'s own
   docstring makes the same correction, at length, after this exact

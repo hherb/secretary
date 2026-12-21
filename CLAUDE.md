@@ -216,8 +216,8 @@ bash android/scripts/check-log-hygiene.sh
 # (bridge + both wrapper roots; a fifth shape, the wrapper-only single-hop
 # DTO pass-through, was retired in #497/#500 once all four of its sites
 # moved onto a sanctioned constructor); E4 `impl GatedDetail` pinned to one file
-# (bridge-only); E5 `format!` confined to each wrapper crate's own detail.rs
-# (wrapper-only); E6 the `Detail(` tuple-struct constructor pinned to that
+# (bridge-only); E5 `format!` / `format_args!` confined to each wrapper crate's
+# own detail.rs, and no rename of either (wrapper-only); E6 the `Detail(` tuple-struct constructor pinned to that
 # same one file, and no submodule declared there beyond `private`/`tests`
 # (bridge-only, #515 — Rust privacy is module-SUBTREE scoped, so without
 # this a one-line `mod ext;` relocates minting into an unreviewed file).
@@ -2720,7 +2720,8 @@ claiming more coverage than the code delivers:
   `io::Error` payload position: the rule matches the type spelled out
   (`io::Error::new(...)`), so an aliased import is invisible to it — the same
   blind spot `E4` has for `GatedDetail`.
-- **`E5` covers `format!` only, and that scope is a census finding, not a
+- **`E5` covers `format!` only (with its own spellings `format_args!` and a
+  rename, since #499), and that scope is a census finding, not a
   claim that `format!` is the only construct CAPABLE of composing a runtime
   string from several parts.** It is not: `push_str`, `write!`/`writeln!`,
   the `+` operator on an owned `String`, and `.join()` can all do the same
