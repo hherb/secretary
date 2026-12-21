@@ -17,6 +17,15 @@
 //! at the boundary, so it cannot reach an error variant regardless of what
 //! upstream does.
 //!
+//! The ENCODE-side branches (`classify_ser`, and every `CborEncode` variant
+//! it feeds) are defensive and not unit-testable through any value this crate
+//! constructs (#484). `ciborium` 0.2.2 itself raises `ser::Error::Value` in
+//! one place, a tag value its tag serializer refuses, which nothing here
+//! builds; no `Serialize` impl in this crate calls `serde::ser::Error::custom`,
+//! the only other source; and every writer is a `Vec<u8>`, whose writes do
+//! not fail. The two `classify_ser` tests below hand it a hand-built error
+//! instead. Do not hunt for an input.
+//!
 //! See `docs/superpowers/specs/2026-08-05-474-error-payload-hygiene-design.md`.
 //!
 //! Split into a directory module (#547 Task 3): this file keeps the codec

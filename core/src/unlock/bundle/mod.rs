@@ -142,6 +142,10 @@ pub enum BundleError {
     /// duplicates in canonical input. `field` is a spec key name — this is
     /// raised from `set_once`, reached only after the unknown-key arm has
     /// rejected anything not in the §5 set.
+    ///
+    /// A tuple variant like [`Self::MissingField`] beside it, where
+    /// `CardError::DuplicateField` is a struct variant like its own
+    /// `MissingField`. The two enums are left unaligned on purpose (#484).
     #[error("duplicate bundle field: {0}")]
     DuplicateField(&'static str),
 
