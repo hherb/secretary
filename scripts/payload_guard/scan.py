@@ -18,16 +18,17 @@ from payload_guard.allowlist import load_allowlist
 from payload_guard.config import ALLOWLIST_PATH, DETAIL_MODULE_REL, REPO_ROOT
 from payload_guard.discovery import (
     _discover_tier_inputs, discover_local_detail_decoys,
-    discover_scanned_error_type_names, foreign_use_names,
+    discover_scanned_error_type_names,
 )
 from payload_guard.roots import SCAN_ROOTS
 from payload_guard.rules.e1 import scan_source
 from payload_guard.rules.e2 import scan_bridge_plain_declarations
 from payload_guard.rules.e3 import sanctioned_constructor_names, scan_bridge_construction_sites
-from payload_guard.rules.e4 import is_detail_module, scan_bridge_gated_detail_impls
+from payload_guard.rules.e4 import scan_bridge_gated_detail_impls
 from payload_guard.rules.e5 import scan_wrapper_format_confinement
 from payload_guard.rules.e6 import scan_bridge_detail_construction
 from payload_guard.types import Finding
+from payload_guard.use_tree import foreign_use_names
 
 
 def _check_roots_resolve() -> list[str]:

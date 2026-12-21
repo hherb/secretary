@@ -3,7 +3,8 @@
 `skip_attributes` and `split_top_level` sit here rather than in `discovery.py`
 or in `rules/e1.py` because each has THREE consumers spanning both of those
 modules: `discovery.py`'s `discover_error_struct_declarations`
-(`skip_attributes`) and `_use_bound_names` (`split_top_level`), plus
+(`skip_attributes`) and `_use_bound_names` (`split_top_level`; in
+`discovery.py` when this was written, in `use_tree.py` since #495), plus
 `rules/e1.py`'s `scan_source` (both) and `rules/e2.py`'s
 `_bridge_plain_enum_variant_findings` (both) (#486 task 4). Neither
 `discovery.py` importing from `rules/e1.py` nor the reverse is acceptable —

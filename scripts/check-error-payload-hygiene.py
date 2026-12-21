@@ -732,9 +732,9 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   (`payload_guard/discovery.py`) matches by NAME (bare,
   `<parent-module>::Name`, or `crate::<path>::Name`), not by real
   `use`-import / path resolution. A BARE spelling is therefore a
-  tree-global claim, and
-  `foreign_use_names` (same module) withdraws it per-file for every name
-  that file `use`s from outside the crate — which is what stops
+  tree-global claim, and `foreign_use_names` (`payload_guard/use_tree.py`)
+  withdraws it per-file for every name that file `use`s from outside the
+  crate — which is what stops
   `use std::io::Error; ... Io(#[from] Error)` from riding on
   `core/src/error.rs`'s local `pub enum Error` (it did, silently, until this
   was added). That is evidence-based, not a resolver: it can only react to a
@@ -796,7 +796,7 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   independently scans somewhere under `core/src/**` — two DIFFERENT local
   enums sharing a bare name are both still soundly "safe by recursion."
   Its bare-name exposure is to a FOREIGN collision, which is what
-  `foreign_use_names` (`payload_guard/discovery.py`) addresses instead.
+  `foreign_use_names` (`payload_guard/use_tree.py`) addresses instead.
 - Every view comes from ONE lexical pass (`lex_spans`, in
   `payload_guard/lexer.py`), which handles line comments, NESTED block
   comments, ordinary and byte strings with escapes and `\` + newline
@@ -809,7 +809,7 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   block comment as running to end-of-input. That is the conservative
   reading for the credit registries (the tail stops being code, so
   declarations in it stop being credited) and it is why `foreign_use_names`
-  (`payload_guard/discovery.py`) does not read those views — see the next
+  (`payload_guard/use_tree.py`) does not read those views — see the next
   point.
 - THE FAIL-CLOSED ARGUMENT IS PER-PASS, NOT GLOBAL, and stating it globally
   was itself a defect. "Blanking can only HIDE text, so a view bug loses a
@@ -817,7 +817,7 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   CREDIT-GRANTING registries (local error enums, type aliases, consts) and
   false for the two CREDIT-WITHDRAWING passes: hiding a `use` in
   `foreign_use_names`, or revealing an extra `mod` in `top_level_mod_names`
-  (both in `payload_guard/discovery.py`), RESTORES a credit. Those two are
+  (both in `payload_guard/use_tree.py`), RESTORES a credit. Those two are
   wired to read the views whose failure direction matches their own
   polarity (raw + comments-blanked for the withdrawal; the fully blanked
   discovery view for the local-root grant). A correctness claim that does
@@ -897,7 +897,8 @@ Filing a new one means adding it here AND there.
         contains zero `format!`). The gap is the same either way: rule E3
         gates the io payload ARGUMENT, and nothing gates it out of root.
         Not reachable from the bridge today.
-- #495  `payload_guard/discovery.py` is two unrelated parsers in one file.
+- #495  CLOSED IN CODE: the `use`-tree / foreign-name parser moved verbatim
+        to `payload_guard/use_tree.py`. See #874 for what is left.
 - #498  STRUCTURAL half only. Its cheaper half (E3's string-literal hint
         rule) landed in #500; a closed `enum Context` / `enum ArgField` is
         what would make a leaked `&'static str` unrepresentable. See the
@@ -953,6 +954,8 @@ Filing a new one means adding it here AND there.
         equivalent for a tuple-struct constructor, so E6 is the ONLY
         enforcement. Also records that the derived decoy-identifier set is
         PascalCase-only by reviewed choice. Same root cause as #512.
+- #874  `payload_guard/discovery.py` is still about twice the 500-line
+        convention after #495's split; the candidate seams are listed there.
 
 CLOSED IN CODE by #515: #505, #507, #511 (above), plus the six review
 findings that produced this round — the `resolver = "2"` precondition is
