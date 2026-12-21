@@ -113,13 +113,13 @@ defines the three secret-bearing wrappers used throughout the crate
 | `X25519Secret` | `crypto::kem` | `Sensitive<[u8; 32]>` | inherits | ✓ |
 | `MlKem768Secret` | `crypto::kem` | tuple-struct wrapping `SecretBytes` | derives `Zeroize, ZeroizeOnDrop`; inner field drops + zeroizes (idempotent) | ✓ — same follow-up as `MlDsa65Secret`. |
 | `Mnemonic` | `unlock::mnemonic` | `phrase: String` + `entropy: Sensitive<[u8; 32]>` | custom `Drop` zeroizes `phrase`; `entropy` inherits | ✓ |
-| `IdentityBundle` | `unlock::bundle` | four secret-key fields wrapped in `Sensitive` | implicit drop drops fields in source order; each `Sensitive` zeroizes | ✓ — custom redacting `Debug` at [bundle/mod.rs:228-244](../../../core/src/unlock/bundle/mod.rs#L228-L244); no `Clone`, no `PartialEq` |
+| `IdentityBundle` | `unlock::bundle` | four secret-key fields wrapped in `Sensitive` | implicit drop drops fields in source order; each `Sensitive` zeroizes | ✓ — custom redacting `Debug` at [bundle/mod.rs:232-248](../../../core/src/unlock/bundle/mod.rs#L232-L248); no `Clone`, no `PartialEq` |
 | `UnlockedIdentity` | `unlock::mod` | composes `Sensitive<[u8; 32]>` (IBK) + `IdentityBundle` | implicit drop | ✓ |
 | `Fingerprint` | `identity::fingerprint` | `[u8; 16]` (public value, *not* secret) | n/a (public) | ✓ — newly doc-commented in commit `e921e99` to make the public-value status obvious. |
 
 ## Drop ordering — composite types holding multiple secrets
 
-`IdentityBundle` ([bundle/mod.rs:189-220](../../../core/src/unlock/bundle/mod.rs#L189-L220))
+`IdentityBundle` ([bundle/mod.rs:193-224](../../../core/src/unlock/bundle/mod.rs#L193-L224))
 declares fields in this order:
 
 ```rust

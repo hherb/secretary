@@ -1,16 +1,13 @@
 use super::*;
 
 /// `canonical_error_to_card_error` must map `CapacityBoundExceeded` to
-/// `CardError::Malformed`, not silently drop it (#547 round 2, N4). The
-/// error path itself is unreachable by construction on today's `Value`
-/// variant set (see `size.rs`'s tests), which is why this constructs
-/// the `CanonicalError` directly rather than driving it through
+/// `CardError::CanonicalSizeBoundExceeded`, not silently drop it (#547
+/// round 2, N4). The error path itself is unreachable by construction on
+/// today's `Value` variant set (see `size.rs`'s tests), which is why this
+/// constructs the `CanonicalError` directly rather than driving it through
 /// `encode_canonical_map` — but the mapping function is ordinary code
 /// with no such excuse, and had zero coverage before this test. `actual`
-/// / `bound` are discarded by design (`CardError::Malformed` only ever
-/// carries a `&'static str` literal), so this asserts on the resulting
-/// variant and message rather than on numbers that were never threaded
-/// through.
+/// / `bound` are threaded through, so this asserts on both.
 #[test]
 fn canonical_error_capacity_bound_exceeded_maps_to_card_error() {
     let err = CanonicalError::CapacityBoundExceeded {

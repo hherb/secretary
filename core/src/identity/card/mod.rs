@@ -197,6 +197,13 @@ pub enum CardError {
     /// A known §6 field appeared more than once. `field` is a spec key name:
     /// this is raised from `set_once`, reached only after the unknown-key arm
     /// has rejected anything not in the §6 set.
+    ///
+    /// Here `field` is the key NAME. In
+    /// [`crate::vault::record::RecordError::DuplicateKey`] and its block
+    /// twin it is a map-LEVEL hint instead, because those keys are decrypted
+    /// plaintext (#474). `BundleError::DuplicateField` carries the same name
+    /// as a tuple variant; each enum matches its own `MissingField`, so the
+    /// two shapes are left unaligned on purpose (#484).
     #[error("duplicate card field: {field}")]
     DuplicateField {
         /// The §6 CBOR key name.
@@ -380,20 +387,16 @@ fn canonical_error_to_card_error(e: CanonicalError) -> CardError {
         // #586/#602: the value handed in repeats a CBOR map key, which
         // would encode to an ambiguous body — one two conformant readers
         // may resolve differently while both accepting the §8 signature.
-        // Live since #602 (see this function's doc). `index` is discarded
-        // because `CardError::Malformed` carries only fixed `&'static str`
-        // literals — a shape constraint of that variant, NOT a #474
-        // plaintext concern: `CanonicalError::DuplicateKey`'s own doc
-        // certifies `index` as data-free by construction.
+        // Live since #602 (see this function's doc). `index` is carried
+        // through: `CanonicalError::DuplicateKey`'s own doc certifies it as
+        // data-free by construction, so it is not a #474 plaintext concern.
         CanonicalError::DuplicateKey { index } => CardError::CanonicalDuplicateKey { index },
         CanonicalError::TagRejected { .. } => CardError::TagRejected,
         // Post-hoc tripwire for a future `ciborium::Value` variant the size
         // bound in `crate::vault::canonical` cannot name — see
         // `CanonicalError::CapacityBoundExceeded`. `actual`/`bound` are
-        // discarded rather than threaded through: `CardError::Malformed`
-        // only carries `&'static str` by design (a closed set of literals,
-        // never runtime content), and this arm is not expected to fire on
-        // any input this crate constructs today.
+        // threaded through (two sizes, never content). This arm is not
+        // expected to fire on any input this crate constructs today.
         CanonicalError::CapacityBoundExceeded { actual, bound } => {
             CardError::CanonicalSizeBoundExceeded { actual, bound }
         }

@@ -121,9 +121,9 @@ fn canonical_error_to_bundle_error(e: CanonicalError) -> BundleError {
         // encode to an ambiguous body. Unreachable in practice —
         // `to_canonical_cbor` pushes eleven fixed `KEY_*` literals and this
         // type has no forward-compat `unknown` bag — but the bundle DOES go
-        // through `to_canonical_vec`, so unlike `identity::card`'s twin this
-        // arm is structurally live. `index` is discarded because
-        // `BundleError::Malformed` carries only fixed `&'static str`
+        // through `to_canonical_vec`, so this arm is structurally live, as
+        // `identity::card`'s twin has been since #602. `index` is discarded
+        // because `BundleError::Malformed` carries only fixed `&'static str`
         // literals — a shape constraint of that variant, NOT a #474
         // plaintext concern: `CanonicalError::DuplicateKey`'s own doc
         // certifies `index` as data-free by construction.
