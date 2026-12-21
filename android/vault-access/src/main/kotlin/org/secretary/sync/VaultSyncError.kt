@@ -58,7 +58,7 @@ import org.secretary.diagnostics.SecretFreeThrowable
  *   TWO RESIDUALS keep this weaker than a proof (see the guard's LIMITS section):
  *   `&'static str` discourages a runtime string rather than forbidding one — safe Rust can
  *   mint one via `Box::leak` (#498) — and rule E5's `format!`-only scope is a census, not a
- *   structural guarantee (#499). Both are tree-wide caveats, not specific to this arm.
+ *   structural guarantee. Both are tree-wide caveats, not specific to this arm.
  *   `VaultSyncErrorMapping.kt`'s Kotlin side adds no further risk on top: exactly ONE
  *   producer, no Kotlin-side interpolation. Unlike its browse-surface namesake
  *   ([org.secretary.browse.VaultBrowseError.InvalidArgument], REDACTED because

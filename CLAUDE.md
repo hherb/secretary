@@ -2754,7 +2754,9 @@ claiming more coverage than the code delivers:
   site has no spelling to match, so the RENAME (`format as` /
   `format_args as`) is the finding, in every wrapper file INCLUDING the
   sanctioned `detail.rs`, where a `pub(crate) use` would re-export the
-  macro crate-wide (`WP13`-`WP15`, `WN5`). `E5` also SKIPS `#[cfg(test)]` spans —
+  macro crate-wide. A `macro_rules!` wrapping `format_args!` there does the
+  same without the word `as`, so `detail.rs` may not define one at all
+  (`WP13`-`WP16`, `WN5`). `E5` also SKIPS `#[cfg(test)]` spans —
   ten live sites depend on that, and `WN3` is the only thing pinning it.
 - **`E3`'s signature gate, and the two decoy classes it is matched by
   spelling against.** The `&str` half is CLOSED (#496 opened it, #504 closed

@@ -62,8 +62,12 @@ E4 discloses for `use detail::GatedDetail as GD;` — so the RENAME ITSELF
 (`format as` / `format_args as`) is the finding, in every file of the root
 INCLUDING the sanctioned detail module: a `pub(crate) use std::format_args
 as fa;` there would re-export the macro crate-wide under a name no call
-site reveals. Census at #499: zero hits of either spelling in both wrapper
-crates, so no allowlist entry was needed. What stays open is a macro
+site reveals. The same re-export works WITHOUT a rename — `macro_rules! fa
+{ (..) => { format_args!(..) } }` in detail.rs plus `pub(crate) use fa;` —
+so the detail module may not define a `macro_rules!` at all (WP16, from the
+#499 review). Census at #499: zero hits of either spelling and zero
+`macro_rules!` in both wrapper crates, so no allowlist entry was needed.
+What stays open is a macro
 produced by ANOTHER macro (below) and a rename through an intermediate
 path the matcher does not spell, e.g. a crate that re-exports `format`
 under another name and is then imported plainly — no such crate is a
@@ -146,6 +150,7 @@ FORMAT_MACRO_RE = re.compile(r"\b(format(?:_args)?)\s*!\s*[\(\[\{]")
 # finding (#499). Matched as `<name> as` anywhere, not only inside a `use`:
 # over-matching here is fail-closed.
 FORMAT_RENAME_RE = re.compile(r"\bformat(?:_args)?\s+as\b")
+MACRO_RULES_RE = re.compile(r"\bmacro_rules\s*!")
 
 
 def scan_wrapper_format_confinement(
@@ -190,6 +195,19 @@ def scan_wrapper_format_confinement(
                 )
             )
     if in_detail_module:
+        # A macro defined here would carry the exemption to its every caller
+        # (`pub(crate) use fa;`) — WP15's re-export without the word `as`.
+        for m in MACRO_RULES_RE.finditer(depth_view):
+            if not _inside(m.start(), excluded):
+                findings.append(
+                    finding(
+                        m.start(),
+                        "<macro in detail module>",
+                        "macro_rules!",
+                        "a macro here exports the detail-module exemption "
+                        "to its callers; write a function instead",
+                    )
+                )
         return findings
     for m in FORMAT_MACRO_RE.finditer(depth_view):
         if not _inside(m.start(), excluded):

@@ -487,7 +487,9 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   no spelling a text matcher knows, the RENAME (`format as` /
   `format_args as`) is itself the finding, in every wrapper file including
   the sanctioned detail.rs (a rename there re-exports the macro crate-wide).
-  Still open: a re-export of `format` by some intermediate crate imported
+  For the same reason detail.rs may not define a `macro_rules!` (WP16): one
+  wrapping `format_args!` there and re-exported with `pub(crate) use` does
+  what the rename does without the word `as`. Still open: a re-export of `format` by some intermediate crate imported
   under a plain name (no such crate is a dependency of either wrapper).
 - RULE E5's `#[cfg(test)]` CARVE-OUT is not visible from the rule's summary
   above (#496). E5 skips any `format!` inside a `#[cfg(test)]` span, and
@@ -912,8 +914,8 @@ Filing a new one means adding it here AND there.
         `&'static str` bullet above — do not write #498 as closed.
 - #499  CLOSED IN CODE: E5 now matches `format_args!` like `format!`, and
         flags a rename of either macro (`format as` / `format_args as`) in
-        every wrapper file, the sanctioned detail.rs included. Controls
-        WP13-WP15, WN5.
+        every wrapper file, the sanctioned detail.rs included, where a
+        `macro_rules!` is now refused too. Controls WP13-WP16, WN5.
 - #501  ffi-py's pytest suite never runs in CI.
 - #502  `desktop/src-tauri` builds its own `AppError { detail: String }`
         outside every scan root.

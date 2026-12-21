@@ -290,6 +290,19 @@ WRAPPER_POSITIVE_CONTROLS: list[tuple] = [
         {"rule": "E5", "field": "format as"},
         {"path_label": "ffi/secretary-ffi-py/src/detail.rs"},
     ),
+    (
+        "WP16 #499 review: WP15 without the word `as`. A `macro_rules!` in "
+        "the sanctioned detail module whose body spells `format_args!` is "
+        "exempt there like any `format!`, and `pub(crate) use fa;` hands it "
+        "to the whole crate, so `crate::detail::fa!(..)` composes a string "
+        "with no spelling the call-site matcher knows. Census at #499: zero "
+        "`macro_rules!` in either wrapper crate, so the detail module may "
+        "not define one at all",
+        ''' macro_rules! fa { ($($t:tt)*) => { format_args!($($t)*) } }
+            pub(crate) use fa; ''',
+        {"rule": "E5", "field": "macro_rules!"},
+        {"path_label": "ffi/secretary-ffi-py/src/detail.rs"},
+    ),
 ]
 
 WRAPPER_NEGATIVE_CONTROLS: list[tuple] = [
