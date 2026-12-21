@@ -46,6 +46,13 @@ REQUIRED_STEPS: tuple[RequiredStep, ...] = (
         " --features differential-replay --test differential_replay",
         linux_only=True,
     ),
+    # ffi-py's Python test layer (#501); `cargo test` runs only its Rust units.
+    RequiredStep(
+        TEST_YML,
+        "rust-test",
+        "uv run --locked --reinstall-package secretary-ffi-py --directory ffi/secretary-ffi-py pytest",
+        linux_only=True,
+    ),
     RequiredStep(TEST_YML, "clean-room-conformance", "uv run core/tests/python/conformance.py"),
     RequiredStep(TEST_YML, "swift-log-hygiene", "bash ios/scripts/check-public-log-hygiene.sh --self-test"),
     RequiredStep(TEST_YML, "swift-log-hygiene", "bash ios/scripts/check-public-log-hygiene.sh"),

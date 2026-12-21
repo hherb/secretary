@@ -89,7 +89,7 @@ Exposed Python surface:
 
 - **No vault crypto.** No `unlock`, no `open_vault`, no `Record` types. Comes in B.2.
 - **No exception marshalling.** All B.1 functions are infallible. Fallible operations (and `PyResult` ergonomics) come with the first crypto-bearing function in B.2.
-- **No CI integration for the Python pytest layer.** Repo has no `.github/workflows/` yet (matches the deferred-CI pattern from `core/tests/python/spec_test_name_freshness.py`); the manual invocation above is the source of truth until CI infrastructure lands.
+- **No CI integration for the Python pytest layer** — superseded (#501): `test.yml`'s `cargo test (ubuntu-latest)` leg now runs `uv run --locked --reinstall-package secretary-ffi-py --directory ffi/secretary-ffi-py pytest`, pinned by `scripts/check-ci-wiring.py`. `--reinstall-package` forces the wheel rebuild, so the stale-`.so` trap above cannot reach CI.
 - **No multi-version Python matrix.** Whatever `uv` resolves under `requires-python = ">=3.11"`.
 - **No abi3 / stable ABI.** Build for whatever Python version `uv` resolves; abi3 is a release-engineering decision for a future B.x.
 - **No Swift / Kotlin bindings.** Lives in [secretary-ffi-uniffi](../secretary-ffi-uniffi/) (Swift landed in B.1.1; Kotlin smoke runner deferred to B.1.1.1).

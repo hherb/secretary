@@ -34,6 +34,9 @@ cargo test --release --locked --workspace
 cargo test --release --locked -p secretary-core \
   --features differential-replay --test differential_replay
 
+step "ffi-py pytest"
+uv run --locked --reinstall-package secretary-ffi-py --directory ffi/secretary-ffi-py pytest
+
 step "hygiene guards (--self-test first)"
 for g in ffi/scripts/check-lean-binding.sh \
          ios/scripts/check-public-log-hygiene.sh \

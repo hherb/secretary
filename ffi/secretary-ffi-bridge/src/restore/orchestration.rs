@@ -40,9 +40,8 @@ use crate::vault::OpenVaultManifest;
 /// - [`FfiVaultError::MissingRecipientCard`] — a recipient on the
 ///   trashed file's wrap table cannot be resolved to a `contact_uuid`
 ///   via the contacts/-scan; the trash file and manifest are untouched.
-/// - [`FfiVaultError::FolderInvalid`] — I/O failure (e.g. cross-
-///   filesystem rename `EXDEV`, or an atomic-write failure on the
-///   manifest).
+/// - [`FfiVaultError::FolderInvalid`] — I/O failure (e.g. an atomic-write
+///   failure copying the block into `blocks/`, or on the manifest).
 /// - [`FfiVaultError::SaveCryptoFailure`] — crypto / encoding failure
 ///   on already-validated inputs.
 pub fn restore_block(

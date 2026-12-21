@@ -26,8 +26,8 @@ use crate::vault::OpenVaultManifest;
 /// - `VaultMissingRecipientCard` — a wrap recipient cannot be
 ///   resolved to a `contact_uuid` via the contacts/-scan; the trash
 ///   file and manifest are untouched.
-/// - `VaultFolderInvalid` — I/O failure during the rename or manifest
-///   atomic-write.
+/// - `VaultFolderInvalid` — I/O failure during the copy into `blocks/`
+///   or the manifest atomic-write.
 #[pyfunction]
 #[allow(clippy::needless_pass_by_value)] // owned Vec<u8> for bytes ∪ bytearray accept
 pub(crate) fn restore_block(

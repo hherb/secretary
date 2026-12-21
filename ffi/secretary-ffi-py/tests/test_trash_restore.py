@@ -334,12 +334,13 @@ def test_restore_block_purges_older_copies(tmp_path: Path) -> None:
                 NOW_MS_BASE + 5_000,
             )
 
-            # Newest moved to blocks/, older purged.
+            # Newest copied to blocks/, older purged. The newest trash file
+            # is KEPT for merges that still need it (core restore step 6,
+            # #783), so it is the only one left.
             assert (dst / "blocks" / f"{uuid_hex}.cbor.enc").exists()
             assert not older.exists()
-            # Only `newest` and `older` were ever written; both are gone.
             remaining = glob.glob(str(dst / "trash" / f"{uuid_hex}.cbor.enc.*"))
-            assert remaining == []
+            assert remaining == [str(newest)]
 
 
 # ---------------------------------------------------------------------------

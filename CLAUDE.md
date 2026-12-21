@@ -1695,9 +1695,10 @@ survived it. Six things:
   required JOB going green proves nothing about the steps inside it.
   `scripts/check-ci-wiring.py` (code in `scripts/ci_wiring/`) parses
   `test.yml` and `rust-lint.yml` and fails if any row of its `REQUIRED_STEPS`
-  table (this step, conformance.py, every hygiene guard, fmt/clippy/doc) has
-  its step deleted or its command changed, is `if:`-gated off (only the two
-  `linux_only` rows may carry `runner.os == 'Linux'`), `continue-on-error`,
+  table (this step, ffi-py's pytest step (#501), conformance.py, every
+  hygiene guard, fmt/clippy/doc) has its step deleted or its command
+  changed, is `if:`-gated off (only the three `linux_only` rows may carry
+  `runner.os == 'Linux'`), `continue-on-error`,
   run under an overridden `shell:` / `working-directory:`, behind a `needs:`,
   left without a Linux runner, or behind a `pull_request` branch / path /
   `types` filter. A step's `name:` is not read. Measured: deleting this
