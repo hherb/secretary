@@ -191,10 +191,7 @@ def run_real_scan() -> int:
             elif v.rule == "E4":
                 detail = f"impl GatedDetail for `{v.field}`: {v.field_type}"
             elif v.rule == "E5":
-                detail = (
-                    f"`format!` outside the sanctioned detail module — "
-                    f"{v.field_type}"
-                )
+                detail = f"`{v.field}`: {v.field_type}"
             else:
                 detail = f"variant {v.variant} interpolates `{v.field}: {v.field_type}`"
             print(

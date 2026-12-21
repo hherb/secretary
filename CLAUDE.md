@@ -216,8 +216,8 @@ bash android/scripts/check-log-hygiene.sh
 # (bridge + both wrapper roots; a fifth shape, the wrapper-only single-hop
 # DTO pass-through, was retired in #497/#500 once all four of its sites
 # moved onto a sanctioned constructor); E4 `impl GatedDetail` pinned to one file
-# (bridge-only); E5 `format!` confined to each wrapper crate's own detail.rs
-# (wrapper-only); E6 the `Detail(` tuple-struct constructor pinned to that
+# (bridge-only); E5 `format!` / `format_args!` confined to each wrapper crate's
+# own detail.rs, and no rename of either (wrapper-only); E6 the `Detail(` tuple-struct constructor pinned to that
 # same one file, and no submodule declared there beyond `private`/`tests`
 # (bridge-only, #515 — Rust privacy is module-SUBTREE scoped, so without
 # this a one-line `mod ext;` relocates minting into an unreviewed file).
@@ -2720,7 +2720,8 @@ claiming more coverage than the code delivers:
   `io::Error` payload position: the rule matches the type spelled out
   (`io::Error::new(...)`), so an aliased import is invisible to it — the same
   blind spot `E4` has for `GatedDetail`.
-- **`E5` covers `format!` only, and that scope is a census finding, not a
+- **`E5` covers `format!` only (with its own spellings `format_args!` and a
+  rename, since #499), and that scope is a census finding, not a
   claim that `format!` is the only construct CAPABLE of composing a runtime
   string from several parts.** It is not: `push_str`, `write!`/`writeln!`,
   the `+` operator on an owned `String`, and `.join()` can all do the same
@@ -2746,10 +2747,17 @@ claiming more coverage than the code delivers:
   string literal. Leaving all five constructs out of `E5`'s scope is a
   reviewed, point-in-time decision, not a structural guarantee — if any
   census stops holding, `E5` widens to cover it. **Two spellings of
-  `format!` itself also evade it** (found in #496, no live producer): a
-  macro RENAME (`use std::format as fmt2;` then `fmt2!(...)`), which is the
-  same alias blind spot `E4` has, and `std::fmt::format(format_args!(..))`,
-  which is what `format!` expands to. `E5` also SKIPS `#[cfg(test)]` spans —
+  `format!` itself evaded it until #499** (found in #496, no live
+  producer): a macro RENAME (`use std::format as fmt2;` then
+  `fmt2!(...)`), the same alias blind spot `E4` has, and
+  `std::fmt::format(format_args!(..))`, which is what `format!` expands
+  to. `format_args!` is now confined exactly like `format!`. A renamed call
+  site has no spelling to match, so the RENAME (`format as` /
+  `format_args as`) is the finding, in every wrapper file INCLUDING the
+  sanctioned `detail.rs`, where a `pub(crate) use` would re-export the
+  macro crate-wide. A `macro_rules!` wrapping `format_args!` there does the
+  same without the word `as`, so `detail.rs` may not define one at all
+  (`WP13`-`WP16`, `WN5`). `E5` also SKIPS `#[cfg(test)]` spans —
   ten live sites depend on that, and `WN3` is the only thing pinning it.
 - **`E3`'s signature gate, and the two decoy classes it is matched by
   spelling against.** The `&str` half is CLOSED (#496 opened it, #504 closed
@@ -2907,8 +2915,7 @@ against the tracker rather than trusted: **#494** (the out-of-root
 `cli/src/daemon/vault.rs` `io::Error` mint), **#498** — its cheaper half
 landed in #500, its **structural half stays open** and must not be written
 as closed —
-**#499** (`E5` misses the macro-rename and `format_args!` spellings of
-`format!`), **#501** (ffi-py's pytest suite never runs in CI), **#502**
+**#501** (ffi-py's pytest suite never runs in CI), **#502**
 (`desktop/src-tauri` builds its own `AppError { detail: String }` outside
 every scan root), **#506** (that script is 1253
 lines and wants the `payload_guard/` package treatment), **#508** (`E3`
@@ -2929,7 +2936,8 @@ same `rglob` symlink gap plus a `target` path-COMPONENT exclusion that drops
 a legitimately-named subtree; #510 is scoped to `payload_guard`, so nothing
 tracked the placement guard's copies until this — latent, not live), and
 **#874** (`payload_guard/discovery.py` is still about twice the 500-line
-convention after #495's split). **#495** is closed **in code**: the
+convention after #495's split). **#499** is closed **in code** (see the
+`E5` bullet above). **#495** is closed **in code**: the
 `use`-tree / foreign-name parser, `foreign_use_names` included, moved
 verbatim to `payload_guard/use_tree.py`.
 **#505** (`DEFAULT_ROOTS` completeness now DERIVED from the root manifest's
