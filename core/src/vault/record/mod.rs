@@ -204,10 +204,23 @@ impl UnknownValue {
     /// `to_canonical_vec` and `encode_canonical_map` each pre-reserve
     /// against, and this was one of three sibling sites the pass that added
     /// those missed.
+    ///
+    /// The reserve is backed by the same post-fill `CapacityBoundExceeded`
+    /// tripwire those two siblings carry (#591): a real runtime check, not
+    /// `debug_assert!`, since this crate's only `debug-assertions = true` is
+    /// `core/fuzz`, excluded from the workspace. It DETECTS an under-reserve
+    /// after the fact; the realloc it catches has already happened.
     pub fn to_canonical_cbor(&self) -> Result<Vec<u8>, RecordError> {
-        let mut buf = Vec::with_capacity(cbor_size_bound(&self.0));
+        let bound = cbor_size_bound(&self.0);
+        let mut buf = Vec::with_capacity(bound);
         ciborium::ser::into_writer(&self.0, &mut buf)
             .map_err(|e| RecordError::CborEncode(classify_ser(&e)))?;
+        if buf.len() > bound {
+            let actual = buf.len();
+            // Wipe the written subtree rather than dropping it bare.
+            drop(SecretBytes::new(buf));
+            return Err(RecordError::CanonicalSizeBoundExceeded { actual, bound });
+        }
         Ok(buf)
     }
 
