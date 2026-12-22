@@ -10,41 +10,48 @@ check: a fixture regenerated from the Rust code after a §5a drift reds here.
 
 from __future__ import annotations
 
-import json
-import sys
-
 from conformance_lib.fixtures import device_kek_kat_path, load_json_fixture
 from conformance_lib.wire.device_wrap import derive_device_kek
 
-# The fixture holds three vectors. A floor keeps a truncated or emptied file
-# from passing with nothing compared.
-MIN_VECTORS = 3
+# The fixture holds three vectors with distinct secrets. The floor counts
+# DISTINCT secrets compared, so an emptied file, or one whose rows were
+# collapsed onto a single secret, cannot pass with less than it claims.
+MIN_DISTINCT_SECRETS = 3
 
 
 def section_device_kek_kat() -> tuple[bool, list[str]]:
-    path = device_kek_kat_path()
-    if not path.exists():
-        print(f"MISSING: device_kek_kat.json at {path}", file=sys.stderr)
-        sys.exit(2)
-    try:
-        kat = load_json_fixture(path, "device_kek_kat.json")
-    except (json.JSONDecodeError, OSError):
-        sys.exit(2)
-    vectors = kat.get("vectors", [])
-    if len(vectors) < MIN_VECTORS:
-        return False, [f"  DK: {len(vectors)} vectors, expected at least {MIN_VECTORS}"]
+    kat = load_json_fixture(device_kek_kat_path(), "device_kek_kat.json")
+    vectors = kat.get("vectors") if isinstance(kat, dict) else None
+    if not isinstance(vectors, list):
+        return False, ["  DK: fixture has no `vectors` list"]
     ok = True
     lines: list[str] = []
-    for v in vectors:
-        secret = bytes.fromhex(v["device_secret"])
-        expected = bytes.fromhex(v["device_kek"])
+    compared: set[bytes] = set()
+    for i, v in enumerate(vectors):
+        # A malformed row is a named FAIL here, never a traceback out of
+        # main(), which has no per-section guard and would skip every later
+        # section, REG included.
+        try:
+            name = v["name"]
+            secret = bytes.fromhex(v["device_secret"])
+            expected = bytes.fromhex(v["device_kek"])
+        except (KeyError, TypeError, ValueError) as e:
+            ok = False
+            lines.append(f"  DK vector {i}: FAIL (malformed: {e!r})")
+            continue
         if len(secret) != 32 or len(expected) != 32:
             ok = False
-            lines.append(f"  DK {v['name']}: FAIL (secret/kek must be 32 bytes)")
+            lines.append(f"  DK {name}: FAIL (secret/kek must be 32 bytes)")
             continue
-        got = derive_device_kek(secret)
-        passed = got == expected
+        passed = derive_device_kek(secret) == expected
         ok = ok and passed
-        lines.append(f"  DK {v['name']}: {'PASS' if passed else 'FAIL'}")
-    lines.append(f"  DK: {len(vectors)} vectors re-derived from §5a")
+        compared.add(secret)
+        lines.append(f"  DK {name}: {'PASS' if passed else 'FAIL'}")
+    if len(compared) < MIN_DISTINCT_SECRETS:
+        ok = False
+        lines.append(
+            f"  DK: FAIL {len(compared)} distinct secrets compared, "
+            f"expected at least {MIN_DISTINCT_SECRETS}"
+        )
+    lines.append(f"  DK: {len(compared)} distinct secrets re-derived from §5a")
     return ok, lines
