@@ -100,14 +100,12 @@ fn manifest_precedence_kat_replays() {
     }
 }
 
-fn dup_index(row: &serde_json::Value) -> Option<usize> {
+fn dup_index(row: &serde_json::Value, label: &str) -> Option<usize> {
     match &row["dup_index"] {
         serde_json::Value::Null => None,
-        v => Some(
-            v.as_u64()
-                .unwrap_or_else(|| panic!("dup_index must be a non-negative integer"))
-                as usize,
-        ),
+        v => Some(v.as_u64().unwrap_or_else(|| {
+            panic!("row {label}: dup_index must be null or a non-negative integer")
+        }) as usize),
     }
 }
 
@@ -122,7 +120,7 @@ fn dup_index(row: &serde_json::Value) -> Option<usize> {
 /// reader asserts (#638).
 fn expect_of<'a>(row: &'a serde_json::Value, label: &str) -> Expectation<'a> {
     let want = row["expect"].as_str().expect("expect column");
-    match (want, field_str(row, "field"), dup_index(row)) {
+    match (want, field_str(row, "field"), dup_index(row, label)) {
         ("accept", None, None) => Expectation::Accept,
         ("rule4", None, None) => Expectation::Rule4,
         ("duplicate_key", Some(field), Some(index)) => Expectation::DuplicateKey { field, index },
@@ -213,7 +211,12 @@ fn every_row_matches_the_case_table() {
             "{}",
             hand_edited("map")
         );
-        assert_eq!(dup_index(row), want.index(), "{}", hand_edited("dup_index"));
+        assert_eq!(
+            dup_index(row, &label),
+            want.index(),
+            "{}",
+            hand_edited("dup_index")
+        );
     }
 }
 

@@ -1489,10 +1489,9 @@ Numbers here have moved once already — re-measure. Four things worth knowing:
   an ordinal on `DuplicateKey` alone, so `dup_index` is null on the 14
   `rule4` rows, which carried an ordinal no reader asserted until then.
   Without the table check those methods were reachable only from the
-  `#[ignore]`d generator, so no
-  test under `cargo test` consulted the file that states what §4.2 requires
-  — a decoder change plus a regenerated fixture would simply have become the
-  new contract. The same assertion `manifest_canonicality_kat.rs` makes for
+  `#[ignore]`d generator, so no test under `cargo test` consulted the file
+  that states what §4.2 requires — a decoder change plus a regenerated
+  fixture would simply have become the new contract. The same assertion `manifest_canonicality_kat.rs` makes for
   `expect_cause`, and for the reason its comment gives.
 - **The `map` column is Python-only, the mirror of `dup_index` being
   Rust-only.** `ManifestError::DuplicateKey` carries no map name, so the Rust
