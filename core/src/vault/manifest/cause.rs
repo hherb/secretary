@@ -6,6 +6,10 @@
 //! decode path computes. Keeping them apart also keeps `error.rs` from
 //! growing a second public type whose doc is longer than most of its
 //! variants.
+//!
+//! It also holds [`VectorClockArray`], an unrelated `Display` adapter for
+//! an encoder refusal (#611), kept beside [`OffsetSuffix`] because the two
+//! share a shape and `error.rs` is near the 500-line split threshold.
 
 use std::fmt;
 
