@@ -1,6 +1,6 @@
 //! Manifest layer-local error enum (`docs/vault-format.md` §4).
 
-use super::cause::{NonCanonicalCause, OffsetSuffix};
+use super::cause::{NonCanonicalCause, OffsetSuffix, VectorClockArray};
 use crate::cbor::CborFault;
 use crate::crypto::sig::SigError;
 use crate::vault::canonical::CanonicalError;
@@ -199,15 +199,25 @@ pub enum ManifestError {
     /// block's `vector_clock_summary` (#600).
     ///
     /// One variant for both arrays, mirroring
-    /// [`Self::VectorClockDuplicateDevice`] on the read side — which is
-    /// likewise shared, because `parse_vector_clock` serves both. Writer-
-    /// side twin; see [`Self::EncodeDuplicateBlockUuid`] for why the two
-    /// directions get separate variants.
+    /// [`Self::VectorClockDuplicateDevice`] on the read side, where the
+    /// sharing is a code-structure fact (`parse_vector_clock` serves both).
+    /// Here it is a choice, so the variant says which array (#611):
+    /// `block_index` is `None` for the top-level `vector_clock` and
+    /// `Some(i)` for `blocks[i].vector_clock_summary`, `i` being the
+    /// position in the [`Manifest`] as the caller built it, before the
+    /// encoder sorts `blocks`. An ordinal, never the repeated uuid, so the
+    /// payload stays data-free by construction (#474). Writer-side twin;
+    /// see [`Self::EncodeDuplicateBlockUuid`] for why the two directions
+    /// get separate variants.
     ///
     /// [`Manifest`]: super::Manifest
     /// [`encode_manifest`]: super::encode_manifest
-    #[error("cannot encode: vector clock contains duplicate device_uuid")]
-    EncodeVectorClockDuplicateDevice,
+    #[error("cannot encode: {} contains duplicate device_uuid", VectorClockArray(*block_index))]
+    EncodeVectorClockDuplicateDevice {
+        /// `None`: the top-level `vector_clock`. `Some(i)`: the
+        /// `vector_clock_summary` of `blocks[i]`, in caller order.
+        block_index: Option<usize>,
+    },
 
     /// The [`Manifest`] handed to [`encode_manifest`] declared a
     /// `manifest_version` no v1 client can open (#587).

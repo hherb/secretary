@@ -97,7 +97,7 @@ pub(super) fn device_uuids(entries: &[VectorClockEntry]) -> Vec<[u8; super::UUID
 /// direction, since each asserts the decode-side variant specifically.
 pub(super) fn check_no_repeated_array_values(m: &Manifest) -> Result<(), ManifestError> {
     if has_repeat(device_uuids(&m.vector_clock)) {
-        return Err(ManifestError::EncodeVectorClockDuplicateDevice);
+        return Err(ManifestError::EncodeVectorClockDuplicateDevice { block_index: None });
     }
     if has_repeat(m.blocks.iter().map(|b| b.block_uuid).collect()) {
         return Err(ManifestError::EncodeDuplicateBlockUuid);
@@ -109,9 +109,11 @@ pub(super) fn check_no_repeated_array_values(m: &Manifest) -> Result<(), Manifes
     // writer checking only `blocks[0]` is a divergence the corpus's
     // `vector_clock_summary__duplicate_device_uuid` row plants in
     // `blocks[1]` precisely to catch.
-    for block in &m.blocks {
+    for (i, block) in m.blocks.iter().enumerate() {
         if has_repeat(device_uuids(&block.vector_clock_summary)) {
-            return Err(ManifestError::EncodeVectorClockDuplicateDevice);
+            return Err(ManifestError::EncodeVectorClockDuplicateDevice {
+                block_index: Some(i),
+            });
         }
     }
     Ok(())

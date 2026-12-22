@@ -133,7 +133,10 @@ fn encode_manifest_rejects_a_duplicate_vector_clock_device_uuid() {
 
     let err = expect_rejected(encode_manifest(&m), "duplicate vector_clock device_uuid");
     assert!(
-        matches!(err, ManifestError::EncodeVectorClockDuplicateDevice),
+        matches!(
+            err,
+            ManifestError::EncodeVectorClockDuplicateDevice { block_index: None }
+        ),
         "expected EncodeVectorClockDuplicateDevice, got {err:?}"
     );
 }
@@ -149,7 +152,12 @@ fn encode_manifest_rejects_a_duplicate_device_uuid_in_a_non_first_block_summary(
 
     let err = expect_rejected(encode_manifest(&m), "duplicate summary device_uuid");
     assert!(
-        matches!(err, ManifestError::EncodeVectorClockDuplicateDevice),
+        matches!(
+            err,
+            ManifestError::EncodeVectorClockDuplicateDevice {
+                block_index: Some(1)
+            }
+        ),
         "expected EncodeVectorClockDuplicateDevice, got {err:?}"
     );
 }

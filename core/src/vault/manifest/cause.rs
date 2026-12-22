@@ -112,5 +112,19 @@ impl fmt::Display for OffsetSuffix {
     }
 }
 
+/// Names the array an `EncodeVectorClockDuplicateDevice` was found in
+/// (#611): `vector_clock` for `None`, `blocks[i].vector_clock_summary` for
+/// `Some(i)`. The same allocation-free adapter shape as [`OffsetSuffix`].
+pub(super) struct VectorClockArray(pub(super) Option<usize>);
+
+impl fmt::Display for VectorClockArray {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            Some(i) => write!(f, "blocks[{i}].vector_clock_summary"),
+            None => f.write_str("vector_clock"),
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests;
