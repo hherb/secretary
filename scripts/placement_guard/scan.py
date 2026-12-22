@@ -10,7 +10,7 @@ from pathlib import Path
 from .graph import build_feature_graph, build_workspace_rename_map
 from .roots import (
     find_empty_roots,
-    find_escaping_symlinks,
+    find_discovery_gaps,
     find_missing_roots,
     iter_manifests,
 )
@@ -69,7 +69,7 @@ def scan(roots: list[Path]) -> tuple[list[str], int, list[Path]]:
     violations.extend(find_duplicate_package_names(parsed))
     violations.extend(find_resolver_violations(parsed))
     violations.extend(find_unscanned_workspace_members(parsed, manifest_paths))
-    violations.extend(find_escaping_symlinks(roots))
+    violations.extend(find_discovery_gaps(roots))
 
     for manifest, data in parsed:
         label = str(manifest)

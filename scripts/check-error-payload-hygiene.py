@@ -975,9 +975,9 @@ Filing a new one means adding it here AND there.
         by spelling and never resolves a name. See "THE #500 NEWTYPE"
         boundary 2.
 - #514  CLOSED IN CODE. The placement guard's manifest discovery
-        (`placement_guard/roots.py`) denies a directory symlink leading
-        out of every scan root instead of skipping it, and skips `target`
-        only as Cargo's `<manifest dir>/target`. #510, the same symlink
+        (`placement_guard/roots.py`) denies a directory symlink no scan
+        root reaches, and a directory it cannot list, instead of skipping
+        them, and skips `target` only as Cargo's `<manifest dir>/target`. #510, the same symlink
         gap in THIS package, stays open.
 - #516  `--self-test`'s BP57 wiring probes write `.rs` files into the LIVE
         source tree (five of them as of #515, up from two). Removed in a

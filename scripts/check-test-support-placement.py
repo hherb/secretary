@@ -171,10 +171,12 @@ LIMITS (round 4 — stated precisely, because the most repeated review
 finding on this branch was documentation claiming more than the code does)
 ------------------------------------------------------------------------
   - Directory symlinks are never FOLLOWED, but since #514 none is skipped
-    in silence either. One resolving inside a scan root is skipped because
-    its real path is scanned anyway; one resolving outside every root is a
-    `DENIED:` line (`find_escaping_symlinks`). Until #514 `Path.rglob`
-    dropped both silently.
+    in silence either. One whose real path the walk reaches anyway is
+    skipped; any other (outside every root, or into a skipped `target`
+    build dir) is a `DENIED:` line, as is a directory that cannot be listed
+    (`find_discovery_gaps`). Until #514 `Path.rglob` dropped all of these
+    silently. A workspace MEMBER behind such a link was already denied by
+    `find_unscanned_workspace_members`; a non-member manifest was not.
   - A directory named `target` is skipped only when it sits beside a
     `Cargo.toml` and holds none of its own (`_is_build_dir`, #514). A
     non-crate `target` directory beside a manifest, with crates nested

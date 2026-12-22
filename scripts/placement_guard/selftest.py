@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import re
 import tempfile
 from pathlib import Path
@@ -59,8 +60,9 @@ def _discovery_reach_issues(tmp_path: Path) -> int:
     clean = "[dev-dependencies]\n"
 
     # A directory symlink leading OUT of every scan root must be denied by
-    # name. `rglob` never followed it and said nothing, so a member reached
-    # that way dropped out of the manifest count in silence.
+    # name. `rglob` never followed it and said nothing, so a non-member
+    # manifest behind it (a member is caught by the workspace-member check)
+    # dropped out of the manifest count in silence.
     outside = tmp_path / "symlink_outside"
     _write_fixture(outside, {"Cargo.toml": clean})
     escape_root = tmp_path / "symlink_escape"
@@ -73,10 +75,40 @@ def _discovery_reach_issues(tmp_path: Path) -> int:
               f"root was not reported by scan(): {violations!r}")
         fails += 1
     elif rc == 0 or "DENIED:" not in captured or "SYMLINKED DIRECTORY" not in captured:
-        print("SELF-TEST FAIL: the escaping-symlink check is not WIRED into "
+        print("SELF-TEST FAIL: the discovery-gap check is not WIRED into "
               "run_real_scan")
         print(captured)
         fails += 1
+
+    # In-root is not enough: a link into a skipped build dir reaches
+    # manifests the walk never visits by their real path.
+    build_link = tmp_path / "symlink_into_build"
+    _write_fixture(build_link, {"Cargo.toml": clean,
+                                "target/foo/Cargo.toml": clean})
+    (build_link / "alias").symlink_to(build_link / "target" / "foo",
+                                      target_is_directory=True)
+    violations, _count, _missing = scan([build_link])
+    if not any("SYMLINKED DIRECTORY" in v and "alias" in v for v in violations):
+        print(f"SELF-TEST FAIL: a directory symlink into a skipped `target` "
+              f"build dir was not reported: {violations!r}")
+        fails += 1
+
+    # A directory that cannot be listed: `rglob` skipped it silently.
+    locked_root = tmp_path / "unlistable"
+    _write_fixture(locked_root, {"Cargo.toml": clean, "locked/Cargo.toml": clean})
+    locked = locked_root / "locked"
+    locked.chmod(0)
+    try:
+        # shortcut: chmod 0 does not stop root, so the probe is skipped there.
+        if not os.access(locked, os.R_OK):
+            violations, _count, _missing = scan([locked_root])
+            if not any("UNREADABLE DIRECTORY" in v and "locked" in v
+                       for v in violations):
+                print(f"SELF-TEST FAIL: a directory that cannot be listed was "
+                      f"not reported: {violations!r}")
+                fails += 1
+    finally:
+        locked.chmod(0o755)
 
     # A symlink whose target is INSIDE a scan root is harmless — the real
     # path is scanned anyway — so it must neither deny nor double-count.
@@ -97,12 +129,14 @@ def _discovery_reach_issues(tmp_path: Path) -> int:
         "Cargo.toml": clean,
         "target/debug/build/dep/Cargo.toml": clean,  # build output: skipped
         "crates/target/Cargo.toml": clean,           # no manifest beside it
+        "loose/target/sub/Cargo.toml": clean,        # ditto, nor inside it
         "pkg/Cargo.toml": clean,
         "pkg/target/Cargo.toml": clean,              # a crate named `target`
     })
     reached = {p.relative_to(target_root).as_posix()
                for p in iter_manifests([target_root])}
-    want = {"Cargo.toml", "crates/target/Cargo.toml", "pkg/Cargo.toml",
+    want = {"Cargo.toml", "crates/target/Cargo.toml",
+            "loose/target/sub/Cargo.toml", "pkg/Cargo.toml",
             "pkg/target/Cargo.toml"}
     if reached != want:
         print(f"SELF-TEST FAIL: the `target` exclusion is not anchored — "
@@ -354,6 +388,6 @@ def self_test() -> int:
           f"({positive_ok + negative_ok}/{total_controls} controls: "
           f"{positive_ok} positive, {negative_ok} negative; plus 1 "
           f"zero-manifest, 1 missing-root, 1 overlapping-root, 2 "
-          f"unreadable-manifest, 3 feature-liveness, 2 empty-root, 3 "
+          f"unreadable-manifest, 3 feature-liveness, 2 empty-root, 5 "
           f"discovery-reach, 3 wiring and 1 label-uniqueness check)")
     return 0

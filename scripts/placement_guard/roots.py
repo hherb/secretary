@@ -22,8 +22,8 @@ def find_missing_roots(roots: list[Path]) -> list[Path]:
 MANIFEST = "Cargo.toml"
 
 
-def _is_build_dir(parent: str, name: str, parent_files: list[str]) -> bool:
-    """Is `parent/name` Cargo's build directory, `<manifest dir>/target`?
+def _is_build_dir(path: Path) -> bool:
+    """Is `path` Cargo's build directory, `<manifest dir>/target`?
 
     Anchored (#514): the old rule skipped ANY path component named `target`,
     which dropped a real subtree such as `crates/target/…`. Now only a
@@ -31,28 +31,45 @@ def _is_build_dir(parent: str, name: str, parent_files: list[str]) -> bool:
     own (a crate named `target` does), is treated as build output.
     """
     return (
-        name == "target"
-        and MANIFEST in parent_files
-        and not os.path.lexists(os.path.join(parent, name, MANIFEST))
+        path.name == "target"
+        and os.path.lexists(path.parent / MANIFEST)
+        and not os.path.lexists(path / MANIFEST)
     )
 
 
-def _walk(root: Path, inside: list[Path]) -> tuple[list[Path], list[Path]]:
-    """(manifests, escaping directory symlinks) under directory `root`.
+def _is_scanned(target: Path, inside: list[Path]) -> bool:
+    """Does the walk reach `target` by its real path?
+
+    True when `target` lies in a directory root and no directory between
+    that root and `target` is a skipped build dir.
+    """
+    for root in inside:
+        if target == root or root in target.parents:
+            between = [target, *target.parents]
+            between = between[: between.index(root)]
+            return not any(_is_build_dir(p) for p in between)
+    return False
+
+
+def _walk(root: Path, inside: list[Path]) -> tuple[list[Path], list[str]]:
+    """(manifests, discovery gaps) under directory `root`.
 
     `os.walk` never descends a directory symlink, as `rglob` never did. The
-    difference is that each one is now LOOKED AT (#514): one resolving
-    inside a directory of `inside` is skipped, since its manifests are
-    reached through the real path anyway (and following it could cycle);
-    one resolving anywhere else is returned, for `find_escaping_symlinks`
-    to deny. Following it instead would walk outside the trust boundary.
+    difference is that each one is now LOOKED AT (#514): one whose real path
+    the walk reaches anyway is skipped (following it could cycle), and any
+    other is a gap, since following it would leave the trust boundary. A
+    directory `os.walk` cannot list is a gap too, where `rglob` dropped it.
     """
     manifests: list[Path] = []
-    escaping: list[Path] = []
-    def unreadable(exc: OSError) -> None:
-        raise exc  # an unlistable directory must not drop its manifests silently
+    gaps: list[str] = []
 
-    for dirpath, dirnames, filenames in os.walk(root, onerror=unreadable):
+    def unlistable(exc: OSError) -> None:
+        gaps.append(
+            f"{exc.filename}: UNREADABLE DIRECTORY — {type(exc).__name__}: "
+            f"{exc.strerror}; manifests under it would go unscanned"
+        )
+
+    for dirpath, dirnames, filenames in os.walk(root, onerror=unlistable):
         dirnames.sort()
         kept = []
         for name in dirnames:
@@ -60,34 +77,39 @@ def _walk(root: Path, inside: list[Path]) -> tuple[list[Path], list[Path]]:
             if name == MANIFEST:  # a DIRECTORY named Cargo.toml: denied as unreadable
                 manifests.append(path)
             elif path.is_symlink():
-                target = path.resolve()
-                if not any(target == d or d in target.parents for d in inside):
-                    escaping.append(path)
-            elif not _is_build_dir(dirpath, name, filenames):
+                if not _is_scanned(path.resolve(), inside):
+                    gaps.append(
+                        f"{path}: SYMLINKED DIRECTORY leading to "
+                        f"{path.resolve()}, which no scan root reaches — its "
+                        f"manifests would go unscanned; replace it with a real "
+                        f"directory or add its target as a scan root"
+                    )
+            elif not _is_build_dir(path):
                 kept.append(name)
         dirnames[:] = kept
         if MANIFEST in filenames:
             manifests.append(Path(dirpath) / MANIFEST)
-    return sorted(manifests), escaping
+    return sorted(manifests), gaps
 
 
 def _dir_roots(roots: list[Path]) -> list[Path]:
     return [r.resolve() for r in roots if r.is_dir()]
 
 
-def find_escaping_symlinks(roots: list[Path]) -> list[str]:
-    """A directory symlink under a root that leads out of every root (#514).
+def find_discovery_gaps(roots: list[Path]) -> list[str]:
+    """Places under a root whose manifests the walk cannot see (#514).
 
-    `rglob` skipped these in silence, so a workspace member reached through
-    one contributed zero manifests and the guard still printed OK.
+    A directory symlink into a place no root reaches (outside every root,
+    or into a skipped build dir), and a directory that cannot be listed.
+    `rglob` skipped all of them in silence. A workspace MEMBER behind one
+    was already denied by `find_unscanned_workspace_members` (#515); a
+    manifest that is not a member (a `core/fuzz`-like crate) was not.
     """
     inside = _dir_roots(roots)
     return [
-        f"{link}: SYMLINKED DIRECTORY leading outside every scan root (to "
-        f"{link.resolve()}) — its manifests would go unscanned; replace it "
-        f"with a real directory or add its target as a scan root"
+        gap
         for root in roots if root.is_dir()
-        for link in _walk(root, inside)[1]
+        for gap in _walk(root, inside)[1]
     ]
 
 
