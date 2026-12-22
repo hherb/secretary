@@ -26,6 +26,17 @@ use crate::record_title::labels_for_record;
 /// value. The exposure delta versus `reveal_field` is duration, not class: a
 /// revealed field re-masks after `REVEAL_AUTO_HIDE_MS`, whereas a derived
 /// title stays on screen as long as the list does.
+///
+/// **Tombstoned records get titles too, on purpose (#528).** With
+/// `include_deleted: true` the bridge returns tombstoned records and this
+/// layer derives their title/subtitle like any other, whereas
+/// [`locate_record`] refuses to reveal a tombstoned record at all. The title
+/// path is broader in tombstone terms but strictly narrower in field terms:
+/// it exposes only the six field names on the `record_title` allowlist
+/// (never `password`), values the design already shows persistently, and
+/// only after the user's own "Show deleted" opt-in on an already-rendered
+/// row. If the asymmetry is ever unwanted, skip label derivation for
+/// tombstones and let them keep the `record_type` fallback.
 pub fn project_block_detail(block_uuid_hex: String, output: &BlockReadOutput) -> BlockDetailDto {
     let mut records = Vec::with_capacity(output.record_count());
     for i in 0..output.record_count() {
@@ -84,7 +95,8 @@ pub fn locate_record(output: &BlockReadOutput, record_uuid_hex: &str) -> Option<
         if let Some(record) = output.record_at(i) {
             // Tombstoned records are not reveal-able; skip them. (The caller passes
             // include_deleted: false to the bridge, so tombstones won't appear here
-            // under normal operation; this guard is defence-in-depth.)
+            // under normal operation; this guard is defence-in-depth.) Titles
+            // are derived for tombstones anyway; see `project_block_detail`.
             if record.tombstone() {
                 continue;
             }
