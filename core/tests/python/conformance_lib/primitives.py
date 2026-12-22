@@ -102,14 +102,26 @@ def ml_kem_768_decap(sk: bytes, ct: bytes) -> bytes:
 
 
 def ed25519_verify(pk: bytes, sig: bytes, message: bytes) -> bool:
-    """Ed25519 verify. Returns True iff the signature is valid."""
+    """Ed25519 verify. Returns True iff the signature is valid.
+
+    "No exception" means success, so Section 3b pins the rejection
+    direction (#550). A wrong-length key is a clean-room decoder bug, not a
+    rejection, and is re-raised as `RuntimeError` as in `ml_dsa_65_verify`.
+    """
     from cryptography.exceptions import InvalidSignature
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
     try:
-        Ed25519PublicKey.from_public_bytes(pk).verify(sig, message)
+        key = Ed25519PublicKey.from_public_bytes(pk)
+    except ValueError as e:
+        raise RuntimeError(
+            "ed25519_verify: malformed public key (clean-room decoder bug, "
+            f"not a signature rejection): {e}"
+        ) from e
+    try:
+        key.verify(sig, message)
         return True
-    except (InvalidSignature, ValueError):
+    except InvalidSignature:
         return False
 
 

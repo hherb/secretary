@@ -91,7 +91,8 @@ def section3_ml_dsa_65_verify_regression() -> tuple[bool, list[str]]:
 # True. If a future `cryptography` major made `verify` RETURN a bool instead
 # of raising, the helper would return True unconditionally -- Section 3's
 # bug inverted into a silent ACCEPT. Section 2's tamper cases do not cover
-# it: they fail at AEAD before reaching the signature check (#550).
+# it: they reach the Ed25519 check, but the ML-DSA half of `hybrid_verify`
+# and the AEAD still reject the file, masking a silent Ed25519 accept (#550).
 
 
 def section3b_ed25519_verify_regression() -> tuple[bool, list[str]]:
@@ -134,5 +135,16 @@ def section3b_ed25519_verify_regression() -> tuple[bool, list[str]]:
         )
         return False, lines
     lines.append("PASS  ed25519_verify rejects a tampered message")
+
+    try:
+        ed25519_verify(pk[:-1], sig, message)
+    except RuntimeError:
+        lines.append("PASS  ed25519_verify raises on a wrong-length public key")
+    else:
+        lines.append(
+            "FAIL  ed25519_verify reported a wrong-length public key as a "
+            "verify result instead of raising (decoder bug masked as rejection)"
+        )
+        return False, lines
 
     return True, lines
