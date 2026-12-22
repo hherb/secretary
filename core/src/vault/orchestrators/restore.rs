@@ -179,15 +179,14 @@ pub fn restore_block(
     // Determine the restore SOURCE. Normally the authentic file lives in trash/
     // (suffix == the signed tombstoned_at_ms). But a prior restore_block that
     // renamed the file into blocks/ (step 6 did, until #783 made it a copy)
-    // then crashed before the manifest
-    // write (step 11) leaves the manifest still listing the signed TrashEntry
-    // while trash/ has no matching file — a state that used to fail
-    // `BlockNotInTrash` on retry (#351). Detect that and RESUME from the live
-    // blocks/ file, but ONLY when the signed content commitment
-    // (`TrashEntry.fingerprint`, #293) is present and the on-disk bytes hash to
-    // it — so an attacker who plants an arbitrary blocks/ file cannot force a
-    // bogus resume. The §6.1 hybrid-verify below still runs on the bytes either
-    // way.
+    // then crashed before the manifest write (step 11) leaves the manifest
+    // still listing the signed TrashEntry while trash/ has no matching file —
+    // a state that used to fail `BlockNotInTrash` on retry (#351). Detect that
+    // and RESUME from the live blocks/ file, but ONLY when the signed content
+    // commitment (`TrashEntry.fingerprint`, #293) is present and the on-disk
+    // bytes hash to it — so an attacker who plants an arbitrary blocks/ file
+    // cannot force a bogus resume. The §6.1 hybrid-verify below still runs on
+    // the bytes either way.
     let (source_path, resume_from_blocks, purge_targets): (PathBuf, bool, Vec<PathBuf>) =
         if let Some(restore_path) = matches
             .iter()
