@@ -1,13 +1,15 @@
-"""Section 3 -- `ml_dsa_65_verify` tamper-rejection regression.
+"""Sections 3 and 3b -- signature-verify helper tamper-rejection regressions.
 
-Exists because an earlier version of that helper reported "no exception" as
-success and silently ACCEPTED tampered ML-DSA-65 signatures. The failure
-direction of a broken hybrid-verify is what this section pins.
+Section 3 exists because an earlier version of `ml_dsa_65_verify` reported
+"no exception" as success and silently ACCEPTED tampered ML-DSA-65
+signatures. Section 3b pins `ed25519_verify`, which relies on the same
+convention in the other direction (#550). The failure direction of a broken
+hybrid-verify is what both sections pin.
 """
 
 from __future__ import annotations
 
-from conformance_lib.primitives import ml_dsa_65_verify
+from conformance_lib.primitives import ed25519_verify, ml_dsa_65_verify
 from conformance_lib.tamper import _bytes_flip
 
 # ---------------------------------------------------------------------------
@@ -64,5 +66,85 @@ def section3_ml_dsa_65_verify_regression() -> tuple[bool, list[str]]:
         )
         return False, lines
     lines.append("PASS  ml_dsa_65_verify rejects a tampered message")
+
+    # A wrong-length key is a bug in the clean-room decoder that fed it, not
+    # a signature rejection, so it must not be reported as `False` (#550).
+    try:
+        ml_dsa_65_verify(pk[:-1], sig, message)
+    except RuntimeError:
+        lines.append("PASS  ml_dsa_65_verify raises on a wrong-length public key")
+    else:
+        lines.append(
+            "FAIL  ml_dsa_65_verify reported a wrong-length public key as a "
+            "verify result instead of raising (decoder bug masked as rejection)"
+        )
+        return False, lines
+
+    return True, lines
+
+
+# ---------------------------------------------------------------------------
+# Section 3b: ed25519_verify helper — direct tamper-rejection regression
+# ---------------------------------------------------------------------------
+#
+# `ed25519_verify` maps "no exception from `Ed25519PublicKey.verify`" to
+# True. If a future `cryptography` major made `verify` RETURN a bool instead
+# of raising, the helper would return True unconditionally -- Section 3's
+# bug inverted into a silent ACCEPT. Section 2's tamper cases do not cover
+# it: they reach the Ed25519 check, but the ML-DSA half of `hybrid_verify`
+# and the AEAD still reject the file, masking a silent Ed25519 accept (#550).
+
+
+def section3b_ed25519_verify_regression() -> tuple[bool, list[str]]:
+    """Direct round-trip + tamper checks against `ed25519_verify`.
+
+    Same contract as Section 3: True on a clean sig, False on a flipped
+    signature, False on a flipped message. Fresh keypair per run.
+    """
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+        Ed25519PrivateKey,
+    )
+    from cryptography.hazmat.primitives.serialization import (
+        Encoding,
+        PublicFormat,
+    )
+
+    lines: list[str] = []
+    sk = Ed25519PrivateKey.generate()
+    pk = sk.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw)
+    message = b"secretary-conformance ed25519 verify regression"
+    sig = sk.sign(message)
+
+    if not ed25519_verify(pk, sig, message):
+        lines.append("FAIL  ed25519_verify rejected a valid signature")
+        return False, lines
+    lines.append("PASS  ed25519_verify accepts a valid signature")
+
+    if ed25519_verify(pk, _bytes_flip(sig, len(sig) // 2), message):
+        lines.append(
+            "FAIL  ed25519_verify accepted a tampered signature "
+            "(silent-accept regression)"
+        )
+        return False, lines
+    lines.append("PASS  ed25519_verify rejects a tampered signature")
+
+    if ed25519_verify(pk, sig, _bytes_flip(message, 0)):
+        lines.append(
+            "FAIL  ed25519_verify accepted a tampered message "
+            "(silent-accept regression)"
+        )
+        return False, lines
+    lines.append("PASS  ed25519_verify rejects a tampered message")
+
+    try:
+        ed25519_verify(pk[:-1], sig, message)
+    except RuntimeError:
+        lines.append("PASS  ed25519_verify raises on a wrong-length public key")
+    else:
+        lines.append(
+            "FAIL  ed25519_verify reported a wrong-length public key as a "
+            "verify result instead of raising (decoder bug masked as rejection)"
+        )
+        return False, lines
 
     return True, lines

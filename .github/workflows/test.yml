@@ -473,7 +473,7 @@ jobs:
     # every ML-DSA-65 check silently reported "rejected" — on `main`, for as
     # long as it took someone to run the script by hand. Pinning the dep
     # without adding this job would leave the next unbounded-dep major bump
-    # exactly as invisible; five of the six PEP 723 deps are still unbounded.
+    # exactly as invisible. Since #550 all six PEP 723 deps are upper-bounded.
     runs-on: ubuntu-latest
     # Argon2id at m=256 MiB dominates; the rest is CBOR and signature checks.
     # Generous vs the observed ~2 min so a cold `uv` wheel build cannot flake.

@@ -2,8 +2,12 @@
 # /// script
 # requires-python = ">=3.11"
 # dependencies = [
-#   "cryptography>=42",
-#   "pynacl>=1.5",
+#   # Every dep is upper-bounded at the next major past what uv resolved when
+#   # the bound was set (#550): a major bump can change a success-signalling
+#   # convention, as pqcrypto 1.0.0 did below. Raise a bound deliberately,
+#   # with a full conformance run; Sections 3 and 3b pin the verify helpers.
+#   "cryptography>=42,<52",
+#   "pynacl>=1.5,<2",
 #   # UPPER BOUND IS LOAD-BEARING (#544). pqcrypto 1.0.0 is a breaking major
 #   # bump: it renamed `generate_keypair` to `keygen`, and — the subtle half —
 #   # changed `ml_dsa_65.verify` from returning a bool to RAISING on failure,
@@ -23,9 +27,9 @@
 #   # the #593 split then moved the symbol into another file entirely. Cite
 #   # the symbol, not the line -- and not "below" either.)
 #   "pqcrypto>=0.3,<1",
-#   "argon2-cffi>=23",
-#   "blake3>=0.4",
-#   "cbor2>=5",
+#   "argon2-cffi>=23,<26",
+#   "blake3>=0.4,<2",
+#   "cbor2>=5,<7",
 # ]
 # ///
 """secretary cross-language conformance script (§15).

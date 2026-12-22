@@ -102,14 +102,26 @@ def ml_kem_768_decap(sk: bytes, ct: bytes) -> bytes:
 
 
 def ed25519_verify(pk: bytes, sig: bytes, message: bytes) -> bool:
-    """Ed25519 verify. Returns True iff the signature is valid."""
+    """Ed25519 verify. Returns True iff the signature is valid.
+
+    "No exception" means success, so Section 3b pins the rejection
+    direction (#550). A wrong-length key is a clean-room decoder bug, not a
+    rejection, and is re-raised as `RuntimeError` as in `ml_dsa_65_verify`.
+    """
     from cryptography.exceptions import InvalidSignature
     from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
     try:
-        Ed25519PublicKey.from_public_bytes(pk).verify(sig, message)
+        key = Ed25519PublicKey.from_public_bytes(pk)
+    except ValueError as e:
+        raise RuntimeError(
+            "ed25519_verify: malformed public key (clean-room decoder bug, "
+            f"not a signature rejection): {e}"
+        ) from e
+    try:
+        key.verify(sig, message)
         return True
-    except (InvalidSignature, ValueError):
+    except InvalidSignature:
         return False
 
 
@@ -125,16 +137,22 @@ def ml_dsa_65_verify(pk: bytes, sig: bytes, message: bytes) -> bool:
     accepted invalid signatures; the Ed25519 path is unaffected
     because `cryptography` raises `InvalidSignature` on bad sigs.
 
-    We propagate the boolean and narrow the except to the two
-    documented input-format exceptions, matching the Rust side's
-    typed-error → bool collapse.
+    We propagate the boolean. The two input-format exceptions are NOT a
+    rejection: they mean the clean-room decoder that fed this helper
+    passed a mis-typed or wrong-length value, i.e. a Python bug. Folding
+    them into `False` would report that as a Rust-side signature failure,
+    so they are re-raised as `RuntimeError` instead (#550) -- outside the
+    `ValueError` family every decoder's rejection path catches.
     """
     from pqcrypto.sign import ml_dsa_65
 
     try:
         return ml_dsa_65.verify(pk, message, sig)
-    except (TypeError, ValueError):
-        return False
+    except (TypeError, ValueError) as e:
+        raise RuntimeError(
+            "ml_dsa_65_verify: malformed input (clean-room decoder bug, "
+            f"not a signature rejection): {e}"
+        ) from e
 
 
 def argon2id_raw(
