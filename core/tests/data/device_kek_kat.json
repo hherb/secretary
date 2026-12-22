@@ -1,5 +1,5 @@
 {
-  "comment": "crypto-design §5a: device_kek = HKDF-SHA-256(ikm=device_secret, salt=0x00*32, info=\"secretary-v1-device-kek\", L=32). Expected bytes generated from an INDEPENDENT implementation (Python `cryptography`), never from derive_device_kek itself. Regenerate with: uv run --with cryptography python -c 'from cryptography.hazmat.primitives import hashes; from cryptography.hazmat.primitives.kdf.hkdf import HKDF; print(HKDF(algorithm=hashes.SHA256(), length=32, salt=bytes(32), info=b\"secretary-v1-device-kek\").derive(bytes(32)).hex())'. Source test: core/tests/kdf.rs::device_kek_kats.",
+  "comment": "crypto-design §5a: device_kek = HKDF-SHA-256(ikm=device_secret, salt=0x00*32, info=\"secretary-v1-device-kek\", L=32). Expected bytes generated from an INDEPENDENT implementation (Python `cryptography`), never from derive_device_kek itself. Regenerate with: uv run --with cryptography python -c 'from cryptography.hazmat.primitives import hashes; from cryptography.hazmat.primitives.kdf.hkdf import HKDF; print(HKDF(algorithm=hashes.SHA256(), length=32, salt=bytes(32), info=b\"secretary-v1-device-kek\").derive(bytes(32)).hex())'. Source test: core/tests/kdf.rs::device_kek_kats. Also re-derived clean-room on every run by core/tests/python/conformance.py Section DK (#553).",
   "vectors": [
     {
       "name": "all_zero_secret",

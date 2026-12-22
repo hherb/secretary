@@ -28,6 +28,7 @@ from conformance_lib.sections.conflict import (
 )
 from conformance_lib.sections.completeness import section_registry_completeness
 from conformance_lib.sections.convergence import section_convergence_kat
+from conformance_lib.sections.device_kek_kat import section_device_kek_kat
 from conformance_lib.sections.diff_replay_serve import section_diff_replay_serve
 from conformance_lib.sections.golden_vault import section2_golden_vault_001
 from conformance_lib.sections.manifest_body_canonicality_guards import (
@@ -128,6 +129,8 @@ SECTIONS: tuple[Section, ...] = (
             section4b_trash_merge_kat),
     Section("4c", "retention_kat.json trash retention eligibility replay", "",
             section4c_retention_kat),
+    Section("DK", "device_kek_kat.json HKDF re-derivation", " (§5a, #553)",
+            section_device_kek_kat),
     Section("5", "py_merge_unknown_map case-insensitivity guard", "",
             section5_unknown_map_case_insensitivity),
     Section("R", "revoke re-key clean-room verification", " (§6.5.1)",
