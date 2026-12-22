@@ -55,8 +55,9 @@
 
   /* Text/foreground laid over a --color-primary fill (e.g. the selected
      record row — see RecordRow.svelte / BlockCard.svelte). Kept separate from
-     --color-on-danger — same value today, but the two fills are unrelated and
-     reusing the danger token over a primary fill would be a token misuse. */
+     --color-on-danger — same value in the light theme, but the two fills are
+     unrelated and reusing the danger token over a primary fill would be a token
+     misuse; the dark theme already gives them different values. */
   --color-on-primary: #fff;
 
   /* Typography */
@@ -87,7 +88,10 @@
     --color-danger: #f87171;
     --color-danger-bg: #2a1414;
     --color-on-danger: #fff;
-    --color-on-primary: #fff;
+    /* The dark-theme primary is a light blue, so text over it as a fill must
+       be dark: white was 2.54:1 (fails WCAG AA); this near-black is ~7.5:1
+       (#529, pinned by tests/themeContrast.test.ts). */
+    --color-on-primary: #0f0f10;
     --color-warning: #fbbf24;
     --color-warning-bg: #2a2014;
     --color-success: #4ade80;
@@ -212,7 +216,7 @@ body {
   border: none;
   border-radius: var(--radius-md);
   background: var(--color-primary);
-  color: white;
+  color: var(--color-on-primary);
   font-weight: 600;
   font-size: var(--font-size-md);
   cursor: pointer;
@@ -256,7 +260,7 @@ body {
 }
 .unlock__create:hover:not(:disabled) {
   background: var(--color-primary);
-  color: white;
+  color: var(--color-on-primary);
 }
 .unlock__create:disabled {
   opacity: 0.5;
@@ -580,7 +584,7 @@ body {
 .settings-dialog__button--primary {
   background: var(--color-primary);
   border-color: var(--color-primary);
-  color: white;
+  color: var(--color-on-primary);
 }
 .settings-dialog__button--primary:hover:not(:disabled) {
   background: var(--color-primary-hover);
@@ -785,7 +789,7 @@ body {
 .repair-consent__button--primary {
   background: var(--color-primary);
   border-color: var(--color-primary);
-  color: white;
+  color: var(--color-on-primary);
   font-weight: 600;
 }
 .repair-consent__button--primary:hover {
@@ -916,7 +920,7 @@ body {
 .conflict-dialog__toggle--active {
   background: var(--color-primary);
   border-color: var(--color-primary);
-  color: white;
+  color: var(--color-on-primary);
 }
 .conflict-dialog__toggle:disabled {
   opacity: 0.5;
@@ -960,7 +964,7 @@ body {
 .conflict-dialog__button--primary {
   background: var(--color-primary);
   border-color: var(--color-primary);
-  color: white;
+  color: var(--color-on-primary);
 }
 .conflict-dialog__button--primary:hover:not(:disabled) {
   background: var(--color-primary-hover);
@@ -1182,7 +1186,7 @@ body {
 .share-dialog__button--primary {
   background: var(--color-primary);
   border-color: var(--color-primary);
-  color: white;
+  color: var(--color-on-primary);
 }
 .share-dialog__button--primary:hover:not(:disabled) {
   background: var(--color-primary-hover);

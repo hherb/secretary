@@ -26,6 +26,11 @@ export default defineConfig({
     // .close, missing from jsdom 25 — see tests/setup.ts header for
     // the upstream issue). `svelteTesting()` plugin appends its own
     // auto-cleanup setup file, so this composes rather than replaces.
-    setupFiles: ['./tests/setup.ts']
+    setupFiles: ['./tests/setup.ts'],
+    // Vitest blanks every CSS import by default, `?raw` included. Let only
+    // explicit `?raw` imports through, so themeContrast.test.ts can read the
+    // token stylesheets as text while components' plain `.css` imports stay
+    // inert in jsdom (#529).
+    css: { include: [/\.css\?raw$/] }
   }
 });
