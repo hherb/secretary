@@ -373,7 +373,8 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
         `while let`) is a finding since #509 (`rules/e3_type_binding.py`). The remaining
         forms are shapes (a) and (c) with a type name in place of a field
         name; unlike (c), a PARAMETER named `String` is visible as plain
-        text and could be matched the same way, it just is not yet. On
+        text and could be matched the same way, it just is not yet
+        (#883). On
         the bridge every form is `E0530` while `Detail` is in scope, since
         a binding cannot shadow a tuple struct.
   The design mandates the re-wrap form, and pattern bindings
@@ -954,10 +955,10 @@ Filing a new one means adding it here AND there.
         proves the override reaches E3.
 - #509  CLOSED IN CODE for the `let` form: a `let` whose bound name is a
         gated TYPE spelling (`let String = ..`) is now itself an E3 finding
-        (`payload_guard/rules/e3_type_binding.py`, controls WP17/WN7), so
-        arm 3 can no longer read such a local as a type position. The
-        parameter and pattern-bind spellings remain open; see LIMITS
-        shape (e).
+        (`payload_guard/rules/e3_type_binding.py`, controls WP17/WP18/WN7),
+        so arm 3 can no longer read such a local as a type position. The
+        parameter and pattern-bind spellings remain open as #883; see
+        LIMITS shape (e).
 - #510  `Path.rglob` does not recurse SYMLINKED directories, so a symlinked
         source tree is invisible to EVERY rule here.
 - #511  CLOSED IN CODE by #515, on BOTH guards.
@@ -993,6 +994,10 @@ Filing a new one means adding it here AND there.
         PascalCase-only by reviewed choice. Same root cause as #512.
 - #874  `payload_guard/discovery.py` is still about twice the 500-line
         convention after #495's split; the candidate seams are listed there.
+- #883  A local named after a gated TYPE but bound other than by `let`
+        (a parameter, closure, `match` / `for` binding, or inside a
+        pattern) still launders on the wrapper roots — LIMITS shape (e),
+        the remainder of #509.
 
 CLOSED IN CODE by #515: #505, #507, #511 (above), plus the six review
 findings that produced this round — the `resolver = "2"` precondition is

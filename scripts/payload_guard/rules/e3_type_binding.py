@@ -40,6 +40,10 @@ import re
 # protects.
 GATED_TYPE_SPELLINGS = ("String", "Detail")
 
+# The `Finding.variant` this check's findings carry, so the scan's report
+# can describe them as a binding rather than as a field initializer.
+GATED_TYPE_BINDING_VARIANT = "<binding shadows gated type>"
+
 # `let [ref] [mut] [r#]<gated type>` not followed by `::`, `(`, `{` or `<`:
 # those make it a PATH (`let Detail(inner) = d` destructures the tuple
 # struct), not a fresh binding. A type annotation (`let s: String`) never

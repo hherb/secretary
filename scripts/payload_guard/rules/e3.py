@@ -78,7 +78,7 @@ from payload_guard.lexer import (
 )
 from payload_guard.parsing import split_top_level
 from payload_guard.rules.e3_type_binding import (
-    GATED_TYPE_SPELLINGS, gated_type_bindings,
+    GATED_TYPE_BINDING_VARIANT, GATED_TYPE_SPELLINGS, gated_type_bindings,
 )
 from payload_guard.types import Finding
 
@@ -1292,7 +1292,7 @@ def scan_bridge_construction_sites(
                 path=path_label,
                 line=src.count("\n", 0, offset) + 1,
                 source_line=f"{enclosing_fn_name(src, offset)}::let {type_name}",
-                variant="<binding shadows gated type>",
+                variant=GATED_TYPE_BINDING_VARIANT,
                 field=type_name,
                 field_type=type_name,
                 rule="E3",
