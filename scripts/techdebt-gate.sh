@@ -28,9 +28,8 @@ step rustdoc
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked --workspace
 RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked --workspace --document-private-items
 
-step build+test
+step "build + differential replay"
 cargo build --release --locked --workspace
-cargo test --release --locked --workspace
 cargo test --release --locked -p secretary-core \
   --features differential-replay --test differential_replay
 
@@ -54,5 +53,10 @@ done
 
 step "clean-room conformance"
 uv run core/tests/python/conformance.py
+
+# Last on purpose: the file-watcher tests can fail on the host alone (#616), and
+# a failure here must not stop any other stage from running.
+step "workspace tests"
+cargo test --release --locked --workspace
 
 echo "techdebt-gate: all green"
