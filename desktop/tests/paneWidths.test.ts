@@ -19,13 +19,61 @@ import {
   SPLITTER_COUNT,
   MIN_SHELL_WIDTH_PX,
   paneStorage,
-  resetStorageWarningForTest
+  resetStorageWarningForTest,
+  asFraction,
+  fromPct,
+  type Fraction
 } from '../src/lib/paneWidths';
 import tauriConf from '../src-tauri/tauri.conf.json';
 
 function storageOf(entries: Record<string, string>) {
   return { getItem: (k: string) => entries[k] ?? null };
 }
+
+/** Mint a known-good fraction for a test, failing loudly if it is not one. */
+function frac(n: number): Fraction {
+  const f = asFraction(n);
+  if (f === null) throw new Error(`test fixture ${n} is not a fraction`);
+  return f;
+}
+
+describe('Fraction — the one mint (#535)', () => {
+  it.each([0.01, 0.18, 0.5, 0.99])('accepts %s', (n) => {
+    expect(asFraction(n)).toBe(n);
+  });
+
+  it.each([
+    ['zero', 0],
+    ['one', 1],
+    ['a percentage saved by mistake', 18],
+    ['negative', -0.2],
+    ['NaN', NaN],
+    ['Infinity', Infinity]
+  ])('rejects %s', (_label, n) => {
+    expect(asFraction(n)).toBeNull();
+  });
+
+  it('converts a percentage, rejecting the 0 and 100 bounds parseFraction refuses', () => {
+    expect(fromPct(18)).toBeCloseTo(0.18, 12);
+    expect(fromPct(0)).toBeNull();
+    expect(fromPct(100)).toBeNull();
+  });
+
+  it('the defaults are themselves valid fractions', () => {
+    expect(asFraction(SIDEBAR_DEFAULT_FRACTION)).toBe(SIDEBAR_DEFAULT_FRACTION);
+    expect(asFraction(LIST_DEFAULT_FRACTION)).toBe(LIST_DEFAULT_FRACTION);
+  });
+});
+
+// Compile-time pin, checked by `pnpm svelte-check` (tsconfig includes
+// tests/), never executed: a bare number — e.g. a percentage whose `/ 100`
+// was forgotten — must not type-check as a Fraction. If the brand is ever
+// loosened back to `number`, the directive itself becomes the error.
+function _bareNumberIsNotAFraction(setItem: (k: string, v: string) => void): void {
+  // @ts-expect-error — 18 is a percentage, not a Fraction
+  saveFraction({ setItem }, 'sidebar', 18);
+}
+void _bareNumberIsNotAFraction; // referenced, never called: noUnusedLocals
 
 describe('loadFractions — defaults and sanity', () => {
   it('returns defaults when nothing is stored', () => {
@@ -70,13 +118,13 @@ describe('loadFractions — defaults and sanity', () => {
 describe('saveFraction', () => {
   it('writes the namespaced key', () => {
     const setItem = vi.fn();
-    saveFraction({ setItem }, 'sidebar', 0.25);
+    saveFraction({ setItem }, 'sidebar', frac(0.25));
     expect(setItem).toHaveBeenCalledWith(SIDEBAR_KEY, '0.25');
   });
 
   it('writes the list key for the list pane', () => {
     const setItem = vi.fn();
-    saveFraction({ setItem }, 'list', 0.31);
+    saveFraction({ setItem }, 'list', frac(0.31));
     expect(setItem).toHaveBeenCalledWith(LIST_KEY, '0.31');
   });
 
@@ -86,7 +134,7 @@ describe('saveFraction', () => {
     const setItem = vi.fn(() => {
       throw new DOMException('QuotaExceededError');
     });
-    expect(() => saveFraction({ setItem }, 'sidebar', 0.25)).not.toThrow();
+    expect(() => saveFraction({ setItem }, 'sidebar', frac(0.25))).not.toThrow();
   });
 });
 
@@ -240,7 +288,7 @@ describe('storage that throws is survivable (#526 review)', () => {
     const setItem = vi.fn(() => {
       throw new DOMException('QuotaExceededError');
     });
-    for (let i = 0; i < 50; i++) saveFraction({ setItem }, 'sidebar', 0.25);
+    for (let i = 0; i < 50; i++) saveFraction({ setItem }, 'sidebar', frac(0.25));
     expect(setItem).toHaveBeenCalledTimes(50);
     expect(warn).toHaveBeenCalledTimes(1);
     warn.mockRestore();

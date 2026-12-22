@@ -48,8 +48,40 @@ export const SPLITTER_COUNT = 2;
 export const MIN_SHELL_WIDTH_PX =
   SIDEBAR_MIN_PX + LIST_MIN_PX + DETAIL_MIN_PX + SPLITTER_COUNT * SPLITTER_PX;
 
-export const SIDEBAR_DEFAULT_FRACTION = 0.18;
-export const LIST_DEFAULT_FRACTION = 0.26;
+// #535 — three units share this module and PaneShell, all plain numbers at
+// runtime: fractions (0–1, what storage holds), percentages (0–100, the CSS
+// widths and aria-valuenow) and pixels. Fractions are BRANDED so a percentage
+// or a raw `px` whose `/ width` was forgotten cannot reach `saveFraction`:
+// that slip used to compile, and the stored value was then rejected on the
+// next load — silently discarding the user's geometry with every test green.
+// Pixels are deliberately not branded: every pixel argument is already a
+// named `…Px` member of one object, which carries that invariant for free.
+// The `unique symbol` brand idiom is the one `writeGuard.ts` uses.
+declare const FractionBrand: unique symbol;
+/** A finite number strictly inside (0, 1). Mint only through `asFraction`. */
+export type Fraction = number & { readonly [FractionBrand]: true };
+
+/** The only mint. Returns null for anything not a finite number strictly
+    inside (0, 1) — the same predicate `parseFraction` applies on read, so
+    nothing can be saved that the next load would discard. */
+export function asFraction(n: number): Fraction | null {
+  return Number.isFinite(n) && n > 0 && n < 1 ? (n as Fraction) : null;
+}
+
+/** A percentage (0–100) as a fraction; null at or outside the bounds. */
+export function fromPct(pct: number): Fraction | null {
+  return asFraction(pct / 100);
+}
+
+/** Mint a module constant, failing at import time if it is not a fraction. */
+function constantFraction(n: number): Fraction {
+  const f = asFraction(n);
+  if (f === null) throw new Error(`pane default ${n} is not a fraction`);
+  return f;
+}
+
+export const SIDEBAR_DEFAULT_FRACTION = constantFraction(0.18);
+export const LIST_DEFAULT_FRACTION = constantFraction(0.26);
 
 export const SIDEBAR_KEY = 'secretary.panes.sidebarFraction';
 export const LIST_KEY = 'secretary.panes.listFraction';
@@ -96,11 +128,9 @@ export function paneStorage(): Pick<Storage, 'getItem' | 'setItem'> {
 
 /** Parse one stored fraction, falling back on anything not a real number
     strictly inside (0, 1). Guards NaN, Infinity, negatives and junk. */
-function parseFraction(raw: string | null, fallback: number): number {
+function parseFraction(raw: string | null, fallback: Fraction): Fraction {
   if (raw === null) return fallback;
-  const value = Number(raw);
-  if (!Number.isFinite(value) || value <= 0 || value >= 1) return fallback;
-  return value;
+  return asFraction(Number(raw)) ?? fallback;
 }
 
 /** Read one key, treating a throwing storage as an absent value. */
@@ -113,18 +143,22 @@ function readRaw(storage: Pick<Storage, 'getItem'>, key: string): string | null 
 }
 
 export function loadFractions(storage: Pick<Storage, 'getItem'>): {
-  sidebar: number;
-  list: number;
+  sidebar: Fraction;
+  list: Fraction;
 } {
-  let sidebar = parseFraction(readRaw(storage, SIDEBAR_KEY), SIDEBAR_DEFAULT_FRACTION);
-  let list = parseFraction(readRaw(storage, LIST_KEY), LIST_DEFAULT_FRACTION);
+  const sidebar = parseFraction(readRaw(storage, SIDEBAR_KEY), SIDEBAR_DEFAULT_FRACTION);
+  const list = parseFraction(readRaw(storage, LIST_KEY), LIST_DEFAULT_FRACTION);
   const combined = sidebar + list;
   if (combined > MAX_COMBINED_FRACTION) {
     // Scale both down proportionally rather than truncating one, so restoring
-    // a wide-monitor layout on a narrow screen keeps its shape.
+    // a wide-monitor layout on a narrow screen keeps its shape. A scaled
+    // value stays inside (0, 1) — re-minted rather than cast, with the
+    // default as the answer for a product that underflowed to 0.
     const scale = MAX_COMBINED_FRACTION / combined;
-    sidebar *= scale;
-    list *= scale;
+    return {
+      sidebar: asFraction(sidebar * scale) ?? SIDEBAR_DEFAULT_FRACTION,
+      list: asFraction(list * scale) ?? LIST_DEFAULT_FRACTION
+    };
   }
   return { sidebar, list };
 }
@@ -148,7 +182,7 @@ export function resetStorageWarningForTest(): void {
 export function saveFraction(
   storage: Pick<Storage, 'setItem'>,
   pane: PaneKey,
-  fraction: number
+  fraction: Fraction
 ): void {
   try {
     storage.setItem(keyFor(pane), String(fraction));
