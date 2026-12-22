@@ -19,11 +19,11 @@ machine-checked are easy to break silently.
 
 ## What "differential replay" is
 
-The fuzz harness drives seven Rust decoders (`core/fuzz/fuzz_targets/`) and
-differential replay drives seven of its own (`TARGETS` in
-`differential_replay_helpers/targets.rs`). **The two sets are not the same set** and neither is "the seven
-targets": they overlap in six, `manifest_body` is replay-only and has no
-fuzz target, and `device_file` is fuzz-only and is not replayed. The point
+The fuzz harness drives eight Rust decoders (`core/fuzz/fuzz_targets/`) and
+differential replay drives seven (`TARGETS` in
+`differential_replay_helpers/targets.rs`). **The two sets are not the same set**: they
+overlap in seven, and `device_file` is fuzz-only and is not replayed.
+(`manifest_body` was replay-only, with no fuzz target, until #596.) The point
 of differential replay is to run the corpus through a **completely
 independent** Python decoder and assert that the two implementations agree
 on:
@@ -73,8 +73,7 @@ uv run [--with <pkg>...] conformance.py --diff-replay <TARGET> <INPUT_PATH>
 - `TARGET` is one of the seven **differential-replay** target names:
   `vault_toml`, `record`, `contact_card`, `bundle_file`, `manifest_file`,
   `manifest_body`, `block_file`. Not the fuzz target list — see above:
-  `manifest_body` is here and not there, `device_file` is there and not
-  here.
+  `device_file` is there and not here.
 - `INPUT_PATH` is a single corpus or seed file path.
 - **Each input has a wall-clock budget of 60 seconds** (`PER_INPUT_TIMEOUT` in
   `differential_replay_helpers/python_worker.rs`), in serve mode as it was per
@@ -157,7 +156,7 @@ There are exactly three valid output shapes:
 
 - `reencoded_b64` is `base64.standard_b64encode(canonical_reencoded).decode("ascii")`.
 - Used for `record`, `contact_card`, `bundle_file`, `manifest_file`,
-  `manifest_body`, `block_file` — all six "crash + roundtrip-eq" targets.
+  `manifest_body`, `block_file` — every replay target except `vault_toml`.
 
 ### 2. Accept with empty re-encoded bytes (`vault_toml` only)
 

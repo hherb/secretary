@@ -100,6 +100,13 @@ fn manifest_file_regressions_no_panic() {
 }
 
 #[test]
+fn manifest_body_regressions_no_panic() {
+    replay_dir("manifest_body", |bytes| {
+        let _ = secretary_core::vault::manifest::decode_manifest(bytes);
+    });
+}
+
+#[test]
 fn block_file_regressions_no_panic() {
     replay_dir("block_file", |bytes| {
         let _ = secretary_core::vault::block::decode_block_file(bytes);

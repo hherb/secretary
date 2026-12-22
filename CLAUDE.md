@@ -415,7 +415,7 @@ cd core/fuzz
 PATH="$HOME/.rustup/toolchains/nightly-2026-04-29-aarch64-apple-darwin/bin:$PATH" cargo fuzz run <target>
 ```
 
-Seven targets: `vault_toml`, `record`, `contact_card`, `bundle_file`, `manifest_file`, `block_file`, `device_file`. Promotion workflow (crash → minimize → durable regression KAT) is in [core/fuzz/README.md](core/fuzz/README.md). Promoted regressions live under `core/tests/data/fuzz_regressions/` and replay through the regular `cargo test` run (no nightly required).
+Eight targets: `vault_toml`, `record`, `contact_card`, `bundle_file`, `manifest_file`, `manifest_body`, `block_file`, `device_file` (`manifest_body` since #596; it fuzzes the decrypted manifest body, which `manifest_file` never reaches). Promotion workflow (crash → minimize → durable regression KAT) is in [core/fuzz/README.md](core/fuzz/README.md). Promoted regressions live under `core/tests/data/fuzz_regressions/` and replay through the regular `cargo test` run (no nightly required).
 
 ## Architecture you can't get from grepping
 
