@@ -678,6 +678,7 @@ def scan_wrapper_control(
     src: str,
     path_label: str = "<self-test-wrapper>",
     detail_src: str = SELF_TEST_DETAIL_SRC,
+    allow_field_access: bool | None = None,
 ) -> list[Finding]:
     """`scan_bridge_control`, but for a WRAPPER ROOT (#486): `bridge_mode=True`
     plus rules E2/E3, with rule E3's `allow_field_access` (shape 5) read off
@@ -703,6 +704,13 @@ def scan_wrapper_control(
     root's flag back to `True` in `roots.py` must make `WP7` STOP firing.
     Both the value and the direction of that mutation are the reverse of
     what this paragraph said before the flag was retired.
+
+    A non-`None` `allow_field_access` overrides that read, for the shape-5
+    controls `WP1`/`WP3`/`WN6` only (#508): with the production flag off,
+    `WP1`/`WP3` denied at the flag and shape 5's final-segment and
+    single-hop tests were pinned by nothing. They run with the override,
+    and `WN6` proves it reaches E3. `None` (the default) reads the roots,
+    which is what every other control does.
 
     Rule E5's `detail_module_rel` is read the same way, off ONE wrapper root
     (`_WRAPPER_DETAIL_MODULE_REL_FOR_SELFTEST`) — see that constant's
@@ -749,7 +757,11 @@ def scan_wrapper_control(
             sanctioned_constructor_names(
                 detail_src, owns_detail_type=_wrapper_flag("owns_detail_type")
             ),
-            allow_field_access=_wrapper_allow_field_access(),
+            allow_field_access=(
+                _wrapper_allow_field_access()
+                if allow_field_access is None
+                else allow_field_access
+            ),
         )
     if _wrapper_flag("format_confinement"):
         found += scan_wrapper_format_confinement(

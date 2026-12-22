@@ -1069,8 +1069,9 @@ def initializer_is_gated(
        INTERMEDIATE value (`a.b`) this rule has no way to vouch for, is not
        a shape any site ever took, and denies (`WP3`) — a review finding on
        the first version of this arm, which accepted any depth. Both
-       controls deny at the FLAG today rather than at the test they name;
-       see #508.
+       controls run with the flag FORCED ON in the self-test (#508), so
+       each denies at the test it names, and `WN6` proves the forced flag
+       reaches this function by requiring `a.uuid_hex` to be ACCEPTED.
 
     Note what is NOT covered, and cannot be by a construction-site matcher:
     a value reaching a gated field through a PATTERN bind (tuple,
@@ -1124,8 +1125,10 @@ def initializer_is_gated(
         ):
             return True
     # (5) a SINGLE-HOP field access ending in the gated name — the DTO
-    #     pass-through (#486). UNREACHABLE TODAY: `allow_field_access` is
-    #     False on EVERY root (#497/#500), so this arm never runs; both
+    #     pass-through (#486). UNREACHABLE IN THE REAL SCAN:
+    #     `allow_field_access` is False on EVERY root (#497/#500); only the
+    #     self-test drives this arm, with the flag forced on
+    #     (`WP1`/`WP3`/`WN6`, #508). Both
     #     `WP7` (wrapper) and `BP43` (bridge) pin the expression
     #     `E::V { uuid_hex: a.uuid_hex }` DENYING, on their own root, with
     #     no acceptance anywhere to contrast against. Everything below
@@ -1137,8 +1140,8 @@ def initializer_is_gated(
     #     `FIELD_ACCESS_RE` accepts EXACTLY ONE DOT, not an arbitrary-depth
     #     chain: `a.b.uuid_hex` is a claim about an intermediate value this
     #     rule cannot vouch for, and no site ever took that shape. (`WP3`
-    #     pins that chain denying, though today it denies at the flag
-    #     rather than at the depth test — see #508.)
+    #     pins that chain denying with the flag forced on in the self-test,
+    #     so it denies at the depth test, not at the flag — #508.)
     #
     #     THIS ARM TRUSTS A NAME, one level deeper than arm 4 does: it claims
     #     that a field spelled `uuid_hex` on some OTHER type was gated where

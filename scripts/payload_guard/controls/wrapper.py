@@ -113,13 +113,14 @@ pub(crate) fn launder(d: &impl GatedDetail) -> String {
 WRAPPER_POSITIVE_CONTROLS: list[tuple] = [
     (
         "WP1 a field access whose last segment is NOT the gated field's own "
-        "name is not a DTO pass-through and must deny. This was shape 5's "
-        "final-segment test; with `allow_field_access` OFF (#497/#500) it "
-        "denies one step earlier, at the flag. Kept because it must STILL "
-        "deny if the acceptance is ever re-enabled — re-enabling it and "
-        "re-running is the check a future author owes this control",
+        "name is not a DTO pass-through and must deny — shape 5's "
+        "final-segment test. Run with `allow_field_access` FORCED ON (#508): "
+        "the production flag is OFF (#497/#500), so without the override "
+        "this denied at the flag and deleting the final-segment test left "
+        "the self-test fully green. `WN6` proves the override reaches E3",
         ''' fn f(a: &A) -> E { E::V { uuid_hex: a.some_other_field } } ''',
         {"rule": "E3", "field": "uuid_hex"},
+        {"allow_field_access": True},
     ),
     (
         "WP2 a hand-rolled format! into a gated field denies in a wrapper "
@@ -135,11 +136,12 @@ WRAPPER_POSITIVE_CONTROLS: list[tuple] = [
         "gated name. An earlier, unbounded-depth version of "
         "`FIELD_ACCESS_RE` accepted this — wider than the shape it was "
         "written to recognise, and untested in the extra width. Like `WP1` "
-        "this now denies at the `allow_field_access` flag (#497/#500) "
-        "rather than at the depth test; both must still hold if shape 5 is "
-        "re-enabled",
+        "it runs with `allow_field_access` FORCED ON (#508), so it denies at "
+        "`FIELD_ACCESS_RE`'s single-hop test rather than at the production "
+        "flag; widening the regex to any depth reds it",
         ''' fn f(a: A) -> E { E::V { uuid_hex: a.b.uuid_hex } } ''',
         {"rule": "E3", "field": "uuid_hex"},
+        {"allow_field_access": True},
     ),
     (
         "WP4 rule E5: a hand-rolled format! anywhere in a wrapper crate "
@@ -342,5 +344,15 @@ WRAPPER_NEGATIVE_CONTROLS: list[tuple] = [
         "macro",
         ''' use std::fmt::Formatter as Fmt;
             fn f(preformat: u8, format_width: u8) -> usize { preformat as usize + format_width as usize } ''',
+    ),
+    (
+        "WN6 #508: the liveness half of WP1/WP3. With `allow_field_access` "
+        "FORCED ON, shape 5 must ACCEPT the single-hop pass-through "
+        "`uuid_hex: a.uuid_hex` — WP7's fixture, which denies under the "
+        "production flag. Without this, an override that stopped reaching "
+        "E3 would leave WP1/WP3 denying at the flag again and green, the "
+        "exact vacuity #508 removed",
+        ''' fn f(a: A) -> E { E::V { uuid_hex: a.uuid_hex } } ''',
+        {"allow_field_access": True},
     ),
 ]
