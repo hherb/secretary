@@ -34,9 +34,9 @@ use crate::record_title::labels_for_record;
 /// path is broader in tombstone terms but strictly narrower in field terms:
 /// it exposes only the six field names on the `record_title` allowlist
 /// (never `password`), values the design already shows persistently, and
-/// only after the user's own "Show deleted" opt-in on an already-rendered
-/// row. If the asymmetry is ever unwanted, skip label derivation for
-/// tombstones and let them keep the `record_type` fallback.
+/// only after the user turns on the list-level "Show deleted" toggle. If
+/// the asymmetry is ever unwanted, skip label derivation for tombstones and
+/// let them keep the `record_type` fallback.
 pub fn project_block_detail(block_uuid_hex: String, output: &BlockReadOutput) -> BlockDetailDto {
     let mut records = Vec::with_capacity(output.record_count());
     for i in 0..output.record_count() {
