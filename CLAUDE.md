@@ -2918,8 +2918,7 @@ landed in #500, its **structural half stays open** and must not be written
 as closed —
 **#501** (ffi-py's pytest suite never runs in CI), **#502**
 (`desktop/src-tauri` builds its own `AppError { detail: String }` outside
-every scan root), **#506** (that script is 1253
-lines and wants the `payload_guard/` package treatment), **#508** (`E3`
+every scan root), **#508** (`E3`
 shape 5's internals are unpinned while `allow_field_access` is `False`),
 **#509** (`E3` arm 3 accepts a bare `String` token on the wrapper roots),
 **#510** (`Path.rglob` does not recurse symlinked directories — invisible to
@@ -2932,7 +2931,8 @@ parallel session and hides residue from `git status`), **#517** (`E6` and
 the derived `SHADOWABLE_PARAM_IDENTS` set carry E4's alias/macro blind
 spots, and unlike `GatedDetail` there is no `Sealed` equivalent for a
 tuple-struct constructor — same root cause as #512),
-**#514** (`check-test-support-placement.py`'s manifest discovery carries the
+**#514** (the placement guard's manifest discovery,
+`placement_guard/roots.py`'s `iter_manifests`, carries the
 same `rglob` symlink gap plus a `target` path-COMPONENT exclusion that drops
 a legitimately-named subtree; #510 is scoped to `payload_guard`, so nothing
 tracked the placement guard's copies until this — latent, not live), and
@@ -2940,7 +2940,11 @@ tracked the placement guard's copies until this — latent, not live), and
 convention after #495's split). **#499** is closed **in code** (see the
 `E5` bullet above). **#495** is closed **in code**: the
 `use`-tree / foreign-name parser, `foreign_use_names` included, moved
-verbatim to `payload_guard/use_tree.py`.
+verbatim to `payload_guard/use_tree.py`. **#506** is closed **in code**:
+`check-test-support-placement.py` (1810 lines by then) is a thin entry
+point over a `scripts/placement_guard/` package, a verbatim move except
+`scan`, `run_real_scan` and `self_test`, and an unreadable or non-UTF-8
+`Cargo.toml` is now a `DENIED:` line rather than a traceback.
 **#505** (`DEFAULT_ROOTS` completeness now DERIVED from the root manifest's
 `[workspace] members`), **#507** (`lexer.py`'s dangling `BP46` citation
 corrected to `BP45`) and **#511** (control-label uniqueness now checked on

@@ -925,7 +925,10 @@ Filing a new one means adding it here AND there.
         `[workspace] members` (`find_unscanned_workspace_members`) instead
         of from a code comment, and a member no scan root reaches is a
         violation. Two positive controls pin it.
-- #506  That same script is 1253 lines and wants this package's treatment.
+- #506  CLOSED IN CODE: that same script (1810 lines by then) is now a thin
+        entry point over `scripts/placement_guard/`, this package's
+        treatment, and an unreadable or non-UTF-8 manifest is a `DENIED:`
+        line rather than a traceback.
 - #507  CLOSED IN CODE by #515: `lexer.py`'s dangling `BP46` citation is
         corrected to `BP45` (the corpus runs BP1-BP45, BP47-BP58). The
         C-string claim was always pinned by BP45; only the citation was
