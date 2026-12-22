@@ -46,8 +46,8 @@ pub struct Case {
 /// `expect_accept: false, expect_err: None, expect_encode_err: None`
 /// compiled, and `manifest_uniqueness_kat_replays` PASSED it —
 /// degrading the row to "rejected somehow", which is precisely the
-/// vacuity `manifest_uniqueness_kat.rs`'s module doc records #599 as
-/// having removed. And the surgery-vs-encoder byte cross-check keyed on
+/// vacuity that test's own doc records #599 as having removed. And the
+/// surgery-vs-encoder byte cross-check keyed on
 /// `expect_encode_err.is_none()` rather than on acceptance, so setting
 /// that one field on an ACCEPT row silently disabled the corpus's ONLY
 /// defence against `plant` drifting from `mutate`.
