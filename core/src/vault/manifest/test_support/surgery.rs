@@ -15,13 +15,14 @@
 //! crate's own encoder.
 //!
 //! The sibling pattern is
-//! `core/tests/manifest_canonicality_kat.rs`'s `reverse_array`, which
-//! reverses one array for the same reason (the encoder sorts, so it
-//! cannot emit an out-of-order body either). **That helper and this one
-//! are deliberately not shared**: it lives in an integration test, which
-//! sees only `secretary_core`'s public API and cannot reach a
-//! `#[cfg(test)]` module. `core/tests/manifest_uniqueness_kat.rs` carries
-//! its own copy for the same reason. Promoting either into the public API
+//! `core/tests/manifest_canonicality_kat_helpers/build.rs`'s
+//! `reverse_array`, which reverses one array for the same reason (the
+//! encoder sorts, so it cannot emit an out-of-order body either). **That
+//! helper and this one are deliberately not shared**: it lives in an
+//! integration test, which sees only `secretary_core`'s public API and
+//! cannot reach a `#[cfg(test)]` module.
+//! `core/tests/manifest_uniqueness_kat_helpers/surgery.rs` carries its
+//! own copy for the same reason. Promoting either into the public API
 //! to spare one duplication would put test-only manifest surgery on the
 //! shipped surface, which is a worse trade.
 

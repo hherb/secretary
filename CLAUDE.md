@@ -1298,7 +1298,9 @@ out — it has been wrong twice:
   straight into the fixture; `Shape` now carries a single
   `Verdict::{Accept, RejectAtReEncode(cause), RejectBeforeReEncode}`
   which makes that unrepresentable, the same move #608's review made on
-  `manifest_uniqueness_kat.rs`'s `Case` and for the same reason.
+  the uniqueness corpus's `Case` (now in
+  `manifest_uniqueness_kat_helpers/cases.rs`, #612) and for the same
+  reason.
 - **The replay binds a row's BYTES to its LABEL (#614 review), and
   before that the corpus's own premise was unpinned.** Every other
   assertion is derived from the label or the columns, so the body was

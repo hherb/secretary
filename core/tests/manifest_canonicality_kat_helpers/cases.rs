@@ -13,9 +13,10 @@ use secretary_core::vault::manifest::NonCanonicalCause;
 /// seven subtree shapes -- the specification, not an observed value.
 ///
 /// **One enum rather than a `bool` plus an `Option`.** That is the
-/// shape #608's review removed from `manifest_uniqueness_kat.rs`'s
-/// `Case` for making two invalid states representable, and this
-/// corpus is read as that one's pair. Both states are unrepresentable
+/// shape #608's review removed from the uniqueness corpus's `Case`
+/// (`manifest_uniqueness_kat_helpers/cases.rs`) for making two invalid
+/// states representable, and this corpus is read as that one's pair.
+/// Both states are unrepresentable
 /// here: an ACCEPTED shape cannot carry a cause, and a shape rejected
 /// before the re-encode cannot carry one either. The accept-plus-cause
 /// combination in particular was previously invisible to the
