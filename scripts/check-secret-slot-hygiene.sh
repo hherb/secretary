@@ -34,9 +34,10 @@
 #
 # It does NOT cost nothing, and an earlier version of this comment said it did
 # — a claim that held only of the six roots that version happened to list. The
-# census across the roots below is three: `secret.rs`'s own doc comment (prose,
-# caught by `is_comment_line`) plus the two `scrub_string` sites in
-# `browser/secretary-browser-host`, which are reviewed allowlist entries. That
+# census across the roots below is one: `secret.rs`'s own doc comment (prose,
+# caught by `is_comment_line`). It was three, and the other two — the
+# `scrub_string` sites in `browser/secretary-browser-host` — were reviewed
+# allowlist entries until #549 moved them onto core's zeroize wrappers. That
 # is the intended outcome, not a cost to be avoided by narrowing scope.
 #
 # TEST CODE IS SCANNED
@@ -134,9 +135,9 @@ readonly S2_RE='\bManuallyDrop\b'
 # for every member that can hold a secret. The first version of this guard
 # named six roots and omitted `browser/secretary-browser-host` — a workspace
 # member that handles the device secret and the master password through
-# `SecretBytes`, and which contains two live S1 producers (its `scrub_string`
-# idiom, allowlisted below). `desktop/secretary-desktop-presence` was likewise
-# absent. Both were invisible to the guard AND unnamed in the LIMITS block, so
+# `SecretBytes`, and which then held two live S1 producers (its `scrub_string`
+# idiom, allowlisted until #549 removed it).
+# `desktop/secretary-desktop-presence` was likewise absent. Both were invisible to the guard AND unnamed in the LIMITS block, so
 # the "census is empty" claim was true only of the roots that happened to be
 # listed. `check_roots_cover_workspace` below now makes that omission a hard
 # failure rather than a silent one: adding a workspace member without adding
