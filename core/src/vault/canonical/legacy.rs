@@ -88,7 +88,8 @@ impl serde::Serialize for BorrowedCanonicalMap<'_> {
 /// Returns a plain `Vec<u8>`, unlike `to_canonical_vec`'s `SecretBytes`
 /// (#588), because its two production callers encode nothing secret:
 /// `identity::card` (a contact card is a public, self-signed description:
-/// public keys, name, timestamps) and `sync::state` (a vault uuid and a
+/// uuid, name, public keys, version, creation time, signatures) and
+/// `sync::state` (a vault uuid and a
 /// vector clock; `SyncState::from_canonical_cbor` decodes with plain
 /// `from_reader` for the same reason, #561). A secret-bearing caller must
 /// not use this function; build a `CanonicalMap` and call
