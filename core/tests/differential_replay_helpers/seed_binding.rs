@@ -15,7 +15,7 @@
 //! the uniqueness fixture has no cause column, so every rejecting row there is
 //! bound to [`UNIQUENESS_TOKEN`]. A new KAT row is bound without an edit here,
 //! but the exact census in `every_binding_names_a_committed_seed` and the
-//! `MIN_STRICT_COMPARISONS` floor still ask for one, deliberately. Only files
+//! `Target::min_strict_comparisons` floor still ask for one, deliberately. Only files
 //! under `fuzz/seeds/manifest_body/` are bound: the multi-fault witnesses under
 //! `tests/data/diff_regressions/` are committed too, but they break two rules,
 //! so they stay scored by the pair relation even if one reused a KAT label.
@@ -30,9 +30,10 @@ use serde_json::Value;
 use super::corpus::CorpusInput;
 use super::python_bridge::PyOutcome;
 use super::rust_decoder::RustRejection;
+use super::targets::Target;
 
 /// The one target whose seeds the two manifest KATs write.
-const BOUND_TARGET: &str = "manifest_body";
+const BOUND_TARGET: Target = Target::ManifestBody;
 /// The directory both generators write into, relative to the package root.
 const SEED_DIR: &str = "fuzz/seeds/manifest_body";
 const CANONICALITY_KAT: &str = "tests/data/manifest_canonicality_kat.json";
@@ -112,7 +113,7 @@ impl SeedBindings {
 
     /// The token `input` is bound to, if it is a committed seed in
     /// [`SEED_DIR`] that one of the fixtures generated. Records the match.
-    pub fn expected(&self, target: &str, input: &CorpusInput) -> Option<&'static str> {
+    pub fn expected(&self, target: Target, input: &CorpusInput) -> Option<&'static str> {
         let in_seed_dir = input.path.parent().is_some_and(|d| d.ends_with(SEED_DIR));
         if target != BOUND_TARGET || !input.committed || !in_seed_dir {
             return None;
@@ -221,7 +222,7 @@ mod tests {
             None
         );
         assert_eq!(
-            b.expected("record", &seed("arraysort__blocks.bin", true)),
+            b.expected(Target::Record, &seed("arraysort__blocks.bin", true)),
             None
         );
         assert_eq!(

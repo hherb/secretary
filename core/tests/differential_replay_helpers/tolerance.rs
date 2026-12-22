@@ -9,7 +9,7 @@
 
 use secretary_core::vault::manifest::RuleToken;
 
-use super::targets::PHASE_DEPENDENT_TOLERANCE_TARGETS;
+use super::targets::Target;
 
 /// The manifest-body rules §4.2's report-order freedom ranges over: every
 /// rule a §4.2 reader can name for a well-formed body, less rule 4.
@@ -35,8 +35,8 @@ const FREELY_ORDERED_MANIFEST_RULES: &[RuleToken] = &[
 
 /// Do two rule tokens count as agreement?
 ///
-/// Equal tokens always do. Two unequal tokens do only on a target in
-/// [`PHASE_DEPENDENT_TOLERANCE_TARGETS`], and only when §4.2 frees that PAIR
+/// Equal tokens always do. Two unequal tokens do only on a target
+/// [`Target::has_phase_dependent_tolerance`] holds for, and only when §4.2 frees that PAIR
 /// (#646). §4.2's "general rule" paragraph says a fault a normalising reader
 /// may first detect at the §4.3 step-4 re-encode is unordered against every other rule
 /// except rule 4 and the well-formedness precondition. That reading is:
@@ -62,7 +62,7 @@ const FREELY_ORDERED_MANIFEST_RULES: &[RuleToken] = &[
 /// to `false` here and is reported as an ordinary DISAGREEMENT, while a
 /// *missing* token is caught earlier by [`super::agreement::judge`] and
 /// reported as a harness failure. Both red the test.
-pub fn tokens_agree(target: &str, rust: &str, python: &str) -> bool {
+pub fn tokens_agree(target: Target, rust: &str, python: &str) -> bool {
     let lookup = |s: &str| RuleToken::ALL.iter().find(|t| t.as_str() == s).copied();
     let (Some(r), Some(p)) = (lookup(rust), lookup(python)) else {
         return false;
@@ -71,7 +71,7 @@ pub fn tokens_agree(target: &str, rust: &str, python: &str) -> bool {
 }
 
 /// Does §4.2 leave the order of `a` against `b` free on `target`? Symmetric.
-fn report_order_is_free(target: &str, a: RuleToken, b: RuleToken) -> bool {
+fn report_order_is_free(target: Target, a: RuleToken, b: RuleToken) -> bool {
     (grants_tolerance(target, a) || grants_tolerance(target, b))
         && FREELY_ORDERED_MANIFEST_RULES.contains(&a)
         && FREELY_ORDERED_MANIFEST_RULES.contains(&b)
@@ -84,6 +84,6 @@ fn report_order_is_free(target: &str, a: RuleToken, b: RuleToken) -> bool {
 /// as strict is one whose tokens excuse nothing. A tolerated pair always has
 /// a member for which this is true. `a_strict_pair_is_never_excused_by_the_tolerance`
 /// pins that.
-pub fn grants_tolerance(target: &str, token: RuleToken) -> bool {
-    PHASE_DEPENDENT_TOLERANCE_TARGETS.contains(&target) && token.is_phase_dependent()
+pub fn grants_tolerance(target: Target, token: RuleToken) -> bool {
+    target.has_phase_dependent_tolerance() && token.is_phase_dependent()
 }

@@ -182,8 +182,8 @@ def _manifest_base() -> bytes:
 # ---------------------------------------------------------------------------
 
 
-#: Mirrors `core/tests/differential_replay_helpers/targets.rs`'s
-#: `TOKEN_COMPARED_TARGETS`. Python had no copy of that classification, so the
+#: Mirrors which targets `core/tests/differential_replay_helpers/targets.rs`'s
+#: `Target::comparison` token-compares. Python had no copy of that classification, so the
 #: rule "pin a token iff the target has a taxonomy" lived only in prose. It
 #: lacked `contact_card` from #698 until #700, so the card rows below pinned no
 #: token although CI compares that target's tokens; check 1 now derives the

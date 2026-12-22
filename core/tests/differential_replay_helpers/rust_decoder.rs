@@ -5,6 +5,8 @@
 //! [`super::python_bridge`], and because it is the other part #641 edits:
 //! giving a target a token means filling `token` in that target's arm below.
 
+use super::targets::Target;
+
 /// A Rust-side rejection: the token `differential_replay` compares, plus the
 /// `Debug` rendering for the failure message.
 ///
@@ -19,7 +21,7 @@ pub struct RustRejection {
 /// Re-encode one fuzz-corpus input through the Rust decoder for that target.
 ///
 /// Returns [`SecretBytes`](secretary_core::crypto::secret::SecretBytes), not
-/// `Vec<u8>`. The `"record"` arm's output is a canonical re-encoding of a
+/// `Vec<u8>`. The `Target::Record` arm's output is a canonical re-encoding of a
 /// decrypted record — every field value it holds — and `record::encode`
 /// returns `SecretBytes` by construction as of #558/#565 precisely so that
 /// no caller can hold it unwrapped. Unwrapping here with
@@ -36,14 +38,18 @@ pub struct RustRejection {
 /// wrapping them buys nothing directly — but a uniform return type keeps the
 /// one arm that *does* matter from being the odd one out, which is how it
 /// came to be unwrapped in the first place.
+///
+/// The `match` is exhaustive over [`Target`] (#664), so a new target does not
+/// compile without a decoder here, where it used to reach a `_ => panic!` at
+/// run time.
 pub fn rust_decode(
-    target: &str,
+    target: Target,
     bytes: &[u8],
 ) -> Result<secretary_core::crypto::secret::SecretBytes, RustRejection> {
     use secretary_core::crypto::secret::SecretBytes;
     use secretary_core::*;
     match target {
-        "vault_toml" => {
+        Target::VaultToml => {
             let s = std::str::from_utf8(bytes).map_err(|e| RustRejection {
                 token: None,
                 detail: format!("utf8: {}", e),
@@ -55,30 +61,30 @@ pub fn rust_decode(
                     detail: format!("{:?}", e),
                 })
         }
-        "record" => vault::record::decode(bytes)
+        Target::Record => vault::record::decode(bytes)
             .and_then(|r| vault::record::encode(&r))
             .map_err(|e| RustRejection {
                 token: Some(e.rule_token().as_str()),
                 detail: format!("{:?}", e),
             }),
-        "contact_card" => identity::card::ContactCard::from_canonical_cbor(bytes)
+        Target::ContactCard => identity::card::ContactCard::from_canonical_cbor(bytes)
             .and_then(|c| c.to_canonical_cbor())
             .map(SecretBytes::new)
             .map_err(|e| RustRejection {
                 token: Some(e.rule_token().as_str()),
                 detail: format!("{:?}", e),
             }),
-        "bundle_file" => unlock::bundle_file::decode(bytes)
+        Target::BundleFile => unlock::bundle_file::decode(bytes)
             .map(|f| SecretBytes::new(unlock::bundle_file::encode(&f)))
             .map_err(|e| RustRejection {
                 token: Some(e.rule_token().as_str()),
                 detail: format!("{:?}", e),
             }),
-        // NOTE: this arm fills `token`, but `manifest_file` is in
-        // `NOT_TOKEN_COMPARED_TARGETS`, so the value is only ever printed in a
+        // NOTE: this arm fills `token`, but `manifest_file` is
+        // `Comparison::Blocked`, so the value is only ever printed in a
         // failure message — it is a diagnostic, not coverage. #640 explains why
         // the target cannot be compared; #641 tracks `vault_toml`, the last other one.
-        "manifest_file" => vault::manifest::decode_manifest_file(bytes)
+        Target::ManifestFile => vault::manifest::decode_manifest_file(bytes)
             .and_then(|f| vault::manifest::encode_manifest_file(&f))
             .map(SecretBytes::new)
             .map_err(|e| RustRejection {
@@ -88,20 +94,19 @@ pub fn rust_decode(
         // Unlike `manifest_file` above, `encode_manifest` already returns
         // `SecretBytes` (the manifest *body*, §4.2/§4.3, is decrypted
         // plaintext) — so this arm needs no `SecretBytes::new` wrap, the
-        // same reason the "record" arm above has none.
-        "manifest_body" => vault::manifest::decode_manifest(bytes)
+        // same reason the `Target::Record` arm above has none.
+        Target::ManifestBody => vault::manifest::decode_manifest(bytes)
             .and_then(|m| vault::manifest::encode_manifest(&m))
             .map_err(|e| RustRejection {
                 token: Some(e.rule_token().as_str()),
                 detail: format!("{:?}", e),
             }),
-        "block_file" => vault::block::decode_block_file(bytes)
+        Target::BlockFile => vault::block::decode_block_file(bytes)
             .and_then(|f| vault::block::encode_block_file(&f))
             .map(SecretBytes::new)
             .map_err(|e| RustRejection {
                 token: Some(e.rule_token().as_str()),
                 detail: format!("{:?}", e),
             }),
-        _ => panic!("unknown target {}", target),
     }
 }
