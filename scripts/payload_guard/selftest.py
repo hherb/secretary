@@ -1310,7 +1310,9 @@ def _run_wiring_probes(
     """BP57's four steps, against a copy of `SCAN_ROOTS` staged under `tmp`
     at the same repo-relative paths, so file labels and allowlist keys match
     the real scan's exactly. `symlinks=True` keeps a symlink a symlink, so
-    the copy's `rglob` sees what the real one does (#510)."""
+    the copy's `rglob` lists what the real one does (#510); a relative file
+    symlink pointing outside the roots would dangle in the copy and fail
+    BP57 loudly (fail-closed). No root holds a symlink today."""
     roots = tuple(
         dataclasses.replace(r, path=tmp / r.path.relative_to(REPO_ROOT))
         for r in SCAN_ROOTS
@@ -1361,7 +1363,7 @@ def _run_wiring_probes(
             failures.append(
                 "REAL SCAN WIRING PROBE (BP57 step 4): removing the decoys "
                 f"did not restore a clean scan (exit {cleaned}) — a probe "
-                "left residue, or the tree was already broken"
+                "left residue in the temporary copy"
             )
     return failures
 
