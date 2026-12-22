@@ -185,3 +185,27 @@ fn concat_of_a_single_part_copies_it() {
     let s = SecretBytes::concat(&[b"only"]);
     assert_eq!(s.expose(), b"only");
 }
+
+// --- SecretBytes::try_build (#588) ---------------------------------------
+
+#[test]
+fn try_build_returns_what_the_fill_wrote_in_the_given_allocation() {
+    let s = SecretBytes::try_build(Vec::with_capacity(64), |buf| {
+        buf.extend_from_slice(&[7u8; 64]);
+        Ok::<(), ()>(())
+    })
+    .expect("fill succeeded");
+    assert_eq!(s.expose(), &[7u8; 64]);
+    // The caller's reservation is the buffer that ends up wrapped — not a
+    // copy — which is what lets `to_canonical_vec` pre-reserve through it.
+    assert_eq!(s.inner.capacity(), 64);
+}
+
+#[test]
+fn try_build_propagates_the_fill_error() {
+    let r = SecretBytes::try_build(Vec::new(), |buf| {
+        buf.extend_from_slice(b"partial");
+        Err("fill failed")
+    });
+    assert_eq!(r.err(), Some("fill failed"));
+}

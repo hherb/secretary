@@ -82,6 +82,31 @@ impl SecretBytes {
         s
     }
 
+    /// Wrap `init` first, then fill it through `f` — the `SecretBytes`
+    /// sibling of [`Sensitive::try_build`], for a buffer a fallible writer
+    /// fills (#588). On `Err` the wrapper is dropped, and wiped, before the
+    /// error propagates, so a fully written buffer cannot leave on an error
+    /// path as a plain `Vec<u8>`.
+    ///
+    /// Wrapping first does not stop a REALLOCATION inside `f` from freeing
+    /// the old block unwiped (see [`SecretBytes::concat`]); pass a `Vec`
+    /// already reserved to the fill's bound.
+    pub fn try_build<E>(
+        init: Vec<u8>,
+        f: impl FnOnce(&mut Vec<u8>) -> Result<(), E>,
+    ) -> Result<Self, E> {
+        let mut s = Self { inner: init };
+        f(&mut s.inner)?;
+        Ok(s)
+    }
+
+    /// The backing allocation's capacity, for tests pinning that a
+    /// pre-reserved buffer was never grown (reallocated).
+    #[cfg(test)]
+    pub(crate) fn capacity(&self) -> usize {
+        self.inner.capacity()
+    }
+
     /// Borrow the secret bytes. Use sites should be visible in code review:
     /// any line containing `.expose()` is reading secret material.
     #[must_use]

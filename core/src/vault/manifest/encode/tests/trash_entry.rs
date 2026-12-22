@@ -44,7 +44,7 @@ fn trash_entry_fingerprint_none_omits_key() {
     // present and would otherwise be a false positive).
     let entry_bytes = to_canonical_vec(&trash_entry_to_canonical(&m.trash[0])).unwrap();
     assert!(
-        !String::from_utf8_lossy(&entry_bytes).contains("fingerprint"),
+        !String::from_utf8_lossy(entry_bytes.expose()).contains("fingerprint"),
         "None must not emit the fingerprint key"
     );
     let decoded = decode_manifest(bytes.expose()).unwrap();
@@ -85,7 +85,7 @@ fn trash_entry_purged_at_ms_none_roundtrips_byte_identical() {
     m.trash[0].purged_at_ms = None;
     let entry_bytes = to_canonical_vec(&trash_entry_to_canonical(&m.trash[0])).unwrap();
     assert!(
-        !String::from_utf8_lossy(&entry_bytes).contains("purged_at_ms"),
+        !String::from_utf8_lossy(entry_bytes.expose()).contains("purged_at_ms"),
         "None must not emit the purged_at_ms key"
     );
 

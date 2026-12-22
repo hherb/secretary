@@ -41,9 +41,7 @@ use super::{
 /// pre-state a given call site came from: nothing calling `encode` can
 /// forget to wrap its output, because there is no unwrapped form to forget.
 pub fn encode(record: &Record) -> Result<SecretBytes, RecordError> {
-    Ok(SecretBytes::new(to_canonical_vec(&record_to_canonical(
-        record,
-    ))?))
+    Ok(to_canonical_vec(&record_to_canonical(record))?)
 }
 
 /// Build the borrowed canonical map for a record (§6.3).
