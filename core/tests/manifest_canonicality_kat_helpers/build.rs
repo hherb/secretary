@@ -78,8 +78,9 @@ fn trash_entry(uuid_byte: u8) -> TrashEntry {
 /// rows swap the last pair while the first stays sorted. The values are
 /// chosen ascending so the fixture itself is conformant;
 /// the REJECTION side of the discipline is covered by
-/// `array_sort_disciplines_are_enforced_and_not_vacuous` below and by
-/// `conformance.py`'s `section_manifest_body_array_sort_guard`.
+/// `array_sort_disciplines_are_enforced_and_not_vacuous` and its tail-swap
+/// twin (both in `sort_disciplines.rs`) and by `conformance.py`'s
+/// `section_manifest_body_array_sort_guard`.
 /// Nothing else about these fields is load-bearing, except that
 /// `format_version`/`suite_id` must be the real constants or the
 /// baseline decode would fail before the splice is ever exercised.

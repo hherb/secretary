@@ -1209,9 +1209,9 @@ enum WOULD have needed, and which is what `CborFault`, a plain struct, did
 need. The `at` offset is the same deliberate length-oracle disclosure
 `CborFault::offset` already documents. `manifest_canonicality_kat_replays`
 asserts a cause for each rejecting row that reaches the re-encode, and pins
-the split by count. **Both numbers have moved twice — re-measure, do not
-quote.** At #590 it was 6 caused / 3 uncaused out of 21 rows; #613 made it
-**17 / 3 out of 32**. What is stable is the RULE: the `rule4_float` rows are
+the split by count. **Both numbers have moved three times — re-measure, do
+not quote.** At #590 it was 6 caused / 3 uncaused out of 21 rows; #613 made
+it 17 / 3 out of 32, and #623's tail swaps **24 / 3 out of 39**. What is stable is the RULE: the `rule4_float` rows are
 the only pre-re-encode rejections, caught earlier by `reject_floats_and_tags`
 and deliberately given no cause — that negative is the whole point of the
 `FloatWalk` arm, and it is three rows because there are three nesting
