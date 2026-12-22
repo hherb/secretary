@@ -26,14 +26,16 @@ use super::{
 /// 3. All map keys are text strings.
 /// 4. No floats anywhere in the tree (canonical CBOR rule).
 /// 5. No CBOR tags anywhere in the tree (canonical CBOR rule).
-/// 6. No duplicate map keys at any level.
+/// 6. No duplicate map keys at any level the decoder interprets.
 /// 7. All required §6.3 fields are present with their spec types.
 /// 8. The bytes are themselves canonical (re-encode-and-compare): rejects
-///    indefinite-length items, non-canonical key order, and non-shortest
-///    length / integer prefixes.
+///    indefinite-length items and non-shortest length / integer prefixes
+///    anywhere, and non-canonical key order outside unknown subtrees.
 ///
 /// Forward-compat unknown keys are preserved into [`Record::unknown`]
-/// and [`RecordField::unknown`] verbatim.
+/// and [`RecordField::unknown`] as parsed values — structure, entry order
+/// and repeated keys survive, the input encoding does not (rule 8 rejects
+/// any departure from it). See the module doc's "Forward compatibility".
 pub fn decode(bytes: &[u8]) -> Result<Record, RecordError> {
     // Byte-level well-formedness, then crypto-design §6.2 rule 4, BEFORE
     // ciborium (#641). ciborium reads `undefined` and the two-byte simple forms
@@ -200,8 +202,9 @@ fn parse_record_map(map: &[(Value, Value)]) -> Result<Record, RecordError> {
                 tombstoned_at_ms = Some(take_u64(v, KEY_TOMBSTONED_AT_MS)?);
             }
             _ => {
-                // Forward-compat: any other key is preserved verbatim.
-                // The float/tag walker at the top of decode() has
+                // Forward-compat: any other key is preserved as its parsed
+                // value (not its input bytes; the module doc's "Forward
+                // compatibility"). The float/tag walker at the top of decode() has
                 // already vetted v's subtree.
                 //
                 // `v.clone()` is a real added copy relative to the
