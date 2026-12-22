@@ -56,7 +56,8 @@ export const MIN_SHELL_WIDTH_PX =
 // next load — silently discarding the user's geometry with every test green.
 // Pixels are deliberately not branded: every pixel argument is already a
 // named `…Px` member of one object, which carries that invariant for free.
-// The `unique symbol` brand idiom is the one `writeGuard.ts` uses.
+// This is the desktop frontend's first branded type. (`writeGuard.ts`'s
+// `unique symbol` is a runtime sentinel compared by identity, not a brand.)
 declare const FractionBrand: unique symbol;
 /** A finite number strictly inside (0, 1). Mint only through `asFraction`. */
 export type Fraction = number & { readonly [FractionBrand]: true };
@@ -152,8 +153,9 @@ export function loadFractions(storage: Pick<Storage, 'getItem'>): {
   if (combined > MAX_COMBINED_FRACTION) {
     // Scale both down proportionally rather than truncating one, so restoring
     // a wide-monitor layout on a narrow screen keeps its shape. A scaled
-    // value stays inside (0, 1) — re-minted rather than cast, with the
-    // default as the answer for a product that underflowed to 0.
+    // value stays inside (0, 1): scaling runs only when the pair sums past
+    // 0.85, so `scale` > 0.425 and a positive product cannot round to 0. It is
+    // re-minted rather than cast, so the `??` default is unreachable today.
     const scale = MAX_COMBINED_FRACTION / combined;
     return {
       sidebar: asFraction(sidebar * scale) ?? SIDEBAR_DEFAULT_FRACTION,
