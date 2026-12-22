@@ -17,7 +17,7 @@
 
 use std::path::{Path, PathBuf};
 
-use secretary_core::crypto::secret::SecretBytes;
+use secretary_core::crypto::secret::{SecretBytes, SecretString};
 use secretary_core::vault::VaultError;
 
 use crate::config::{HostConfig, SecretSourceConfig};
@@ -52,12 +52,10 @@ pub fn enroll(
     // pw drops here → zeroized.
 
     // Stash the device secret as hex for the dev provider. `hex::encode` of the
-    // exposed bytes is the cleartext secret; scrub the transient String after
-    // writing. (The on-disk copy is the dev-only weakness, by design.)
-    let mut secret_hex = hex::encode(enrolled.device_secret.expose());
-    let write_res = write_secret_file(secret_path, secret_hex.as_bytes());
-    scrub_string(&mut secret_hex);
-    write_res?;
+    // exposed bytes is the cleartext secret, wrapped at once so it is wiped on
+    // every exit. (The on-disk copy is the dev-only weakness, by design.)
+    let secret_hex = SecretString::new(hex::encode(enrolled.device_secret.expose()));
+    write_secret_file(secret_path, secret_hex.expose().as_bytes())?;
 
     let config = HostConfig {
         vault_path: vault_path.to_path_buf(),
@@ -120,17 +118,6 @@ fn owner_only_create(path: &Path) -> std::io::Result<std::fs::File> {
 #[cfg(not(unix))]
 fn owner_only_create(path: &Path) -> std::io::Result<std::fs::File> {
     std::fs::File::create(path)
-}
-
-/// Scrub a secret-bearing `String`: move its (same-allocation) buffer out,
-/// overwrite every byte, and free it. Leaves `s` empty. No `unsafe` needed —
-/// `String::as_bytes_mut` would require it, so we go through the owned `Vec`.
-fn scrub_string(s: &mut String) {
-    let mut buf = std::mem::take(s).into_bytes();
-    for b in buf.iter_mut() {
-        *b = 0;
-    }
-    // buf (the original heap allocation) is freed here, zeroed.
 }
 
 #[cfg(test)]

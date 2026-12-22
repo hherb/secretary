@@ -24,6 +24,7 @@ use std::process::ExitCode;
 
 use secretary_browser_host::config::HostConfig;
 use secretary_browser_host::enroll::{default_secret_path, enroll, EnrollError};
+use secretary_core::crypto::secret::Sensitive;
 
 fn main() -> ExitCode {
     match run() {
@@ -54,9 +55,14 @@ fn run() -> Result<(), String> {
         .secret
         .unwrap_or_else(|| default_secret_path(&config_path));
 
-    let mut password = read_password()?;
-    let result = enroll(&args.vault, password.as_bytes(), &config_path, &secret_path);
-    scrub(&mut password);
+    let password = read_password()?;
+    let result = enroll(
+        &args.vault,
+        password.expose().as_bytes(),
+        &config_path,
+        &secret_path,
+    );
+    drop(password); // wiped by `Sensitive`'s ZeroizeOnDrop
 
     match result {
         Ok(config) => {
@@ -75,29 +81,25 @@ fn run() -> Result<(), String> {
 }
 
 /// Read the master password from the env var or one line of stdin.
-fn read_password() -> Result<String, String> {
+///
+/// The stdin line is filled through `Sensitive::try_build`, so a failed
+/// `read_line` wipes the partial line too, not only the success path.
+fn read_password() -> Result<Sensitive<String>, String> {
     if let Ok(p) = std::env::var("SECRETARY_VAULT_PASSWORD") {
-        return Ok(p);
+        return Ok(Sensitive::new(p));
     }
     eprint!("master password (will echo): ");
-    let stdin = std::io::stdin();
-    let mut line = String::new();
-    stdin
-        .lock()
-        .read_line(&mut line)
-        .map_err(|e| format!("failed to read password from stdin: {e}"))?;
-    // Trim the trailing newline only (passwords may contain spaces).
-    while line.ends_with('\n') || line.ends_with('\r') {
-        line.pop();
-    }
-    Ok(line)
-}
-
-fn scrub(s: &mut String) {
-    let mut buf = std::mem::take(s).into_bytes();
-    for b in buf.iter_mut() {
-        *b = 0;
-    }
+    Sensitive::try_build(String::new(), |line| {
+        std::io::stdin()
+            .lock()
+            .read_line(line)
+            .map_err(|e| format!("failed to read password from stdin: {e}"))?;
+        // Trim the trailing newline only (passwords may contain spaces).
+        while line.ends_with('\n') || line.ends_with('\r') {
+            line.pop();
+        }
+        Ok(())
+    })
 }
 
 /// Minimal hand-rolled arg parsing (the crate has no clap dep; this dev tool

@@ -259,7 +259,8 @@ uv run scripts/check-test-support-placement.py
 # `browser/secretary-browser-host`, a secret-bearing member (device secret,
 # master password) holding two live S1 producers, so its "the census is empty"
 # and "ships with an EMPTY allowlist" claims were properties of the root list
-# rather than of the tree. The allowlist now carries those two reviewed rows.
+# rather than of the tree. The allowlist carried those two reviewed rows until
+# #549 moved both sites onto core's zeroize wrappers; it is empty again.
 #
 # LIMITS (see the script's own header for the full text): both rules match by
 # SPELLING, not resolved identity. Module/item aliasing is NOT symmetric — a

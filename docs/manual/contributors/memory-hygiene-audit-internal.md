@@ -910,16 +910,19 @@ It scans test code with no `#[cfg(test)]` carve-out, deliberately: #496
 found the error-payload guard's permissive test-code matcher was being used
 as a skip list, where an over-match is fail-open.
 
-**The allowlist does not ship empty, and the claim that it did was an
-artefact of the root list rather than a fact about the tree.** The guard's
-first version hand-named six scan roots and omitted two workspace MEMBERS —
-`browser/secretary-browser-host` (which handles the device secret and the
-master password through `SecretBytes`) and
-`desktop/secretary-desktop-presence`. The browser host holds **two live S1
-producers**, its `scrub_string` helper, so the "exactly one hit tree-wide"
-census had measured six chosen directories, not the tree. Both members are
-scanned now and both sites are reviewed allowlist rows; the duplication and
-the hand-rolled zeroization they contain are tracked as **#549**.
+**The allowlist is empty again since #549, but the first claim that it was
+empty was an artefact of the root list rather than a fact about the tree.**
+The guard's first version hand-named six scan roots and omitted two
+workspace MEMBERS — `browser/secretary-browser-host` (which handles the
+device secret and the master password through `SecretBytes`) and
+`desktop/secretary-desktop-presence`. The browser host then held **two live
+S1 producers**, two copies of a hand-rolled `scrub_string` helper, so the
+"exactly one hit tree-wide" census had measured six chosen directories, not
+the tree. Both members are scanned now. The two sites were reviewed
+allowlist rows until #549 replaced them with core's wrappers: the enroll
+library wraps the hex secret in `SecretString`, and the enroll binary reads
+the password into a `Sensitive<String>` filled through `try_build`. Both
+rows are gone.
 
 That omission is also why the guard now checks its own root list against
 the root manifest's `[workspace] members` — a member with a `src/` in
