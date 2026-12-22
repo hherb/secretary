@@ -114,10 +114,16 @@ def section_cbor_scanner_units() -> tuple[bool, list[str]]:
             issues.append(f"NonCanonicalItem({bad!r}, ..) raised {type(e).__name__}, want TypeError")
     if [int(r) for r in Rule62] != [1, 2, 3, 4, 5, 6]:
         issues.append(f"Rule62 must mirror §4.2's six table rows, got {[int(r) for r in Rule62]}")
+    # Guarded: a broken `__reduce__` RAISES on load, and `main()` has no
+    # per-section guard, so unguarded it aborts the run with no FAIL line.
     probe = NonCanonicalItem(Rule62.SHORTEST_FORM, "probe")
-    clone = pickle.loads(pickle.dumps(probe))
-    if clone.rule is not Rule62.SHORTEST_FORM or str(clone) != str(probe):
-        issues.append(f"NonCanonicalItem does not pickle round-trip: {clone.rule!r}, {clone}")
+    try:
+        clone = pickle.loads(pickle.dumps(probe))
+    except Exception as e:
+        issues.append(f"NonCanonicalItem does not pickle round-trip: {type(e).__name__}: {e}")
+    else:
+        if clone.rule is not Rule62.SHORTEST_FORM or str(clone) != str(probe):
+            issues.append(f"NonCanonicalItem does not pickle round-trip: {clone.rule!r}, {clone}")
 
     # --- `reject_floats_and_tags` is §6.2 rule 4 ONLY, and that scope is
     # --- load-bearing rather than incidental.
