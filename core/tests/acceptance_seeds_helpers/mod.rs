@@ -23,14 +23,14 @@
 //!
 //! 2. **Its two-way census is scoped to `SEED_PREFIX`.**
 //!    `rule_token_seeds.rs` claims every file whose name contains `__` in its
-//!    targets' directories. `core/fuzz/seeds/manifest_body/` already holds 38
+//!    targets' directories. `core/fuzz/seeds/manifest_body/` already holds 45
 //!    seeds written by TWO other generators — `manifest_canonicality_kat`
-//!    (32, across the prefixes `arraysort__`, `keyorder__`, `top__`,
+//!    (39 since #623, across the prefixes `arraysort__`, `keyorder__`, `top__`,
 //!    `block__`, `trash__`) and `manifest_uniqueness_kat` (6, `uniq__`);
 //!    `manifest_precedence_kat` writes none. (This said "three", counting
 //!    prefix GROUPS as generators — #679 review.) Neither censuses the
 //!    directory. Copying that pattern verbatim would make this generator
-//!    claim all 38 and fail. Only `valuetype__*` is owned here.
+//!    claim all 45 and fail. Only `valuetype__*` is owned here.
 //!
 //! **Why three substitutions for each manifest key.** A partial fix must red.
 //! A bool-only guard leaves the `text` row accepted; a type check without the

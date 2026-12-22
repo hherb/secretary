@@ -179,7 +179,7 @@ pub const MIN_CORPUS_INPUTS: &[(&str, usize)] = &[
     ("contact_card", 23),
     ("bundle_file", 15),
     ("manifest_file", 1),
-    ("manifest_body", 62),
+    ("manifest_body", 69),
     ("block_file", 31),
 ];
 
@@ -200,14 +200,15 @@ pub const MIN_CORPUS_INPUTS: &[(&str, usize)] = &[
 /// token is re-encode-visible are bound by label to that token
 /// (`seed_binding`), so they are compared on equality too. It rose 43 -> 44
 /// with #723's `toplevel__integer.bin`, a non-map body both sides reject as
-/// `wrong_type`.
+/// `wrong_type`. It rose 44 -> 51 with #623's seven label-bound
+/// `arraysort__*_tail` seeds.
 pub const MIN_STRICT_COMPARISONS: &[(&str, usize)] = &[
     ("vault_toml", 0),
     ("record", 40),
     ("contact_card", 22),
     ("bundle_file", 14),
     ("manifest_file", 0),
-    ("manifest_body", 44),
+    ("manifest_body", 51),
     ("block_file", 30),
 ];
 

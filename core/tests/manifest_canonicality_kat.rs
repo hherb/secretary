@@ -1,6 +1,6 @@
 //! Cross-language corpus for `docs/vault-format.md` §4.2's per-rule table.
 //!
-//! **The corpus is TWO FAMILIES, 32 rows in total.** `helpers::cases`
+//! **The corpus is TWO FAMILIES, 39 rows in total.** `helpers::cases`
 //! declares both and `all_cases()` yields them as one list, which is what
 //! makes the replay's label lookup total.
 //!
@@ -13,7 +13,7 @@
 //! `<level>__<shape>` (e.g. `block__rule5_duplicate_key`) so the level is
 //! visible without decoding the hex.
 //!
-//! *The mutation family, 11 rows (#613).* That construction reaches only
+//! *The mutation family, 18 rows (#613, #623).* That construction reaches only
 //! two of `NonCanonicalCause`'s four variants -- `ArraySortOrder` needs one
 //! of §4.2's sorted arrays out of order and `Unclassified` needs map-key
 //! disorder, and neither is an `unknown` subtree at all, so neither can be
@@ -22,15 +22,18 @@
 //! namespace: 7 array reversals (§4.2's five arrays, with the two nested
 //! ones planted at BOTH `blocks[0]` and `blocks[1]`, because a reader
 //! scoped to the first block is otherwise conformant against the whole
-//! corpus) and 4 map-entry reversals (top / `kdf_params` / `blocks[0]` /
-//! `trash[0]`).
+//! corpus), 4 map-entry reversals (top / `kdf_params` / `blocks[0]` /
+//! `trash[0]`), and 7 `arraysort__*_tail` swaps at the same array
+//! positions (#623). Every array holds three entries and a tail swap
+//! leaves the first pair sorted, so a reader that checks only the first
+//! pair is not conformant against the corpus.
 //!
 //! The same fixture is replayed by `core/tests/python/conformance.py`'s
 //! `py_decode_manifest`, so the two implementations' acceptance sets are
 //! compared row by row rather than asserted to match in prose (#583,
 //! #592). It is also written out as raw seed files under
 //! `core/fuzz/seeds/manifest_body/`, so `core/tests/differential_replay.rs`
-//! exercises the same 32 bodies. The `manifest_body`
+//! exercises the same 39 bodies. The `manifest_body`
 //! DIFFERENTIAL-REPLAY target was introduced alongside this corpus
 //! (#592/#595), so it never "passed vacuously" on an older `main`;
 //! without these seeds it would replay zero inputs, which the seeds and
@@ -64,13 +67,13 @@
 
 #![forbid(unsafe_code)]
 
-use secretary_core::vault::manifest::{decode_manifest, ManifestError, NonCanonicalCause};
+use secretary_core::vault::manifest::decode_manifest;
 
 mod manifest_canonicality_kat_helpers;
 
 use helpers::assert::{assert_rejection_mechanism, cause_name, Mechanism, ALL_CAUSES};
-use helpers::build::{base_manifest, body_for_case, reverse_array};
-use helpers::cases::{all_cases, mutations, Case, Level, SortedArray, Verdict, SHAPES};
+use helpers::build::body_for_case;
+use helpers::cases::{all_cases, mutations, Case, Level, Verdict, SHAPES};
 use helpers::fixture_path;
 use manifest_canonicality_kat_helpers as helpers;
 
@@ -273,11 +276,12 @@ fn manifest_canonicality_kat_replays() {
          rejections"
     );
     assert_eq!(
-        want_re_encode, 17,
-        "6 splice rows (rules 2 and 3, three levels each) plus the 11 \
-         whole-body mutation rows -- 7 `arraysort__*` (§4.2's five arrays, \
-         with the two nested ones planted at BOTH blocks[0] and blocks[1]) \
-         and 4 `keyorder__*`"
+        want_re_encode, 24,
+        "6 splice rows (rules 2 and 3, three levels each) plus the 18 \
+         whole-body mutation rows -- 7 `arraysort__*` reversals (§4.2's five \
+         arrays, with the two nested ones planted at BOTH blocks[0] and \
+         blocks[1]), the same 7 positions as `arraysort__*_tail` swaps \
+         (#623), and 4 `keyorder__*`"
     );
 
     // Every row must carry a DISTINCT body. Rebuild-and-compare above binds
@@ -321,7 +325,8 @@ fn manifest_canonicality_kat_replays() {
     // mutation)", which was then measured and is FALSE: dropping the four
     // `keyorder__*` cases trips the `rows.len() == cases.len()`
     // assertion 180 lines above, and regenerating past that trips
-    // `want_re_encode == 15`. Every mutation constructible against
+    // `want_re_encode == 24` (15 when this was measured, before #613's
+    // review round and #623 added rows). Every mutation constructible against
     // today's tree front-runs this one.
     //
     // What IS measured: the comparison is live -- pointing one
@@ -425,65 +430,7 @@ fn no_mutation_label_can_be_read_as_a_splice_row() {
     }
 }
 
-/// The five §4.2 array sort disciplines are ENFORCED, each with the cause
-/// that names it, and the corpus carrying them is not vacuous (#595, #613).
-///
-/// Three halves, and the third arrived with #613. Every corpus row carries
-/// two entries in all five arrays, but "two entries, in order" is only
-/// evidence that sorted input is ACCEPTED. This reverses each array in turn
-/// and asserts the decoder REJECTS -- so no-op'ing `parse_manifest_map`'s
-/// order checks, or `encode_manifest`'s sort, fails here. Before #595, all
-/// five arrays were empty or single-element in every row, so both could be
-/// removed with the whole suite green.
-///
-/// The third half is the CAUSE. Until #613 this asserted only `is_err()`,
-/// which every other §4.2 rejection also satisfies -- so a classifier that
-/// stopped attributing array disorder and fell through to `Unclassified`
-/// passed here unchanged. That mattered because `NonCanonicalCause::
-/// ArraySortOrder`'s whole claim is that it is DECISIVE, read off the
-/// parsed `Manifest` rather than off a divergence position.
-///
-/// **Deliberately kept even though `arraysort__*` now covers the same five
-/// arrays.** These two are not redundant: the corpus rows replay COMMITTED
-/// bytes, this computes them fresh from the current `base_manifest`, and
-/// the reversal is the single shared `reverse_array` so the two cannot
-/// drift. Delete the fixture entirely and the five disciplines are still
-/// pinned here.
-#[test]
-fn array_sort_disciplines_are_enforced_and_not_vacuous() {
-    let body = {
-        let m = base_manifest(Level::Top);
-        secretary_core::vault::manifest::encode_manifest(&m)
-            .expect("encode")
-            .expose()
-            .to_vec()
-    };
-    decode_manifest(&body).expect("baseline: the unreversed fixture must decode");
-
-    for array in SortedArray::ALL {
-        let mutated = reverse_array(&body, array);
-        assert_ne!(
-            mutated, body,
-            "reversing {array:?} produced an identical body -- the case is \
-             vacuous"
-        );
-        let err = decode_manifest(&mutated).expect_err(&format!(
-            "{array:?} reversed was ACCEPTED -- §4.2's sort discipline for \
-             it is not enforced"
-        ));
-        match err {
-            ManifestError::NonCanonicalEncoding { cause, .. } => assert_eq!(
-                cause,
-                NonCanonicalCause::ArraySortOrder,
-                "{array:?} reversed was rejected, but the cause was \
-                 {cause:?} -- ArraySortOrder is DECISIVE (read off the parsed \
-                 Manifest by `classify::arrays_are_sorted`), so anything else \
-                 means the classifier stopped attributing array disorder"
-            ),
-            other => panic!(
-                "{array:?} reversed must be rejected by the §4.3 step-4 \
-                 re-encode comparison, got {other}"
-            ),
-        }
-    }
-}
+// The two fixture-independent sort-discipline tests
+// (`array_sort_disciplines_are_enforced_and_not_vacuous` and #623's
+// tail-swap twin) live in `manifest_canonicality_kat_helpers/
+// sort_disciplines.rs`, moved there to keep this file under 500 lines.
