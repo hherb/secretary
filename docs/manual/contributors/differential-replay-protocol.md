@@ -146,7 +146,8 @@ from `print`, no log lines, no warnings). In serve mode that object is one
 response line. Either way a line that is not valid JSON is a HARNESS failure on
 the Rust side, never a verdict (#595).
 
-There are exactly three valid output shapes:
+There are exactly four valid output shapes: three verdicts (two accept forms
+and a reject) and one harness failure (`error`, #595):
 
 ### 1. Accept with re-encoded bytes (most targets)
 
@@ -234,6 +235,27 @@ There are exactly three valid output shapes:
   header raises `UnsupportedFormatVersion` where Python raises the same
   `ParseError` it raises for every envelope fault, and no mapping reconciles
   that. `vault_toml`, the one other uncompared target, is #641.
+
+### 4. Error (a harness failure, not a verdict)
+
+```json
+{"status": "error", "error_class": "<class name>", "detail": "<message>"}
+```
+
+- This is the script failing, not the input being judged (#595). Until that
+  split every exception became a `reject`, so a typo'd `NameError` or a
+  missing input file read as agreement on every Rust-reject input.
+- `replay_bytes` / `replay_path` in `conformance_lib/diff_replay.py` emit it
+  in three cases: an unknown target (`error_class: "UnknownTarget"`), an
+  unreadable input file (`error_class: "io: <exception class>"`), and any
+  exception that is not one of `_REJECTION_EXCEPTIONS` (the class name of
+  that exception). It carries no `rule`.
+- Single-shot mode writes the traceback, if any, to stderr before the JSON
+  line and exits 3 (see Exit code below). Serve mode puts it in the
+  response's `traceback` key instead and keeps serving.
+- The Rust side never scores it as a verdict:
+  `differential_replay_helpers::python_bridge::parse_verdict` maps it to a
+  harness failure for that input, whatever Rust's own verdict was.
 
 ### Exit code
 
@@ -335,7 +357,7 @@ directories on every run.
 
 ## Adding a new accept-shape (don't, unless you must)
 
-The three output shapes above are not arbitrary; they're what
+The four output shapes above are not arbitrary; they're what
 `differential_replay_helpers::python_bridge::parse_verdict` knows how to
 consume (a pure function since #655, unit-tested without Python; the process
 that feeds it is `python_worker.rs`). If you genuinely need a new shape (e.g. "accept with a
