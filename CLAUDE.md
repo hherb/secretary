@@ -2809,7 +2809,12 @@ claiming more coverage than the code delivers:
   sites, not of the shape the rule accepts. #500 moved all four onto
   `detail::project(...)`, so the acceptance had zero users and
   `ScanRoot.allow_field_access` is now `False` on every root; `WP7` pins the
-  denial. Re-enabling it needs live sites and a fresh review.
+  denial. Re-enabling it needs live sites and a fresh review. Its two
+  narrowings stay pinned while it is off (#508, closed **in code**): `WP1`
+  (final-segment test) and `WP3` (one hop only) run with the flag forced on
+  through `scan_wrapper_control`'s `allow_field_access` override, and `WN6`
+  requires that forced run to ACCEPT `a.uuid_hex`, so an override that
+  stopped reaching E3 reds instead of leaving both denying at the flag.
 - **`&'static str` is not leak-proof, and several rules lean on it.** Safe,
   stable Rust mints one from runtime data via `Box::leak(s.into_boxed_str())`
   or `String::leak()`, and `#![forbid(unsafe_code)]` does not stop either. So
@@ -2918,9 +2923,7 @@ landed in #500, its **structural half stays open** and must not be written
 as closed —
 **#501** (ffi-py's pytest suite never runs in CI), **#502**
 (`desktop/src-tauri` builds its own `AppError { detail: String }` outside
-every scan root), **#508** (`E3`
-shape 5's internals are unpinned while `allow_field_access` is `False`),
-**#509** (`E3` arm 3 accepts a bare `String` token on the wrapper roots),
+every scan root), **#509** (`E3` arm 3 accepts a bare `String` token on the wrapper roots),
 **#510** (`Path.rglob` does not recurse symlinked directories — invisible to
 EVERY rule), **#512** (a renaming import
 defeats the `Detail` newtype's E2 credit — the guarantee is per declaration,

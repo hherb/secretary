@@ -933,8 +933,10 @@ Filing a new one means adding it here AND there.
         corrected to `BP45` (the corpus runs BP1-BP45, BP47-BP58). The
         C-string claim was always pinned by BP45; only the citation was
         wrong.
-- #508  E3 shape 5's internals are unpinned while `allow_field_access` is
-        `False` everywhere — re-enabling it would restore untested code.
+- #508  CLOSED IN CODE: `WP1`/`WP3` run with `allow_field_access` forced
+        on in the self-test, so shape 5's final-segment and single-hop
+        tests are pinned while the production flag stays `False`; `WN6`
+        proves the override reaches E3.
 - #509  E3 arm 3 accepts a bare `String` token on the WRAPPER roots, where
         `String` is still the declared gated type — a let-binding laundering
         shape the bridge no longer has.
