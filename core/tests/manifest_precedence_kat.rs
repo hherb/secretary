@@ -71,12 +71,26 @@ fn rows() -> Vec<serde_json::Value> {
         .clone()
 }
 
-fn field_str<'a>(row: &'a serde_json::Value, key: &str) -> Option<&'a str> {
-    match &row[key] {
+/// A nullable column, read through `.get()` so that an ABSENT column panics
+/// instead of reading as `null` (#639). `serde_json`'s `row[key]` returns
+/// `Value::Null` for a missing key, and `null` is a meaningful value in these
+/// columns, so after indexing the two would be indistinguishable -- the trap
+/// `manifest_canonicality_kat.rs` documents for `expect_cause`.
+fn column<'a>(row: &'a serde_json::Value, key: &str, label: &str) -> &'a serde_json::Value {
+    row.get(key).unwrap_or_else(|| {
+        panic!(
+            "row {label}: fixture has no `{key}` column -- regenerate it with \
+             `cargo test --release --workspace -- --ignored generate_manifest_precedence_kat`"
+        )
+    })
+}
+
+fn field_str<'a>(row: &'a serde_json::Value, key: &str, label: &str) -> Option<&'a str> {
+    match column(row, key, label) {
         serde_json::Value::Null => None,
         v => Some(
             v.as_str()
-                .unwrap_or_else(|| panic!("{key} must be a string")),
+                .unwrap_or_else(|| panic!("row {label}: {key} must be a string or null")),
         ),
     }
 }
@@ -101,7 +115,7 @@ fn manifest_precedence_kat_replays() {
 }
 
 fn dup_index(row: &serde_json::Value, label: &str) -> Option<usize> {
-    match &row["dup_index"] {
+    match column(row, "dup_index", label) {
         serde_json::Value::Null => None,
         v => Some(v.as_u64().unwrap_or_else(|| {
             panic!("row {label}: dup_index must be null or a non-negative integer")
@@ -120,7 +134,7 @@ fn dup_index(row: &serde_json::Value, label: &str) -> Option<usize> {
 /// reader asserts (#638).
 fn expect_of<'a>(row: &'a serde_json::Value, label: &str) -> Expectation<'a> {
     let want = row["expect"].as_str().expect("expect column");
-    match (want, field_str(row, "field"), dup_index(row, label)) {
+    match (want, field_str(row, "field", label), dup_index(row, label)) {
         ("accept", None, None) => Expectation::Accept,
         ("rule4", None, None) => Expectation::Rule4,
         ("duplicate_key", Some(field), Some(index)) => Expectation::DuplicateKey { field, index },
@@ -200,13 +214,13 @@ fn every_row_matches_the_case_table() {
             hand_edited("expect")
         );
         assert_eq!(
-            field_str(row, "field"),
+            field_str(row, "field", &label),
             want.field(),
             "{}",
             hand_edited("field")
         );
         assert_eq!(
-            field_str(row, "map"),
+            field_str(row, "map", &label),
             case.map_label(),
             "{}",
             hand_edited("map")
@@ -321,6 +335,39 @@ fn the_corpus_covers_every_level_and_every_planted_shape() {
              enumerated for the type check alone"
         );
     }
+}
+
+/// A row missing a nullable column panics naming it, rather than reading as
+/// `null` (#639): `serde_json`'s `row[key]` returns `Value::Null` for an
+/// ABSENT key, so a stripped column was indistinguishable from a written one.
+fn row_without(column: &str) -> serde_json::Value {
+    let mut row = rows()
+        .into_iter()
+        .find(|r| r["label"].as_str() == Some("control__no_repeat"))
+        .expect("the accept control row");
+    row.as_object_mut()
+        .expect("a row is an object")
+        .remove(column)
+        .unwrap_or_else(|| panic!("the control row has a `{column}` column"));
+    row
+}
+
+#[test]
+#[should_panic(expected = "has no `field` column")]
+fn an_absent_field_column_is_not_read_as_null() {
+    field_str(&row_without("field"), "field", "control__no_repeat");
+}
+
+#[test]
+#[should_panic(expected = "has no `map` column")]
+fn an_absent_map_column_is_not_read_as_null() {
+    field_str(&row_without("map"), "map", "control__no_repeat");
+}
+
+#[test]
+#[should_panic(expected = "has no `dup_index` column")]
+fn an_absent_dup_index_column_is_not_read_as_null() {
+    dup_index(&row_without("dup_index"), "control__no_repeat");
 }
 
 /// Each `expect` word is exercised by at least one row.
