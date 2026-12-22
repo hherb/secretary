@@ -314,9 +314,11 @@ pub enum Expect {
     /// The repeat is reported, naming the repeated key, WITHOUT
     /// interpreting its second copy.
     ///
-    /// Carries no payload: the key's name is a property of the ROW (see
-    /// [`Case::field`]), not of the vocabulary word, and holding it here
-    /// would force the replay to mint a `&'static str` from fixture text.
+    /// Carries no payload: this enum is the WIRE vocabulary the `expect`
+    /// column spells. The key's name and ordinal are properties of the
+    /// ROW, and the assert-time
+    /// [`Expectation::DuplicateKey`](super::assert::Expectation::DuplicateKey)
+    /// carries them, borrowed from the parsed fixture (#638).
     DuplicateKey,
     /// §6.2 rule 4's whole-body walk fires before any key is
     /// interpreted, so it outranks the repeat.

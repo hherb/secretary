@@ -30,7 +30,7 @@
       "expect": "rule4",
       "field": null,
       "map": null,
-      "dup_index": 5
+      "dup_index": null
     },
     {
       "label": "top__tag",
@@ -38,7 +38,7 @@
       "expect": "rule4",
       "field": null,
       "map": null,
-      "dup_index": 5
+      "dup_index": null
     },
     {
       "label": "top_version__well_typed",
@@ -62,7 +62,7 @@
       "expect": "rule4",
       "field": null,
       "map": null,
-      "dup_index": 9
+      "dup_index": null
     },
     {
       "label": "top_version__tag",
@@ -70,7 +70,7 @@
       "expect": "rule4",
       "field": null,
       "map": null,
-      "dup_index": 9
+      "dup_index": null
     },
     {
       "label": "kdf_params__well_typed",
@@ -94,7 +94,7 @@
       "expect": "rule4",
       "field": null,
       "map": null,
-      "dup_index": 2
+      "dup_index": null
     },
     {
       "label": "kdf_params__tag",
@@ -102,7 +102,7 @@
       "expect": "rule4",
       "field": null,
       "map": null,
-      "dup_index": 2
+      "dup_index": null
     },
     {
       "label": "vector_clock__well_typed",
@@ -126,7 +126,7 @@
       "expect": "rule4",
       "field": null,
       "map": null,
-      "dup_index": 1
+      "dup_index": null
     },
     {
       "label": "vector_clock__tag",
@@ -134,7 +134,7 @@
       "expect": "rule4",
       "field": null,
       "map": null,
-      "dup_index": 1
+      "dup_index": null
     },
     {
       "label": "block__well_typed",
@@ -158,7 +158,7 @@
       "expect": "rule4",
       "field": null,
       "map": null,
-      "dup_index": 3
+      "dup_index": null
     },
     {
       "label": "block__tag",
@@ -166,7 +166,7 @@
       "expect": "rule4",
       "field": null,
       "map": null,
-      "dup_index": 3
+      "dup_index": null
     },
     {
       "label": "trash__well_typed",
@@ -190,7 +190,7 @@
       "expect": "rule4",
       "field": null,
       "map": null,
-      "dup_index": 1
+      "dup_index": null
     },
     {
       "label": "trash__tag",
@@ -198,7 +198,7 @@
       "expect": "rule4",
       "field": null,
       "map": null,
-      "dup_index": 1
+      "dup_index": null
     },
     {
       "label": "block_summary__well_typed",
@@ -222,7 +222,7 @@
       "expect": "rule4",
       "field": null,
       "map": null,
-      "dup_index": 1
+      "dup_index": null
     },
     {
       "label": "block_summary__tag",
@@ -230,7 +230,7 @@
       "expect": "rule4",
       "field": null,
       "map": null,
-      "dup_index": 1
+      "dup_index": null
     },
     {
       "label": "kdf_params__out_of_range",
