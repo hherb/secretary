@@ -346,6 +346,54 @@ pub fn reverse_map_keys(body: &[u8], path: MapPath) -> Vec<u8> {
     encode_value(&v)
 }
 
+/// The two `unknown` keys [`swap_payload_keys`] adds, in CANONICAL order.
+///
+/// Equal length, so canonical order is decided by their bytes alone, and
+/// the first byte they differ at is `X` (0x58) versus `_` (0x5F). Swapped,
+/// the body diverges ON that `_`: an ordinary text-payload character that
+/// #590's first, positional classifier read as an indefinite-length
+/// byte-string head (major type 2, additional info 31). The same pair the
+/// in-crate unit test `a_peer_cannot_choose_the_reported_cause_through_unknown_key_names`
+/// uses.
+pub const PAYLOAD_KEYS: [&str; 2] = ["aaaXb", "aaa_b"];
+
+/// The `keyorder__payload_byte` body (#624): the `Level::Top` baseline plus
+/// [`PAYLOAD_KEYS`], with those two entries swapped out of canonical order.
+///
+/// The only row not built from the bare baseline, because the baseline has
+/// no two same-length keys whose swap diverges on such a byte. The keys
+/// alone are canonical, which is asserted, so the swap is the body's only
+/// fault.
+pub fn swap_payload_keys() -> Vec<u8> {
+    let mut m = base_manifest(Level::Top);
+    for (i, key) in PAYLOAD_KEYS.iter().enumerate() {
+        let value = [u8::try_from(i + 1).expect("two keys")];
+        m.unknown.insert(
+            key.to_string(),
+            UnknownValue::from_canonical_cbor(&value).expect("a small uint is canonical"),
+        );
+    }
+    let canonical = encode_manifest(&m)
+        .expect("encode payload-key manifest")
+        .expose()
+        .to_vec();
+    secretary_core::vault::manifest::decode_manifest(&canonical)
+        .expect("the two extra unknown keys alone must decode");
+
+    let mut v: Value = ciborium::de::from_reader(canonical.as_slice()).expect("parse body");
+    let entries = map_entries_mut(&mut v);
+    let at = |key: &str| {
+        entries
+            .iter()
+            .position(|(k, _)| k.as_text() == Some(key))
+            .unwrap_or_else(|| panic!("{key:?} not found"))
+    };
+    let (first, second) = (at(PAYLOAD_KEYS[0]), at(PAYLOAD_KEYS[1]));
+    assert_eq!(second, first + 1, "the two keys must be adjacent");
+    entries.swap(first, second);
+    encode_value(&v)
+}
+
 /// Rebuild one corpus row's manifest body from its [`Case`].
 ///
 /// **The single implementation for BOTH families**, used by the generator
@@ -357,7 +405,8 @@ pub fn body_for_case(case: Case) -> Vec<u8> {
         Case::Mutate(mutation_case) => {
             // Every mutation row is built from the SAME `Level::Top`
             // baseline, so a divergence between two of them is always the
-            // mutation and never the base.
+            // mutation and never the base. `SwapPayloadKeys` adds two
+            // canonical keys first; `swap_payload_keys` says why.
             let base = encode_manifest(&base_manifest(Level::Top))
                 .expect("encode base manifest")
                 .expose()
@@ -366,6 +415,7 @@ pub fn body_for_case(case: Case) -> Vec<u8> {
                 Mutation::ReverseArray(array) => reverse_array(&base, array),
                 Mutation::SwapTail(array) => swap_tail(&base, array),
                 Mutation::ReverseMapKeys(path) => reverse_map_keys(&base, path),
+                Mutation::SwapPayloadKeys => swap_payload_keys(),
             };
             assert_ne!(
                 mutated,

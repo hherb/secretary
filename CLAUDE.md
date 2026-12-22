@@ -124,7 +124,7 @@ cargo test --release --locked -p secretary-core \
 # isolation, which conformance Section DRS checks rather than assumes, over
 # the committed corpus only.
 #
-# CI replays the 192 committed inputs (no `corpus/` there): 107 until #669
+# CI replays the 193 committed inputs (no `corpus/` there): 107 until #669
 # added 14, 121 until #667/#670 added 10, 131 until #666/#685 added 10,
 # 141 until #641/#691 added 17 committed contact_card seeds (four two-fault
 # rows were added and then moved to Section RTS check 5 inside the same
@@ -137,7 +137,8 @@ cargo test --release --locked -p secretary-core \
 # `diff_regressions/manifest_body/` two-fault witness, 182 until the PR #722
 # review added two more (a group-A tolerance witness and a rule-4 order pin),
 # 184 until #723 added `manifest_body/toplevel__integer.bin` (a non-map body),
-# 185 until #623 added seven `manifest_body/arraysort__*_tail.bin` seeds.
+# 185 until #623 added seven `manifest_body/arraysort__*_tail.bin` seeds,
+# 192 until #624 added `manifest_body/keyorder__payload_byte.bin`.
 # Re-measure with
 # `ls core/fuzz/seeds/*/* core/tests/data/diff_regressions/*/* | grep -v gitkeep | wc -l`.
 # The 5.98 s test body
@@ -438,16 +439,18 @@ re-measurement entries below) whose largest module is
 `sections/value_type_structure.py` at 550, `codec/scanner.py` at 497 (479
 until #615's `Rule62` enum, three lines under the threshold),
 `sections/nesting_depth.py` at 492 and `sections/manifest_canonicality_cause.py`
-at 491 (all re-measured at #615) — **two** past the
+at 492 (all re-measured at #624, whose MCC docstring line took
+`manifest_canonicality_cause.py` 491 -> 492) — **two** past the
 500-line split threshold (#683). That count was three at the #689
 merge-base, two after #641/#691 shrank `sections/nesting_depth.py` 30 net
 lines (522 -> 492) while deleting the now-callerless
 `reject_excessive_nesting` and its content-blind entry-point machinery, three
 again after #723 grew `codec/manifest_decode.py` 498 -> 501, and two since
 #725 split its shape checks out to `codec/manifest_shape.py` (154), taking it
-501 -> 371 and out of the top six. `nesting_depth.py` leads
-`manifest_canonicality_cause.py` by one line (a near-tie, not the five-line
-gap the paragraph below still narrates as current). **This is the THIRD
+501 -> 371 and out of the top six. `nesting_depth.py` and
+`manifest_canonicality_cause.py` are an exact TIE at 492 since #624 (it led
+by one line before; not the five-line gap the paragraph below still
+narrates as current). **This is the THIRD
 consecutive slice in which a review round moved these numbers after the
 docs commit measured them**, which is what the rest of this paragraph is
 about; the PR #689 review grew
@@ -522,17 +525,19 @@ then the PR #720 review moved its class tables out to the new
 the six, and `scanner.py` back in; then #725 split
 `codec/manifest_decode.py` 501 -> 371, taking it out of the six and
 `sections/required_key_determinism.py` back in; then #615 grew
-`codec/scanner.py` 479 -> 497, from fifth to third):
+`codec/scanner.py` 479 -> 497, from fifth to third; then #624 grew
+`manifest_canonicality_cause.py` 491 -> 492, tying fourth):
 850 `value_type_discipline.py`, 550 `value_type_structure.py`,
 497 `codec/scanner.py`, 492 `sections/nesting_depth.py`,
-491 `sections/manifest_canonicality_cause.py`,
+492 `sections/manifest_canonicality_cause.py`,
 390 `sections/required_key_determinism.py` — TWO past the 500-line threshold
 (`codec/manifest_decode.py` was a third at 501 from #723 until #725). The
 concrete effect of #641/#691 on the ranking: `nesting_depth.py` fell out of
 the "past the 500-line threshold" set entirely (522 -> 492, now under 500)
 and dropped from second place to a near-tie against
 `manifest_canonicality_cause.py` (492 vs 491, one line apart, where it
-previously led by 31) — fourth/fifth then, third/fourth from #725, fourth/fifth again since #615.
+previously led by 31) — fourth/fifth then, third/fourth from #725, fourth/fifth again since #615,
+and tied for fourth since #624 (492 each).
 `codec/card.py` (135 -> 281, +146 net) and `codec/well_formed.py` (212 ->
 199, -13 net) also changed substantially but neither was ever in the top six
 and neither entered it.
@@ -821,11 +826,12 @@ until #669 added `REQUIRED_KDF_KEYS`.
 (#669; `contact_card` gained one in #641/#691, `vault_toml` still has none) — and the
 variant is finer anyway, separating `WrongType` from `InvalidByteLength` on
 one field. Its census is scoped to that prefix: `manifest_body/` already holds
-45 seeds from **two** other generators (`manifest_canonicality_kat` writes 39
-across five prefix groups — 32 until #623 — `manifest_uniqueness_kat` 6;
+46 seeds from **two** other generators (`manifest_canonicality_kat` writes 40
+across five prefix groups — 32 until #623, 39 until #624 —
+`manifest_uniqueness_kat` 6;
 `manifest_precedence_kat` writes none — the "three" this line used to carry
 miscounted prefix GROUPS as generators, #679 review), and
-`rule_token_seeds.rs`'s "every file containing `__`" rule would claim all 45.
+`rule_token_seeds.rs`'s "every file containing `__`" rule would claim all 46.
 Three substitutions per manifest key so a PARTIAL fix reds — genuinely three
 independent checks for `purged_at_ms` (bool / type / range), but only TWO for
 `fingerprint`, whose `bool` and `text` rows are both answered by the same
@@ -1193,7 +1199,12 @@ offset of the first divergence. Three things about it are load-bearing:
   first, now only because it is cheaper and likelier. Pinned by
   `a_peer_cannot_choose_the_reported_cause_through_unknown_key_names` and
   `a_divergence_landing_on_a_payload_byte_is_unclassified`, both
-  mutation-proven against the positional version.
+  mutation-proven against the positional version, and cross-language
+  since #624 by the canonicality corpus's `keyorder__payload_byte` row,
+  the only one whose divergence lands inside a key payload (the four map
+  reversals diverge on a key head, which a positional reading also calls
+  `Unclassified`). `manifest_canonicality_kat_helpers/positional.rs`
+  pins that split against a reimplementation of the positional rule.
 - **`Unclassified` is a real outcome, not a bug.** Map-key disorder
   re-encodes to different bytes while every individual head stays
   canonical, so there is nothing in the body to find. Naming a cause there
@@ -1209,9 +1220,10 @@ enum WOULD have needed, and which is what `CborFault`, a plain struct, did
 need. The `at` offset is the same deliberate length-oracle disclosure
 `CborFault::offset` already documents. `manifest_canonicality_kat_replays`
 asserts a cause for each rejecting row that reaches the re-encode, and pins
-the split by count. **Both numbers have moved three times — re-measure, do
+the split by count. **Both numbers have moved four times — re-measure, do
 not quote.** At #590 it was 6 caused / 3 uncaused out of 21 rows; #613 made
-it 17 / 3 out of 32, and #623's tail swaps **24 / 3 out of 39**. What is stable is the RULE: the `rule4_float` rows are
+it 17 / 3 out of 32, #623's tail swaps 24 / 3 out of 39, and #624's
+payload-key swap **25 / 3 out of 40**. What is stable is the RULE: the `rule4_float` rows are
 the only pre-re-encode rejections, caught earlier by `reject_floats_and_tags`
 and deliberately given no cause — that negative is the whole point of the
 `FloatWalk` arm, and it is three rows because there are three nesting
@@ -1274,7 +1286,7 @@ out — it has been wrong twice:
   comment now says so after an intermediate draft claimed otherwise and
   was measured false: dropping mutation rows trips the
   `rows.len() == cases.len()` assertion first, and regenerating past that
-  trips `want_re_encode == 24` (17 until #623). What IS measured is that the comparison
+  trips `want_re_encode == 25` (17 until #623, 24 until #624). What IS measured is that the comparison
   is live (a duplicated `ALL_CAUSES` entry reds it, and shortening the
   array is a compile error). The direction it exists for — a FIFTH
   `NonCanonicalCause` with no corpus row — needs a real variant to
@@ -1578,8 +1590,9 @@ survived it. Six things:
   `repeated_array_value`) and `agreement::judge_bound` requires BOTH sides to
   name that one token, whatever `tokens_agree` would excuse. That was 24 bound
   seeds, 17 of them re-encode-visible, and the floor was **43 of 61** (44 of
-  62 since #723's non-map seed); #623's seven tail-swap seeds make it 31
-  bound, 24 re-encode-visible, and **51 of 69**. The
+  62 since #723's non-map seed); #623's seven tail-swap seeds made it 31
+  bound, 24 re-encode-visible, and 51 of 69, and #624's payload-key seed
+  **32, 25 and 52 of 70**. The
   multi-fault witnesses are in neither fixture and stay on the pair relation;
   only files under `fuzz/seeds/manifest_body/` are bound at all, so a witness
   reusing a KAT label stays unbound. Two pins keep the binding live (PR #724
@@ -1729,7 +1742,7 @@ survived it. Six things:
   step is silent; the full LIMITS are in the script's header.
   **State the residual scope exactly, because the wider claim is the one
   someone will want to make.** CI replays the COMMITTED corpus only —
-  `core/fuzz/seeds/` plus `core/tests/data/diff_regressions/`, **192** inputs today
+  `core/fuzz/seeds/` plus `core/tests/data/diff_regressions/`, **193** inputs today
   (#641 added 57 generated single-fault seeds for `block_file` and `record`;
   #669 added 14 acceptance seeds for `contact_card`, `vault_toml` and
   `manifest_body`; #667 added 7 `nesting__` seeds for `record` and
@@ -1749,7 +1762,8 @@ survived it. Six things:
   `aead_ct_len` truncation for 181, and #646's group-D witness for 182, and the PR #722 review's
   group-A witness and rule-4 order pin for 184, and #723's non-map
   `manifest_body` seed for 185, and #623's seven `arraysort__*_tail` seeds
-  for 192 — `every_equality_check_is_seeded_on_both_sides`
+  for 192, and #624's `keyorder__payload_byte` seed for 193 —
+  `every_equality_check_is_seeded_on_both_sides`
   in `rule_token_seeds.rs` now reds a one-sided check, reading the side off
   the decoder's own error).
   `core/fuzz/corpus/` is **gitignored**, so agreement on fuzz-DISCOVERED
@@ -1776,8 +1790,9 @@ survived it. Six things:
   produce — `false`, so a mismatch on either is never tolerated. That was
   **26 of 61** before #721 (#646's two tolerance witnesses are tolerated pairs and
   so not strict; its rule-4 order pin is the 26th), was **43** after #721's
-  label binding (above), was **44 of 62** after #723's non-map seed, and is
-  **51 of 69** since #623's tail-swap seeds, all read off the Rust replay's finish line (the binding
+  label binding (above), was **44 of 62** after #723's non-map seed, **51
+  of 69** after #623's tail-swap seeds, and is **52 of 70** since #624's
+  payload-key seed, all read off the Rust replay's finish line (the binding
   is Rust-side only, so a Python sweep cannot see it). The 26 was re-measured
   by a `diff_replay.replay_bytes` sweep over
   the committed corpus rather than derived from `is_phase_dependent`'s match

@@ -193,20 +193,14 @@ impl Level {
 // `Level::Top`, so a divergence between two rows is always the mutation and
 // never the base.
 //
-// **What these rows do NOT do, measured rather than assumed.** An earlier
-// version of this comment claimed they "pin the arm a peer could once
-// *choose*" -- #590's first classifier read the CBOR head at the first
-// differing byte, and an ordinary character inside a wire-supplied
-// `unknown` KEY (`_` = 0x5F, `z` = 0x7A) is what it misread. That is false
-// for every row here: a whole-map reversal always diverges at the reversed
-// map's FIRST KEY HEAD, never inside `zzz_needle`, and all four
-// `keyorder__*` bodies diverge on a major-type-3 head with additional-info
-// <= 23 (0x70, 0x70, 0x74, 0x6B) -- which the positional classifier reads as
-// "no violation", i.e. the same `Unclassified` verdict today's decisive one
-// gives. These rows deliver the cross-language pin #613 needed; they do not
-// discriminate the two classifiers. A row that did would need its first
-// divergence to land on a `_` (0x5F, reads as indefinite-length) or an
-// `x`/`z` (0x78/0x7A, reads as non-shortest-form) -- tracked as #624.
+// **The four map REVERSALS do not discriminate #590's first, positional
+// classifier from today's decisive one** (measured, #624): a whole-map
+// reversal diverges at the reversed map's first KEY HEAD, a major-type-3
+// head with additional-info <= 23 (0x70, 0x70, 0x74, 0x6B), which the
+// positional rule also reads as `Unclassified`. `keyorder__payload_byte`
+// ([`Mutation::SwapPayloadKeys`]) does: its divergence lands on a `_`
+// (0x5F) INSIDE a key payload, which the positional rule misreads as an
+// indefinite-length head. `positional.rs` pins that split.
 
 /// Which CBOR map a [`Mutation::ReverseMapKeys`] targets.
 ///
@@ -362,6 +356,11 @@ pub enum Mutation {
     /// Reverse the ENTRY ORDER of one CBOR map, leaving every key and
     /// every value byte-identical.
     ReverseMapKeys(MapPath),
+    /// Add two same-length top-level `unknown` keys to the baseline, then
+    /// swap them out of canonical order (#624). Equal length means the
+    /// first divergence falls inside a key's PAYLOAD, on a byte a
+    /// positional classifier misreads as a CBOR head.
+    SwapPayloadKeys,
 }
 
 impl Mutation {
@@ -378,11 +377,13 @@ impl Mutation {
             Mutation::ReverseArray(array) => format!("arraysort__{}", array.label()),
             Mutation::SwapTail(array) => format!("arraysort__{}_tail", array.label()),
             Mutation::ReverseMapKeys(path) => format!("keyorder__{}", path.label()),
+            Mutation::SwapPayloadKeys => "keyorder__payload_byte".to_string(),
         }
     }
 
     /// Every mutation the corpus carries: a reversal and a tail swap per
-    /// sorted array, one reversal per map position. Derived from the two
+    /// sorted array, one reversal per map position, and the one payload-key
+    /// swap (#624). Derived from the two
     /// `ALL` tables, so adding a position adds its rows and cannot leave a
     /// hand-maintained list behind.
     pub fn all() -> Vec<Mutation> {
@@ -391,6 +392,7 @@ impl Mutation {
             .map(Mutation::ReverseArray)
             .chain(MapPath::ALL.into_iter().map(Mutation::ReverseMapKeys))
             .chain(SortedArray::ALL.into_iter().map(Mutation::SwapTail))
+            .chain([Mutation::SwapPayloadKeys])
             .collect()
     }
 }
@@ -421,7 +423,7 @@ impl MutationCase {
             Mutation::ReverseArray(_) | Mutation::SwapTail(_) => {
                 Verdict::RejectAtReEncode(NonCanonicalCause::ArraySortOrder)
             }
-            Mutation::ReverseMapKeys(_) => {
+            Mutation::ReverseMapKeys(_) | Mutation::SwapPayloadKeys => {
                 Verdict::RejectAtReEncode(NonCanonicalCause::Unclassified)
             }
         }

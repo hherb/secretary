@@ -14,8 +14,8 @@ variants.  `ArraySortOrder` needs one of §4.2's five sorted arrays out of
 order and `Unclassified` needs map-key disorder -- neither is an `unknown`
 subtree at all -- so #613 added a second family of whole-body MUTATIONS
 of the same base manifest, in its own `arraysort__` / `keyorder__` label
-namespace: 11 rows at #613, 18 since #623 added the tail swaps.  39 rows in
-total.
+namespace: 11 rows at #613, 18 after #623 added the tail swaps, 19 since
+#624 added `keyorder__payload_byte`.  40 rows in total.
 
 The two namespaces must stay disjoint: `<level>__` prefixes are `top`,
 `block` and `trash`, and `label_issues` reports any mutation label that
@@ -41,7 +41,8 @@ SPLICE_SHAPES: tuple[str, ...] = (
 )
 
 # The mutation family (#613): not a product, so written out.  SEVEN array
-# reversals, four map-key reversals and SEVEN array tail swaps (#623).
+# reversals, four map-key reversals, SEVEN array tail swaps (#623) and one
+# payload-key swap (#624).
 #
 # Seven, not five, for §4.2's five arrays: the two NESTED ones are planted at
 # `blocks[0]` AND `blocks[1]`.  A corpus that only ever plants at the first
@@ -79,6 +80,11 @@ MUTATION_LABELS: tuple[str, ...] = (
     "arraysort__block_vector_clock_summary_tail",
     "arraysort__block1_recipients_tail",
     "arraysort__block1_vector_clock_summary_tail",
+    # Two same-length top-level `unknown` keys swapped (#624), so the first
+    # divergence lands on a `_` INSIDE a key payload.  #590's first Rust
+    # classifier read that byte as an indefinite-length head; the four
+    # reversals above diverge on a key head and cannot tell the two apart.
+    "keyorder__payload_byte",
 )
 
 
