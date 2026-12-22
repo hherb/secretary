@@ -27,6 +27,11 @@ use super::super::record::UnknownValue;
 ///    std::io::Write>::write_all`, which calls `extend_from_slice` and
 ///    always returns `Ok(())` (Vec growth panics on OOM, never
 ///    `Err`s).
+/// 4. `to_canonical_cbor`'s post-fill `CanonicalSizeBoundExceeded`
+///    tripwire (#591) fires only if `cbor_size_bound` under-reserves,
+///    and it over-estimates every variant of the subset in (1), which
+///    `vault/canonical/size.rs`'s tests pin. The tripwire exists for a
+///    future `#[non_exhaustive]` ciborium variant, which (1) cannot hold.
 ///
 /// Combined: serialising a v1-canonical [`UnknownValue`] to a `Vec<u8>`
 /// has no reachable error path, so `.expect()` here cannot fire on any
@@ -46,13 +51,14 @@ pub(crate) fn merge_unknown_map(
                     // See module-level rationale above: serialising a
                     // v1-canonical UnknownValue to Vec<u8> has no
                     // reachable error path (Value subset is float/tag-
-                    // free; Vec<u8> writer never errs).
+                    // free; Vec<u8> writer never errs; the size-bound
+                    // tripwire cannot fire on that subset).
                     let l_bytes = lv
                         .to_canonical_cbor()
-                        .expect("UnknownValue is float/tag-free; Vec<u8> writer is infallible");
+                        .expect("UnknownValue is float/tag-free; Vec<u8> writer is infallible; size bound covers it");
                     let r_bytes = rv
                         .to_canonical_cbor()
-                        .expect("UnknownValue is float/tag-free; Vec<u8> writer is infallible");
+                        .expect("UnknownValue is float/tag-free; Vec<u8> writer is infallible; size bound covers it");
                     if l_bytes >= r_bytes {
                         out.insert(key.clone(), lv.clone());
                     } else {

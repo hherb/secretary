@@ -335,11 +335,24 @@ fn take_records(v: &Value) -> Result<Vec<Record>, BlockError> {
 /// reasoning. Pre-reserving stops it REALLOCATING; it does nothing about
 /// the final buffer, which is a complete CBOR re-encoding of a decrypted
 /// block-level forward-compat subtree.
+///
+/// Since #591 it takes the manifest twin's shape: wrapped before the fill
+/// (`try_build`), then the post-fill `CapacityBoundExceeded` tripwire
+/// `to_canonical_vec` carries — a real runtime check, which DETECTS an
+/// under-reserve after the realloc it cannot prevent.
 fn value_to_unknown(v: &Value) -> Result<UnknownValue, BlockError> {
-    let mut buf = Vec::with_capacity(cbor_size_bound(v));
-    ciborium::ser::into_writer(v, &mut buf)
-        .map_err(|e| BlockError::CborEncode(classify_ser(&e)))?;
-    let buf = SecretBytes::new(buf);
+    let bound = cbor_size_bound(v);
+    let buf = SecretBytes::try_build(Vec::with_capacity(bound), |buf| {
+        ciborium::ser::into_writer(v, &mut *buf)
+            .map_err(|e| BlockError::CborEncode(classify_ser(&e)))?;
+        if buf.len() > bound {
+            return Err(BlockError::CanonicalSizeBoundExceeded {
+                actual: buf.len(),
+                bound,
+            });
+        }
+        Ok(())
+    })?;
     let u = UnknownValue::from_canonical_cbor(buf.expose())?;
     Ok(u)
 }

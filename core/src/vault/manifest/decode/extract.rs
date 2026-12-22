@@ -4,7 +4,7 @@ use ciborium::Value;
 
 use crate::cbor::{classify_ser, CborErrorKind, CborFault};
 use crate::crypto::secret::SecretBytes;
-use crate::vault::canonical::cbor_size_bound;
+use crate::vault::canonical::{cbor_size_bound, CanonicalError};
 use crate::vault::manifest::ManifestError;
 use crate::vault::record::{RecordError, UnknownValue};
 
@@ -160,11 +160,30 @@ fn take_integer_i128(v: &Value, field: &'static str) -> Result<i128, ManifestErr
 /// was already wrong at the split), and #569 path 2 deleted it outright
 /// once the encode path began borrowing the subtree rather than
 /// re-encoding and re-parsing it.
+///
+/// Since #591 the buffer is wrapped BEFORE the fill (`try_build`, the shape
+/// `to_canonical_vec` took in #588), so the `into_writer` error return wipes
+/// a partly written buffer too, and the fill is followed by the same
+/// `CapacityBoundExceeded` tripwire `to_canonical_vec` and
+/// `encode_canonical_map` carry. A real runtime check, not `debug_assert!`:
+/// this crate's only `debug-assertions = true` is `core/fuzz`, which is
+/// excluded from the workspace. It DETECTS an under-reserve after the fact
+/// (the realloc has already freed the old buffer unwiped by then); it is a
+/// tripwire for a future `ciborium::Value` variant `size.rs` cannot name.
 pub(super) fn value_to_unknown(v: &Value) -> Result<UnknownValue, ManifestError> {
-    let mut buf = Vec::with_capacity(cbor_size_bound(v));
-    ciborium::ser::into_writer(v, &mut buf)
-        .map_err(|e| ManifestError::CborEncode(classify_ser(&e)))?;
-    let buf = SecretBytes::new(buf);
+    let bound = cbor_size_bound(v);
+    let buf = SecretBytes::try_build(Vec::with_capacity(bound), |buf| {
+        ciborium::ser::into_writer(v, &mut *buf)
+            .map_err(|e| ManifestError::CborEncode(classify_ser(&e)))?;
+        if buf.len() > bound {
+            return Err(CanonicalError::CapacityBoundExceeded {
+                actual: buf.len(),
+                bound,
+            }
+            .into());
+        }
+        Ok::<(), ManifestError>(())
+    })?;
     UnknownValue::from_canonical_cbor(buf.expose())
         .map_err(|e| ManifestError::CborDecode(record_error_to_cbor_fault(e)))
 }
