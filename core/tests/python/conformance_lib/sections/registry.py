@@ -61,6 +61,7 @@ from conformance_lib.sections.manifest_uniqueness_kat import (
 )
 from conformance_lib.sections.ml_dsa_regression import (
     section3_ml_dsa_65_verify_regression,
+    section3b_ed25519_verify_regression,
 )
 from conformance_lib.sections.nesting_depth import section_nesting_depth
 from conformance_lib.sections.purge import section_purge_scenario
@@ -119,6 +120,8 @@ SECTIONS: tuple[Section, ...] = (
     Section("2", "golden_vault_001 full crypto verify", "", section2_golden_vault_001),
     Section("3", "ml_dsa_65_verify tamper-rejection regression", "",
             section3_ml_dsa_65_verify_regression),
+    Section("3b", "ed25519_verify tamper-rejection regression", " (#550)",
+            section3b_ed25519_verify_regression),
     Section("4", "conflict_kat.json CRDT merge cross-language replay", "",
             section4_conflict_kat),
     Section("4b", "trash_merge_kat.json trash-list merge cross-language replay", "",

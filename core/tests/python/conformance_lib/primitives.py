@@ -125,16 +125,22 @@ def ml_dsa_65_verify(pk: bytes, sig: bytes, message: bytes) -> bool:
     accepted invalid signatures; the Ed25519 path is unaffected
     because `cryptography` raises `InvalidSignature` on bad sigs.
 
-    We propagate the boolean and narrow the except to the two
-    documented input-format exceptions, matching the Rust side's
-    typed-error → bool collapse.
+    We propagate the boolean. The two input-format exceptions are NOT a
+    rejection: they mean the clean-room decoder that fed this helper
+    passed a mis-typed or wrong-length value, i.e. a Python bug. Folding
+    them into `False` would report that as a Rust-side signature failure,
+    so they are re-raised as `RuntimeError` instead (#550) -- outside the
+    `ValueError` family every decoder's rejection path catches.
     """
     from pqcrypto.sign import ml_dsa_65
 
     try:
         return ml_dsa_65.verify(pk, message, sig)
-    except (TypeError, ValueError):
-        return False
+    except (TypeError, ValueError) as e:
+        raise RuntimeError(
+            "ml_dsa_65_verify: malformed input (clean-room decoder bug, "
+            f"not a signature rejection): {e}"
+        ) from e
 
 
 def argon2id_raw(
