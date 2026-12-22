@@ -24,12 +24,13 @@ import dataclasses
 import py_compile
 import shlex
 import sys
-import textwrap
 from collections.abc import Callable
 from pathlib import Path
 
+from mutation_harness.controls_rust import _build_c10, _build_c15, _build_n4, _build_n5
+from mutation_harness.fixture import _write
 from mutation_harness.types import (
-    Expect, Lang, MutationSpec, Outcome, PythonProbe, RustProbe,
+    Expect, Lang, MutationSpec, Outcome, PythonProbe,
 )
 
 
@@ -46,13 +47,6 @@ class Control:
 # exactly this reason), not whatever `python3` is first on PATH — the two
 # coincide under `uv run` and do not have to (fix-wave review).
 PY = shlex.quote(sys.executable)
-
-
-def _write(root: Path, rel: str, body: str) -> Path:
-    path = root / rel
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(textwrap.dedent(body).lstrip())
-    return path
 
 
 def _py_spec(**kw) -> MutationSpec:
@@ -339,104 +333,7 @@ def _build_c13(root: Path) -> MutationSpec:
     )
 
 
-# --- Rust fixture: a standalone crate, deliberately outside any workspace ---
-def _build_rust_crate(root: Path, lib_body: str) -> None:
-    _write(
-        root, "Cargo.toml",
-        """
-        [package]
-        name = "mutdemo"
-        version = "0.0.0"
-        edition = "2021"
-
-        [workspace]
-        """,
-    )
-    _write(root, "src/lib.rs", lib_body)
-
-
-# --- C10: a Rust edit the compiler cannot see ------------------------------
-def _build_c10(root: Path) -> MutationSpec:
-    """An edit genuinely invisible to codegen must be `NOT_LIVE`.
-
-    The FIRST version of this fixture inserted a comment line BEFORE
-    `pub fn answer()`, on the theory that a comment carries no bytes into
-    the compiled artifact. Verified false by execution: `rustc` embeds
-    per-item SPAN (source line/column) information into crate metadata
-    (`.rmeta`) regardless of release/debug profile — used for cross-crate
-    diagnostics and inlining — so shifting `answer()`'s start line by one
-    changed the `.rmeta` bytes, and the control reported `UNEXPECTED_GREEN`
-    (live, gate passed) instead of `NOT_LIVE`. Exactly the failure mode
-    the design doc's Task 6 Step 5 warned about ("release builds can embed
-    source paths or line tables") and told the implementer to fix by
-    construction rather than by weakening the control.
-
-    A SECOND version moved the comment to the file's LAST line, after every
-    item, on the theory that a line shifting no other item's span would
-    leave nothing for cross-crate metadata to reference differently.
-    Verified false too, by a controlled experiment outside the harness (two
-    back-to-back `cargo build`s of the identical file reproduce the
-    identical `.rlib`/`.rmeta` bytes — ruling out build-time
-    non-determinism — and reverting a byte-for-byte-identical file after a
-    trailing-comment edit reproduces the ORIGINAL hash exactly): `rustc`
-    embeds a whole-file content checksum into `.rmeta` for every
-    `SourceFile` that contributes to the crate (used to validate debuginfo
-    against source), independent of whether any exported item's span
-    changed. That checksum makes a byte-identical artifact UNREACHABLE for
-    *any* textual edit to a file the crate's build graph actually reads —
-    not a fixture-placement problem `--release` or comment-placement can
-    route around.
-
-    This version therefore mutates a file the build graph does not read at
-    all: `README.md`, never `mod`-declared and never opened by `cargo
-    build`/`cargo test`. That is `NOT_LIVE`'s literal claim — "a Rust edit
-    the compiler cannot see" — made true by construction rather than by
-    hoping a comment goes unhashed. `cargo build`'s liveness probe
-    (`rust_artifact_hashes`) sees byte-identical `.rlib`/`.rmeta` before and
-    after, verified by execution.
-    """
-    _build_rust_crate(
-        root,
-        """
-        pub fn answer() -> u32 {
-            42
-        }
-
-        #[test]
-        fn answer_is_42() {
-            assert_eq!(answer(), 42);
-        }
-        """,
-    )
-    _write(root, "README.md", "notes: unchanged\n")
-    return MutationSpec(
-        id="C10", lang=Lang.RUST, path="README.md",
-        old="notes: unchanged",
-        new="notes: mutated, but cargo never reads this file",
-        gate="cargo test --release", expect=Expect.RED, probe=RustProbe("mutdemo"),
-    )
-
-
-# --- N4: a Rust edit the compiler DOES see ---------------------------------
-def _build_n4(root: Path) -> MutationSpec:
-    _build_rust_crate(
-        root,
-        """
-        pub fn answer() -> u32 {
-            42
-        }
-
-        #[test]
-        fn answer_is_42() {
-            assert_eq!(answer(), 42);
-        }
-        """,
-    )
-    return MutationSpec(
-        id="N4", lang=Lang.RUST, path="src/lib.rs", old="    42", new="    43",
-        gate="cargo test --release", expect=Expect.RED,
-        expect_red=("answer_is_42",), probe=RustProbe("mutdemo"),
-    )
+# --- C10 / N4 / C15 / N5: the cargo-backed controls live in `controls_rust.py` ---
 
 
 # --- N1 / N2: the harness must stay silent (N3 is `selftest.check_clean_baseline`) ---
@@ -476,6 +373,8 @@ POSITIVE_CONTROLS: tuple[Control, ...] = (
             _build_c12, Outcome.GATE_TIMEOUT),
     Control("C13", "the BASELINE gate outlives its timeout — not a dirty baseline",
             _build_c13, Outcome.GATE_TIMEOUT),
+    Control("C15", "an integration-test edit under an UNSCOPED Rust probe (#661)",
+            _build_c15, Outcome.NOT_LIVE),
 )
 
 NEGATIVE_CONTROLS: tuple[Control, ...] = (
@@ -483,4 +382,6 @@ NEGATIVE_CONTROLS: tuple[Control, ...] = (
             _build_n1, Outcome.RED_AS_EXPECTED),
     Control("N2", "a by-design green, proven live", _build_n2, Outcome.GREEN_AS_EXPECTED),
     Control("N4", "a genuinely live Rust mutation", _build_n4, Outcome.RED_AS_EXPECTED),
+    Control("N5", "the same edit under a SCOPED probe: cargo names the test binary (#661)",
+            _build_n5, Outcome.RED_AS_EXPECTED),
 )

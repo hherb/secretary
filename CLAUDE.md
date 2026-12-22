@@ -317,10 +317,11 @@ uv run scripts/check-ci-wiring.py
 # the catch; PR #652 review). Every one of the ten `Outcome` values has a
 # check; `RESTORE_FAILED`'s is a `STANDALONE_CHECKS` registry row, not a
 # `Control` row, because reaching it needs corrupting a backup behind the
-# harness. 20 checks — the number is DERIVED from the three tables, censused
-# against the labels that actually ran, AND pinned by name in
-# `test_controls.py` (a dropped row plus its function used to leave both
-# layers green at "16/16"); re-measure rather than quoting this one.
+# harness. 22 checks (20 until #661 added C15/N5) — the number is DERIVED
+# from the three tables, censused against the labels that actually ran, AND
+# pinned by name in `test_controls.py` (a dropped row plus its function used
+# to leave both layers green at "16/16"); re-measure rather than quoting this
+# one.
 uv run scripts/mutate.py --self-test
 uv run scripts/mutate.py "$SCRATCH/mutations.toml"
 #
@@ -328,6 +329,10 @@ uv run scripts/mutate.py "$SCRATCH/mutations.toml"
 # `probe = { package = "secretary-core", test = "<target>", features = [..] }`.
 # The unscoped probe builds the library only, so every `core/tests/**` row read
 # NOT_LIVE whatever its gate did, until #649's slice added the two keys.
+# That cargo names the test EXECUTABLE under `--test` (which is what makes a
+# scoped row live) is pinned since #661 by the control pair C15/N5: one
+# `tests/*.rs` edit in the `mutdemo` fixture, NOT_LIVE unscoped and live
+# scoped (`scripts/mutation_harness/controls_rust.py`).
 # A GREEN row with a scoped probe must name that scope in its GATE —
 # `--test <target>` (or `--test=<target>`) and each feature, or
 # `--all-features` — or the spec is refused (exit 2): otherwise the probe can
@@ -366,12 +371,13 @@ uv run scripts/mutate.py "$SCRATCH/mutations.toml"
 # next invocation REFUSES to start until it is drained:
 uv run scripts/mutate.py --drain
 
-# The harness's own unit tests (278 tests; RE-MEASURE — it said 238 for a slice
-# after the count moved, #656 added seven, the scoped Rust probe thirteen, and
-# the #662 review sixteen). Use the MODULE form — a bare
-# `pytest` invocation intermittently hangs at 0% CPU on some machines. The two
-# cargo-backed controls (C10, N4) take minutes and queue on the package-cache
-# lock behind any parallel cargo; `-k "not C10 and not N4"` is the fast loop:
+# The harness's own unit tests (280 tests; RE-MEASURE — it said 238 for a slice
+# after the count moved, #656 added seven, the scoped Rust probe thirteen, the
+# #662 review sixteen and #661 two). Use the MODULE form — a bare `pytest`
+# invocation intermittently hangs at 0% CPU on some machines. The four
+# cargo-backed controls (C10, N4, C15, N5) can take minutes and queue on the
+# package-cache lock behind any parallel cargo;
+# `-k "not C10 and not N4 and not C15 and not N5"` is the fast loop:
 uv run --with pytest python3 -m pytest scripts/mutation_harness -q
 ```
 
