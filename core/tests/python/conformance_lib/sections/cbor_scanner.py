@@ -6,12 +6,14 @@ forward-compat `unknown` subtree path depends on.
 
 from __future__ import annotations
 
+import pickle
 import re
 
 from conformance_lib.codec.cbor_faults import MalformedCbor
 from conformance_lib.codec.scanner import (
     DuplicateMapKey,
     NonCanonicalItem,
+    Rule62,
     _check_canonical_item,
     _scan_item,
     _scan_map_entries,
@@ -97,6 +99,31 @@ def section_cbor_scanner_units() -> tuple[bool, list[str]]:
                 "allowlist and diff_replay's reject/error split both key on it, so losing "
                 "the base reclassifies every scanner rejection as a harness failure"
             )
+
+    # `.rule` is a CLOSED domain: vault-format §4.2's six-row table (#615).
+    # A bare int -- `NonCanonicalItem(23, ..)` -- must not construct, and
+    # must fail as a TypeError: a ValueError would be scored as a verdict by
+    # `conformance_lib.rejection`'s allowlist, hiding the programming error.
+    for bad in (23, 2):
+        try:
+            NonCanonicalItem(bad, "probe")
+            issues.append(f"NonCanonicalItem({bad!r}, ..) constructed; .rule must be a Rule62 member")
+        except TypeError:
+            pass
+        except Exception as e:
+            issues.append(f"NonCanonicalItem({bad!r}, ..) raised {type(e).__name__}, want TypeError")
+    if [int(r) for r in Rule62] != [1, 2, 3, 4, 5, 6]:
+        issues.append(f"Rule62 must mirror §4.2's six table rows, got {[int(r) for r in Rule62]}")
+    # Guarded: a broken `__reduce__` RAISES on load, and `main()` has no
+    # per-section guard, so unguarded it aborts the run with no FAIL line.
+    probe = NonCanonicalItem(Rule62.SHORTEST_FORM, "probe")
+    try:
+        clone = pickle.loads(pickle.dumps(probe))
+    except Exception as e:
+        issues.append(f"NonCanonicalItem does not pickle round-trip: {type(e).__name__}: {e}")
+    else:
+        if clone.rule is not Rule62.SHORTEST_FORM or str(clone) != str(probe):
+            issues.append(f"NonCanonicalItem does not pickle round-trip: {clone.rule!r}, {clone}")
 
     # --- `reject_floats_and_tags` is §6.2 rule 4 ONLY, and that scope is
     # --- load-bearing rather than incidental.
@@ -223,7 +250,7 @@ def section_cbor_scanner_units() -> tuple[bool, list[str]]:
                     f"NonCanonicalItem(rule={e.rule}) -- only the five numbered-rule "
                     "checks may use that type"
                 )
-            elif e.rule != want_rule:
+            elif e.rule != want_rule or type(e.rule) is not Rule62:
                 issues.append(f"{label}: expected rule {want_rule}, got {e.rule}: {e}")
         except ValueError as e:
             if want_rule is not None:

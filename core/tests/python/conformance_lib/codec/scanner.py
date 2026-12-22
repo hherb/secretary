@@ -11,6 +11,7 @@ lengths and non-shortest-form heads are rejected at every nesting level.
 
 from __future__ import annotations
 
+from enum import IntEnum
 from typing import Callable
 
 from conformance_lib.codec.cbor_faults import MalformedCbor, require_false_true_or_null, require_utf8
@@ -33,6 +34,18 @@ from conformance_lib.codec.cbor_faults import MalformedCbor, require_false_true_
 
 CBOR_BREAK = 0xFF          # RFC 8949 §3.2.1: the "break" stop code.
 CBOR_AI_INDEFINITE = 31    # RFC 8949 §3: additional info 31 == indefinite.
+
+
+class Rule62(IntEnum):
+    """vault-format §4.2's per-rule table, row for row (#615). Only 2, 3, 4
+    are raised as `NonCanonicalItem`: 1 and 5 are unenforced inside an
+    unknown subtree, 6 is reported as the well-formedness fault."""
+    MAP_KEY_ORDER = 1
+    DEFINITE_LENGTHS = 2
+    SHORTEST_FORM = 3
+    NO_FLOATS_NO_TAGS = 4
+    NO_DUPLICATE_KEYS = 5
+    NESTING_DEPTH = 6
 
 
 class NonCanonicalItem(ValueError):
@@ -82,13 +95,17 @@ class NonCanonicalItem(ValueError):
     required is not a well-formedness fault.
     """
 
-    def __init__(self, rule: int, detail: str) -> None:
-        super().__init__(f"rule {rule}: {detail}")
+    def __init__(self, rule: Rule62, detail: str) -> None:
+        # TypeError, not ValueError: the rejection allowlist would score the
+        # latter as a verdict and hide this programming error.
+        if type(rule) is not Rule62:
+            raise TypeError(f"NonCanonicalItem rule must be a Rule62 member, got {rule!r}")
+        super().__init__(f"rule {int(rule)}: {detail}")
         self._rule = rule
         self._detail = detail
 
     @property
-    def rule(self) -> int:
+    def rule(self) -> Rule62:
         """The §4.2-table rule number, read-only (see the class docstring)."""
         return self._rule
 
@@ -99,9 +116,9 @@ class NonCanonicalItem(ValueError):
     @property
     def token(self) -> str:
         return {
-            2: "rule2_indefinite_length",
-            3: "rule3_non_shortest_form",
-            4: "rule4_tag_or_float",
+            Rule62.DEFINITE_LENGTHS: "rule2_indefinite_length",
+            Rule62.SHORTEST_FORM: "rule3_non_shortest_form",
+            Rule62.NO_FLOATS_NO_TAGS: "rule4_tag_or_float",
         }.get(self._rule, "")
 
     def __reduce__(self):
@@ -286,9 +303,9 @@ def _reject_rule4_head(major: int, ai: int, off: int) -> None:
     divergence in the per-value copy on every one of them.
     """
     if major == 6:
-        raise NonCanonicalItem(4, f"CBOR tag at offset {off}")
+        raise NonCanonicalItem(Rule62.NO_FLOATS_NO_TAGS, f"CBOR tag at offset {off}")
     if major == 7 and ai in (25, 26, 27):   # float16 / float32 / float64
-        raise NonCanonicalItem(4, f"float at offset {off}")
+        raise NonCanonicalItem(Rule62.NO_FLOATS_NO_TAGS, f"float at offset {off}")
 
 
 def reject_floats_and_tags(buf: bytes, pos: int = 0) -> None:
@@ -447,7 +464,7 @@ def _check_canonical_item(buf: bytes, pos: int) -> int:
     """
     major, ai, arg, head = _decode_head(buf, pos)
     if ai == CBOR_AI_INDEFINITE:
-        raise NonCanonicalItem(2, f"indefinite-length item at offset {pos}")
+        raise NonCanonicalItem(Rule62.DEFINITE_LENGTHS, f"indefinite-length item at offset {pos}")
     # §6.2 rule 4, through the shared predicate `reject_floats_and_tags`
     # also calls. Placed exactly where the two hand-copied raises were: after
     # the rule-2 check and before major 7's simple-value handling, so the
@@ -460,11 +477,11 @@ def _check_canonical_item(buf: bytes, pos: int) -> int:
             # the rule-2 check above -- so by the time control reaches
             # here, ai is always <= 24. Kept as defence in depth so this
             # primitive does not depend on a caller's validation.
-            raise NonCanonicalItem(3, f"non-shortest simple value at offset {pos}")
+            raise NonCanonicalItem(Rule62.SHORTEST_FORM, f"non-shortest simple value at offset {pos}")
         require_false_true_or_null(ai, pos)
         return pos + head
     if ai != _shortest_ai(arg):
-        raise NonCanonicalItem(3, f"non-shortest-form head at offset {pos} (ai={ai})")
+        raise NonCanonicalItem(Rule62.SHORTEST_FORM, f"non-shortest-form head at offset {pos} (ai={ai})")
     p = pos + head
     if major in (0, 1):
         return p
