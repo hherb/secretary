@@ -6,6 +6,10 @@
 //! decode path computes. Keeping them apart also keeps `error.rs` from
 //! growing a second public type whose doc is longer than most of its
 //! variants.
+//!
+//! It also holds [`VectorClockArray`], an unrelated `Display` adapter for
+//! an encoder refusal (#611), kept beside [`OffsetSuffix`] because the two
+//! share a shape and `error.rs` is near the 500-line split threshold.
 
 use std::fmt;
 
@@ -108,6 +112,20 @@ impl fmt::Display for OffsetSuffix {
         match self.0 {
             Some(at) => write!(f, " (first divergence at byte offset {at})"),
             None => Ok(()),
+        }
+    }
+}
+
+/// Names the array an `EncodeVectorClockDuplicateDevice` was found in
+/// (#611): `vector_clock` for `None`, `blocks[i].vector_clock_summary` for
+/// `Some(i)`. The same allocation-free adapter shape as [`OffsetSuffix`].
+pub(super) struct VectorClockArray(pub(super) Option<usize>);
+
+impl fmt::Display for VectorClockArray {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            Some(i) => write!(f, "blocks[{i}].vector_clock_summary"),
+            None => f.write_str("vector_clock"),
         }
     }
 }

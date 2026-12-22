@@ -104,9 +104,11 @@ fn a_repeated_trash_block_uuid_is_rejected() {
 fn a_repeated_vector_clock_device_uuid_is_rejected() {
     let mut m = populated_manifest();
     m.vector_clock[1].device_uuid = m.vector_clock[0].device_uuid;
+    // `None` names the top-level array (#611): without it the error could
+    // not tell this repeat from one in any block's summary.
     assert!(matches!(
         check_no_repeated_array_values(&m),
-        Err(ManifestError::EncodeVectorClockDuplicateDevice)
+        Err(ManifestError::EncodeVectorClockDuplicateDevice { block_index: None })
     ));
 }
 
@@ -121,7 +123,9 @@ fn a_repeated_device_uuid_in_a_non_first_block_summary_is_rejected() {
     m.blocks[1].vector_clock_summary[1].device_uuid = first;
     assert!(matches!(
         check_no_repeated_array_values(&m),
-        Err(ManifestError::EncodeVectorClockDuplicateDevice)
+        Err(ManifestError::EncodeVectorClockDuplicateDevice {
+            block_index: Some(1)
+        })
     ));
 }
 
@@ -142,10 +146,31 @@ fn a_repeated_device_uuid_in_the_first_block_summary_is_rejected() {
     let mut m = populated_manifest();
     let first = m.blocks[0].vector_clock_summary[0].device_uuid;
     m.blocks[0].vector_clock_summary[1].device_uuid = first;
+    // `Some(0)`, against the test above's `Some(1)`: the pair reds a
+    // constant index as well as the loop-scope mutation (#611).
     assert!(matches!(
         check_no_repeated_array_values(&m),
-        Err(ManifestError::EncodeVectorClockDuplicateDevice)
+        Err(ManifestError::EncodeVectorClockDuplicateDevice {
+            block_index: Some(0)
+        })
     ));
+}
+
+#[test]
+fn the_vector_clock_duplicate_message_names_the_array() {
+    // The point of #611: a caller debugging a 200-block manifest must be
+    // told WHICH array repeats, not merely that some vector clock does.
+    assert_eq!(
+        ManifestError::EncodeVectorClockDuplicateDevice { block_index: None }.to_string(),
+        "cannot encode: vector_clock contains duplicate device_uuid"
+    );
+    assert_eq!(
+        ManifestError::EncodeVectorClockDuplicateDevice {
+            block_index: Some(3)
+        }
+        .to_string(),
+        "cannot encode: blocks[3].vector_clock_summary contains duplicate device_uuid"
+    );
 }
 
 #[test]

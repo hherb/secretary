@@ -425,7 +425,12 @@ mod generate {
             plant: |v| copy_field(v, Array::Top("vector_clock"), 1, 2, "device_uuid"),
             verdict: Verdict::Reject {
                 decode: |e| matches!(e, ManifestError::VectorClockDuplicateDevice),
-                encode: |e| matches!(e, ManifestError::EncodeVectorClockDuplicateDevice),
+                encode: |e| {
+                    matches!(
+                        e,
+                        ManifestError::EncodeVectorClockDuplicateDevice { block_index: None }
+                    )
+                },
             },
         },
         Case {
@@ -452,7 +457,14 @@ mod generate {
             },
             verdict: Verdict::Reject {
                 decode: |e| matches!(e, ManifestError::VectorClockDuplicateDevice),
-                encode: |e| matches!(e, ManifestError::EncodeVectorClockDuplicateDevice),
+                encode: |e| {
+                    matches!(
+                        e,
+                        ManifestError::EncodeVectorClockDuplicateDevice {
+                            block_index: Some(1)
+                        }
+                    )
+                },
             },
         },
         Case {

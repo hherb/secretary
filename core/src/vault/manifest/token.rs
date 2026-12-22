@@ -325,7 +325,7 @@ impl ManifestError {
             // the reason #600 kept the variants apart.
             ManifestError::EncodeDuplicateBlockUuid
             | ManifestError::EncodeDuplicateTrashUuid
-            | ManifestError::EncodeVectorClockDuplicateDevice
+            | ManifestError::EncodeVectorClockDuplicateDevice { .. }
             | ManifestError::EncodeUnsupportedManifestVersion(_)
             | ManifestError::EncodeUnsupportedFormatVersion(_)
             | ManifestError::EncodeUnsupportedSuiteId(_) => RuleToken::EncoderRefusal,

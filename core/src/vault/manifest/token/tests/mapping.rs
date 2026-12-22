@@ -47,7 +47,7 @@ fn encoder_refusals_are_not_decoder_rejections() {
     for err in [
         ManifestError::EncodeDuplicateBlockUuid,
         ManifestError::EncodeDuplicateTrashUuid,
-        ManifestError::EncodeVectorClockDuplicateDevice,
+        ManifestError::EncodeVectorClockDuplicateDevice { block_index: None },
         ManifestError::EncodeUnsupportedManifestVersion(7),
         ManifestError::EncodeUnsupportedFormatVersion(9),
         ManifestError::EncodeUnsupportedSuiteId(9),
@@ -275,7 +275,7 @@ fn every_variant_and_its_token() -> Vec<(ManifestError, RuleToken)> {
             RuleToken::EncoderRefusal,
         ),
         (
-            ManifestError::EncodeVectorClockDuplicateDevice,
+            ManifestError::EncodeVectorClockDuplicateDevice { block_index: None },
             RuleToken::EncoderRefusal,
         ),
         (
@@ -394,7 +394,7 @@ fn every_variant_carries_its_token() {
             | ManifestError::DuplicateTrashUuid
             | ManifestError::EncodeDuplicateBlockUuid
             | ManifestError::EncodeDuplicateTrashUuid
-            | ManifestError::EncodeVectorClockDuplicateDevice
+            | ManifestError::EncodeVectorClockDuplicateDevice { .. }
             | ManifestError::EncodeUnsupportedManifestVersion(_)
             | ManifestError::EncodeUnsupportedFormatVersion(_)
             | ManifestError::EncodeUnsupportedSuiteId(_)
