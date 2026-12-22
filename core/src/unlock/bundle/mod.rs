@@ -168,6 +168,16 @@ pub enum BundleError {
         got: usize,
     },
 
+    /// A known §5 field held a CBOR value of the wrong major type (#552).
+    /// Both payloads are compile-time literals, never wire data.
+    #[error("wrong value type for {field}: expected {expected}")]
+    WrongValueType {
+        /// The §5 CBOR key whose value had the wrong type.
+        field: &'static str,
+        /// The CBOR type §5 requires there, e.g. "byte string".
+        expected: &'static str,
+    },
+
     /// `user_uuid` was present but not the required 16 bytes.
     #[error("invalid UUID")]
     InvalidUuid,

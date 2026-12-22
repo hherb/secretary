@@ -106,7 +106,26 @@ fn take_sized_secret_rejects_a_wrong_length_and_reports_both_sizes() {
 fn take_sized_secret_rejects_a_non_bytes_cbor_value() {
     let err = take_sized_secret(Value::Text("nope".into()), "ml_kem_768_sk", 5)
         .expect_err("a text value is not a byte string");
-    assert!(matches!(err, BundleError::Malformed(_)));
+    assert!(matches!(
+        err,
+        BundleError::WrongValueType {
+            field: "ml_kem_768_sk",
+            expected: "byte string",
+        }
+    ));
+}
+
+#[test]
+fn take_sized_public_rejects_a_non_bytes_cbor_value_naming_the_field() {
+    let err = take_sized_public(Value::Integer(7.into()), "ml_kem_768_pk", 3)
+        .expect_err("an integer is not a byte string");
+    assert!(matches!(
+        err,
+        BundleError::WrongValueType {
+            field: "ml_kem_768_pk",
+            expected: "byte string",
+        }
+    ));
 }
 
 #[test]
@@ -130,9 +149,15 @@ fn take_sized_public_round_trips_and_rejects_a_wrong_length() {
 #[test]
 fn take_fixed_bytes_into_rejects_a_non_bytes_cbor_value() {
     let mut out = [0u8; 4];
-    let err = take_fixed_bytes_into(Value::Text("nope".into()), "field", &mut out)
+    let err = take_fixed_bytes_into(Value::Text("nope".into()), "x25519_sk", &mut out)
         .expect_err("a text value is not a byte string");
-    assert!(matches!(err, BundleError::Malformed(_)));
+    assert!(matches!(
+        err,
+        BundleError::WrongValueType {
+            field: "x25519_sk",
+            expected: "byte string",
+        }
+    ));
 }
 
 // --- set_once (#566) -----------------------------------------------

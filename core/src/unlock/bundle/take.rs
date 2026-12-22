@@ -140,7 +140,10 @@ pub(super) fn take_fixed_bytes_into<const N: usize>(
         Value::Bytes(b) => b,
         mut other => {
             crate::cbor::wipe_leaked_value(&mut other);
-            return Err(BundleError::Malformed("expected byte string"));
+            return Err(BundleError::WrongValueType {
+                field,
+                expected: "byte string",
+            });
         }
     };
     let bytes = SecretBytes::new(b);
@@ -179,7 +182,10 @@ pub(super) fn take_sized_secret(
         Value::Bytes(b) => b,
         mut other => {
             crate::cbor::wipe_leaked_value(&mut other);
-            return Err(BundleError::Malformed("expected byte string"));
+            return Err(BundleError::WrongValueType {
+                field,
+                expected: "byte string",
+            });
         }
     };
     // `Sensitive::new` MOVES the `Vec`, so this is a wrap, not a copy.
@@ -212,7 +218,10 @@ pub(super) fn take_sized_public(
         Value::Bytes(b) => b,
         mut other => {
             crate::cbor::wipe_leaked_value(&mut other);
-            return Err(BundleError::Malformed("expected byte string"));
+            return Err(BundleError::WrongValueType {
+                field,
+                expected: "byte string",
+            });
         }
     };
     let got = b.len();
