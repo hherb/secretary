@@ -233,9 +233,23 @@ fn differential_replay_full_corpus() {
 /// exhaustive matches, so a target cannot be unclassified or lack a floor,
 /// and `Comparison` cannot say "blocked" or "tolerated" of a target it does
 /// not compare; `Target::ALL` is generated from the variants themselves. What
-/// is left here are the relations between values a match can still get wrong.
+/// is left here are the relations between values a match can still get wrong:
+/// distinct names, and each strict floor against its classification and its
+/// input floor.
 #[test]
 fn every_target_is_classified() {
+    // The macro refuses a repeated VARIANT, not two variants given one name,
+    // which would replay one corpus twice under two classifications.
+    for (i, target) in Target::ALL.iter().enumerate() {
+        assert!(
+            Target::ALL[..i]
+                .iter()
+                .all(|t| t.as_str() != target.as_str()),
+            "the name {:?} is given to two targets",
+            target.as_str()
+        );
+    }
+
     // The strict-comparison floor (#658). An uncompared target can make no
     // strict comparison, and a compared one at 0 would be unfloored.
     for &target in Target::ALL {

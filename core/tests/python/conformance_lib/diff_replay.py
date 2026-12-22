@@ -54,7 +54,7 @@ _ROUND_TRIP = {
     "block_file": (py_decode_block_file, py_encode_block_file),
 }
 
-# The Python side's target set, in the Rust side's `TARGETS` order. Derived
+# The Python side's target set, in the Rust side's `Target::ALL` order. Derived
 # from the dispatch table rather than listed a second time.
 DIFF_REPLAY_TARGETS: tuple[str, ...] = (_CRASH_ONLY_TARGET, *_ROUND_TRIP)
 

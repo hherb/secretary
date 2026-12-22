@@ -149,11 +149,11 @@ _TARGETS: dict[str, tuple[int, frozenset[str]]] = {
     # (`rule_token_seeds_ordering._card_ordering_cases`) once each was found
     # to also carry a competing, order-dependent verdict the card's own
     # schema cannot isolate a single-fault control for -- see that module's
-    # docstring. 17 is the LABELLED count this section's table plants; the
-    # directory also holds the two `valuetype__` seeds above plus the two
-    # accepting bases (`with_sigs.cbor`, `pre_sig.cbor` -- the latter rejects
-    # but is not `__`-labelled), for 21 files on disk
-    # (`Target::min_corpus_inputs`'s floor).
+    # docstring. 19 (those 17, plus the #698 review's two `card_version` range
+    # seeds) is the LABELLED count this section's table plants; the directory
+    # also holds the two `valuetype__` seeds plus the two accepting bases
+    # (`with_sigs.cbor`, `pre_sig.cbor` -- the latter rejects but is not
+    # `__`-labelled), for 23 files on disk (`Target::min_corpus_inputs`).
     "contact_card": (
         19,
         frozenset(
