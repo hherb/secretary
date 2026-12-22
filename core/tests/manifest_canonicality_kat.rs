@@ -1,6 +1,6 @@
 //! Cross-language corpus for `docs/vault-format.md` §4.2's per-rule table.
 //!
-//! **The corpus is TWO FAMILIES, 39 rows in total.** `helpers::cases`
+//! **The corpus is TWO FAMILIES, 40 rows in total.** `helpers::cases`
 //! declares both and `all_cases()` yields them as one list, which is what
 //! makes the replay's label lookup total.
 //!
@@ -13,7 +13,7 @@
 //! `<level>__<shape>` (e.g. `block__rule5_duplicate_key`) so the level is
 //! visible without decoding the hex.
 //!
-//! *The mutation family, 18 rows (#613, #623).* That construction reaches only
+//! *The mutation family, 19 rows (#613, #623, #624).* That construction reaches only
 //! two of `NonCanonicalCause`'s four variants -- `ArraySortOrder` needs one
 //! of §4.2's sorted arrays out of order and `Unclassified` needs map-key
 //! disorder, and neither is an `unknown` subtree at all, so neither can be
@@ -26,14 +26,17 @@
 //! `trash[0]`), and 7 `arraysort__*_tail` swaps at the same array
 //! positions (#623). Every array holds three entries and a tail swap
 //! leaves the first pair sorted, so a reader that checks only the first
-//! pair is not conformant against the corpus.
+//! pair is not conformant against the corpus. One more row,
+//! `keyorder__payload_byte` (#624), swaps two same-length top-level
+//! `unknown` keys so the divergence lands inside a key payload, where #590's
+//! first, positional classifier misread a `_` as a head.
 //!
 //! The same fixture is replayed by `core/tests/python/conformance.py`'s
 //! `py_decode_manifest`, so the two implementations' acceptance sets are
 //! compared row by row rather than asserted to match in prose (#583,
 //! #592). It is also written out as raw seed files under
 //! `core/fuzz/seeds/manifest_body/`, so `core/tests/differential_replay.rs`
-//! exercises the same 39 bodies. The `manifest_body`
+//! exercises the same 40 bodies. The `manifest_body`
 //! DIFFERENTIAL-REPLAY target was introduced alongside this corpus
 //! (#592/#595), so it never "passed vacuously" on an older `main`;
 //! without these seeds it would replay zero inputs, which the seeds and
@@ -276,12 +279,12 @@ fn manifest_canonicality_kat_replays() {
          rejections"
     );
     assert_eq!(
-        want_re_encode, 24,
-        "6 splice rows (rules 2 and 3, three levels each) plus the 18 \
+        want_re_encode, 25,
+        "6 splice rows (rules 2 and 3, three levels each) plus the 19 \
          whole-body mutation rows -- 7 `arraysort__*` reversals (§4.2's five \
          arrays, with the two nested ones planted at BOTH blocks[0] and \
          blocks[1]), the same 7 positions as `arraysort__*_tail` swaps \
-         (#623), and 4 `keyorder__*`"
+         (#623), 4 `keyorder__*` reversals and `keyorder__payload_byte` (#624)"
     );
 
     // Every row must carry a DISTINCT body. Rebuild-and-compare above binds
@@ -325,8 +328,8 @@ fn manifest_canonicality_kat_replays() {
     // mutation)", which was then measured and is FALSE: dropping the four
     // `keyorder__*` cases trips the `rows.len() == cases.len()`
     // assertion 180 lines above, and regenerating past that trips
-    // `want_re_encode == 24` (15 when this was measured, before #613's
-    // review round and #623 added rows). Every mutation constructible against
+    // `want_re_encode == 25` (15 when this was measured, before #613's
+    // review round, #623 and #624 added rows). Every mutation constructible against
     // today's tree front-runs this one.
     //
     // What IS measured: the comparison is live -- pointing one

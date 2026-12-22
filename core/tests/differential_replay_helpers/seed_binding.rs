@@ -332,9 +332,10 @@ mod tests {
                         .any(|r| r.as_str() == **t && r.is_phase_dependent())
                 })
                 .count();
-        // 17 and 24 until #623 added the seven `arraysort__*_tail` rows.
-        const WANT_REENCODE_VISIBLE: usize = 24;
-        const WANT_BOUND: usize = 31;
+        // 17 and 24 until #623 added the seven `arraysort__*_tail` rows;
+        // 24 and 31 until #624 added `keyorder__payload_byte`.
+        const WANT_REENCODE_VISIBLE: usize = 25;
+        const WANT_BOUND: usize = 32;
         assert_eq!(reencode_visible, WANT_REENCODE_VISIBLE);
         assert_eq!(b.0.len(), WANT_BOUND);
     }

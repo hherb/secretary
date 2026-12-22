@@ -201,7 +201,7 @@ def _expected_discriminator(want: RuleNumber | ExceptionKind) -> str:
 
 
 _EXPECTED_ROWS = len(expected_labels())
-_EXPECTED_CAUSED_REJECTS = 24
+_EXPECTED_CAUSED_REJECTS = 25
 _EXPECTED_UNCAUSED_REJECTS = 3
 
 # Every column this section reads. Checked up front so a row-shape defect
@@ -244,10 +244,11 @@ def section_manifest_canonicality_cause() -> tuple[bool, list[str]]:
     **Floors, all evaluated only once every row agreed** (a mismatched row
     reports its own issue, and adding these on top would be noise):
 
-    1. The 24/3 split between caused and uncaused rejections, BY COUNT,
+    1. The 25/3 split between caused and uncaused rejections, BY COUNT,
        mirroring the Rust replay's `want_re_encode`/`want_float_walk` totals
-       against the same fixture.  24 = 6 splice rows (rules 2 and 3 at three
-       nesting levels) + 18 mutation rows (11 at #613, 7 tail swaps #623).
+       against the same fixture.  25 = 6 splice rows (rules 2 and 3 at three
+       nesting levels) + 19 mutation rows (11 at #613, 7 tail swaps #623,
+       1 payload-key swap #624).
     2. The LABEL set, shared with MCK via `label_issues`: the full
        `<level>__<shape>` product plus every mutation label.
     3. The BODY set, shared with MCK via `body_issues`: pairwise distinct.
@@ -411,7 +412,7 @@ def section_manifest_canonicality_cause() -> tuple[bool, list[str]]:
     if caused != _EXPECTED_CAUSED_REJECTS:
         issues.append(
             f"expected {_EXPECTED_CAUSED_REJECTS} rejecting rows WITH a cause "
-            f"(rules 2 and 3 at three levels each, plus the 18 mutation "
+            f"(rules 2 and 3 at three levels each, plus the 19 mutation "
             f"rows), found {caused}"
         )
     if uncaused != _EXPECTED_UNCAUSED_REJECTS:
