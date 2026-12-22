@@ -110,6 +110,7 @@ use serde::{Serialize, Serializer};
 
 use super::CanonicalError;
 use crate::cbor::classify_ser;
+use crate::crypto::secret::SecretBytes;
 
 /// One value in a canonical map or array. Every arm either borrows or is a
 /// scalar; no arm owns a byte string.
@@ -363,7 +364,11 @@ impl Serialize for CanonicalValue<'_> {
 /// so `into_writer` cannot grow it: a realloc copies to a new block and
 /// frees the old one **unwiped**, and on the record path that buffer holds
 /// decrypted plaintext.
-pub(crate) fn to_canonical_vec(map: &CanonicalMap<'_>) -> Result<Vec<u8>, CanonicalError> {
+///
+/// Returns [`SecretBytes`], filled through the wrapper (#588): every caller
+/// encodes secret material, and wrapping at the return expression one frame
+/// up left both error paths below dropping a written plain `Vec<u8>`.
+pub(crate) fn to_canonical_vec(map: &CanonicalMap<'_>) -> Result<SecretBytes, CanonicalError> {
     // #586: reject an ambiguous map BEFORE encoding it, so no duplicate key
     // can reach a signature over a VAULT BODY. This is the choke point the
     // four vault-body encode paths (manifest, record, block, bundle) funnel
@@ -389,27 +394,32 @@ pub(crate) fn to_canonical_vec(map: &CanonicalMap<'_>) -> Result<Vec<u8>, Canoni
     map.check_no_duplicate_keys()?;
 
     let bound = map.size_bound();
-    let mut buf = Vec::with_capacity(bound);
-    ciborium::ser::into_writer(map, &mut buf)
-        .map_err(|e| CanonicalError::CborEncode(classify_ser(&e)))?;
+    // #588: the buffer is wrapped BEFORE the fill, so both error returns
+    // below drop (and wipe) a written buffer instead of a plain `Vec<u8>`.
+    // On the bundle path it holds every identity secret key.
+    SecretBytes::try_build(Vec::with_capacity(bound), |buf| {
+        ciborium::ser::into_writer(map, &mut *buf)
+            .map_err(|e| CanonicalError::CborEncode(classify_ser(&e)))?;
 
-    // Real runtime check, not `debug_assert!`: this crate's only
-    // `debug-assertions = true` is `core/fuzz/Cargo.toml`, which is
-    // `exclude`d from the workspace, so a `debug_assert!` here would be a
-    // no-op in `cargo test --release`, in `cargo build --release`, and in
-    // every shipped artifact. Mirrors `legacy::encode_canonical_map`'s check
-    // exactly. This DETECTS an under-reserve after the fact — by the time it
-    // runs, `into_writer` has already grown the buffer if it needed to, and
-    // the old (possibly plaintext-bearing) allocation is already freed
-    // unwiped. It is a tripwire for a future `ciborium::Value` variant
-    // `size.rs` cannot name, not a preventive guarantee.
-    if buf.len() > bound {
-        return Err(CanonicalError::CapacityBoundExceeded {
-            actual: buf.len(),
-            bound,
-        });
-    }
-    Ok(buf)
+        // Real runtime check, not `debug_assert!`: this crate's only
+        // `debug-assertions = true` is `core/fuzz/Cargo.toml`, which is
+        // `exclude`d from the workspace, so a `debug_assert!` here would be a
+        // no-op in `cargo test --release`, in `cargo build --release`, and in
+        // every shipped artifact. Mirrors `legacy::encode_canonical_map`'s
+        // check exactly. This DETECTS an under-reserve after the fact — by the
+        // time it runs, `into_writer` has already grown the buffer if it
+        // needed to, and the old (possibly plaintext-bearing) allocation is
+        // already freed unwiped. It is a tripwire for a future
+        // `ciborium::Value` variant `size.rs` cannot name, not a preventive
+        // guarantee.
+        if buf.len() > bound {
+            return Err(CanonicalError::CapacityBoundExceeded {
+                actual: buf.len(),
+                bound,
+            });
+        }
+        Ok(())
+    })
 }
 
 #[cfg(test)]

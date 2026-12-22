@@ -85,9 +85,7 @@ impl IdentityBundle {
         map.push(KEY_ML_DSA_65_PK, CanonicalValue::Bytes(&self.ml_dsa_65_pk));
         map.push(KEY_CREATED_AT, CanonicalValue::Uint(self.created_at_ms));
 
-        to_canonical_vec(&map)
-            .map(SecretBytes::new)
-            .map_err(canonical_error_to_bundle_error)
+        to_canonical_vec(&map).map_err(canonical_error_to_bundle_error)
     }
 }
 

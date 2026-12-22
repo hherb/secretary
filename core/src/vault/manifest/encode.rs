@@ -60,9 +60,7 @@ pub fn encode_manifest(manifest: &Manifest) -> Result<SecretBytes, ManifestError
     // makes a future reordering a test failure rather than a silent change.
     check_v1_sentinels(manifest)?;
     check_no_repeated_array_values(manifest)?;
-    Ok(SecretBytes::new(to_canonical_vec(&manifest_to_canonical(
-        manifest,
-    ))?))
+    Ok(to_canonical_vec(&manifest_to_canonical(manifest))?)
 }
 
 /// Build the borrowed canonical map for a manifest body (§4.2).

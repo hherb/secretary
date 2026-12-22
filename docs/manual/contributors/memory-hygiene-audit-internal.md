@@ -1953,7 +1953,17 @@ of all four long-term secret keys — drops unwiped. Both paths are
 unreachable today (serialising into a `Vec` writer is structurally
 infallible, and the bound check is a tripwire for a future
 `ciborium::Value` variant), so this
-is latent rather than live; see "Resolved: cbor-residue-closeout follow-up"
+was latent rather than live. **#588 closed it for `to_canonical_vec`**,
+which now returns `SecretBytes` and fills through
+`SecretBytes::try_build`, so both error paths drop a wrapper; the four
+encoders lost their `SecretBytes::new(..)` wraps. So option (a)'s output
+half is now built at the output BUFFER on every vault-body encode path.
+`legacy::encode_canonical_map` still returns `Vec<u8>`, deliberately: its
+two production callers emit no secret (`ContactCard`'s public signed
+self-description, and `SyncState`'s vault uuid and vector clock, which
+`SyncState::from_canonical_cbor` already decodes with plain `from_reader`
+for that reason, #561). Its own doc comment records the exemption. See
+"Resolved: cbor-residue-closeout follow-up"
 below for why a structural return-type wrap is a stronger claim than a
 caller-side one, and "Resolved: canonical-CBOR codec-boundary residue
 (#547, #548)" above for the state this paragraph was originally

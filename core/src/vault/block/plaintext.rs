@@ -33,9 +33,7 @@ use super::*;
 /// difference between this and the deletable `SecretBytes::new(..)` call
 /// site #558 and #565 record.
 pub fn encode_plaintext(plaintext: &BlockPlaintext) -> Result<SecretBytes, BlockError> {
-    Ok(SecretBytes::new(to_canonical_vec(
-        &plaintext_to_canonical(plaintext),
-    )?))
+    Ok(to_canonical_vec(&plaintext_to_canonical(plaintext))?)
 }
 
 /// Build the borrowed canonical map for a block plaintext (§6.3).

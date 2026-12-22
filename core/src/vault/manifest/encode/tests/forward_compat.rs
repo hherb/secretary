@@ -214,7 +214,10 @@ fn manifest_encode_borrows_block_name_rather_than_cloning_it() {
     // The block name's bytes must appear in the output...
     let name_bytes = m.blocks[0].block_name.as_bytes();
     assert!(
-        encoded.windows(name_bytes.len()).any(|w| w == name_bytes),
+        encoded
+            .expose()
+            .windows(name_bytes.len())
+            .any(|w| w == name_bytes),
         "block_name must reach the wire"
     );
     // ...and the map must borrow from `m`, which this line proves by

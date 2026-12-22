@@ -219,7 +219,7 @@ fn to_canonical_vec_matches_direct_serialize() {
     let mut direct = Vec::new();
     ciborium::ser::into_writer(&map, &mut direct).expect("encode directly");
 
-    assert_eq!(via_helper, direct);
+    assert_eq!(via_helper.expose(), direct.as_slice());
 }
 
 // -----------------------------------------------------------------
