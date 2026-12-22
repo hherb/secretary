@@ -52,8 +52,9 @@
 //! longer re-encodes to its input and the whole record is rejected as
 //! [`RecordError::NonCanonicalEncoding`] (vault-format §6.3.2). A v2 client
 //! must therefore emit its own subtrees in the deterministic profile, or a
-//! v1 client cannot decode the record at all. The eight shapes are pinned
-//! at both levels by `tests/forward_compat.rs`'s
+//! v1 client cannot decode the record at all. Both halves (six rejected
+//! encodings, two tolerated orderings) are pinned at both levels by
+//! `tests/forward_compat.rs`'s
 //! `unknown_subtree_tolerates_key_order_and_duplicates_but_not_encoding_at_both_levels`.
 //!
 //! For any input `decode` accepts, the `decode → encode` round-trip is

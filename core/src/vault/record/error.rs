@@ -72,11 +72,11 @@ pub enum RecordError {
     /// #568, the manifest's top level — while four nested manifest
     /// parsers still silently last-win (#573). And NO decoder looks
     /// inside a forward-compat `unknown` subtree, which is an
-    /// arbitrary-depth CBOR map stored as its parsed value: a decoded
-    /// unknown subtree's only validation is `decode`'s whole-body
-    /// well-formedness walk (#641) plus `reject_floats_and_tags`, and the
-    /// record-level
-    /// re-encode-and-compare cannot see it either, because
+    /// arbitrary-depth CBOR map stored as its parsed value: the checks that
+    /// reach a decoded unknown subtree are `decode`'s whole-body
+    /// well-formedness walk (#641), `reject_floats_and_tags` and the
+    /// record-level re-encode-and-compare, and that comparison catches an
+    /// encoding-level departure there but not a repeated key, because
     /// `ciborium::Value::Map` is an ordered `Vec` of pairs: no sorting or
     /// de-duplication happens on the way in or out, so a repeated key
     /// survives the round trip in its arrival order and re-encodes
