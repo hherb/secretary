@@ -156,7 +156,7 @@ There are exactly three valid output shapes:
 
 - `reencoded_b64` is `base64.standard_b64encode(canonical_reencoded).decode("ascii")`.
 - Used for `record`, `contact_card`, `bundle_file`, `manifest_file`,
-  `manifest_body`, `block_file` — all six "crash + roundtrip-eq" targets.
+  `manifest_body`, `block_file` — every replay target except `vault_toml`.
 
 ### 2. Accept with empty re-encoded bytes (`vault_toml` only)
 

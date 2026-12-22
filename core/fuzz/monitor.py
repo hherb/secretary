@@ -984,8 +984,9 @@ def main() -> None:
     targets = parse_targets(cargo_toml_text)
     if not targets:
         # Fallback per spec § "Cargo.toml fallback".
-        targets = ["vault_toml", "record", "contact_card",
-                   "bundle_file", "manifest_file", "block_file"]
+        targets = ["vault_toml", "record", "contact_card", "bundle_file",
+                   "manifest_file", "manifest_body", "block_file",
+                   "device_file"]
     app = MonitorApp(targets)
 
     # Build UI per-session so ui.timer's lifecycle is bound to the page slot;
