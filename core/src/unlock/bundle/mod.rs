@@ -168,8 +168,11 @@ pub enum BundleError {
         got: usize,
     },
 
-    /// A known §5 field held a CBOR value of the wrong major type (#552).
-    /// Both payloads are compile-time literals, never wire data.
+    /// A §5 key-material field held a CBOR value that is not a byte string
+    /// (#552). Raised by the three byte-string extractors only; a wrong type
+    /// under `display_name` or `created_at` is still [`Self::Malformed`], and
+    /// under `user_uuid` [`Self::InvalidUuid`]. Both payloads are
+    /// compile-time literals, never wire data.
     #[error("wrong value type for {field}: expected {expected}")]
     WrongValueType {
         /// The §5 CBOR key whose value had the wrong type.
