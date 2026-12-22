@@ -8,6 +8,8 @@
     SPLITTER_COUNT,
     loadFractions,
     saveFraction,
+    asFraction,
+    fromPct,
     clampPaneWidthPx,
     paneStorage,
     type PaneKey
@@ -78,7 +80,10 @@
     const pct = (px / width) * 100;
     if (pane === 'sidebar') sidebarPct = pct;
     else listPct = pct;
-    saveFraction(storage, pane, px / width);
+    // A container narrower than the floor yields a ratio >= 1, which the next
+    // load would discard; the mint returns null for it and nothing is saved.
+    const fraction = asFraction(px / width);
+    if (fraction !== null) saveFraction(storage, pane, fraction);
   }
 
   function currentPx(pane: PaneKey): number {
@@ -106,8 +111,10 @@
       // Persist only a fraction `parseFraction` will accept back. The bounds
       // here are 0 and 100 inclusive, but a stored 0 or 1 is rejected on the
       // next load and silently reset to the default — so a geometry the user
-      // deliberately chose would vanish at restart (#526 review).
-      if (next > 0 && next < 100) saveFraction(storage, pane, next / 100);
+      // deliberately chose would vanish at restart (#526 review). `fromPct`
+      // applies that same predicate, so 0 and 100 mint null (#535).
+      const fraction = fromPct(next);
+      if (fraction !== null) saveFraction(storage, pane, fraction);
       return;
     }
     setPaneFromPx(pane, currentPx(pane) + direction * (KEYBOARD_STEP_PCT / 100) * width);
