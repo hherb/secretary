@@ -17,7 +17,7 @@ use super::cases::{Verdict, CASES};
 ///
 /// **This generator asserts the specification; it does not launder
 /// it.** For every case it compares `decode_manifest`'s ACTUAL verdict
-/// against `Case::expect_accept` and panics on a mismatch instead of
+/// against `Case::verdict` and panics on a mismatch instead of
 /// recording whatever the decoder happened to do. A generator that
 /// wrote down the observed verdict would make
 /// `manifest_uniqueness_kat_replays` vacuous — it would pass no matter
@@ -32,7 +32,7 @@ use super::cases::{Verdict, CASES};
 /// corpus. Neither generator clears that directory and the label
 /// namespaces are disjoint, so the two coexist; `differential_replay.rs`
 /// picks these six up as a third replay path with no wiring change (its
-/// per-target floor is `seen > 0`).
+/// per-target floor is `MIN_CORPUS_INPUTS`, which counts them).
 #[test]
 #[ignore]
 fn generate_manifest_uniqueness_kat() {
@@ -131,8 +131,9 @@ fn generate_manifest_uniqueness_kat() {
     // that no longer exists (#599 review).
     //
     // Scoped to this corpus's `uniq__` prefix: the directory is SHARED
-    // with `manifest_canonicality_kat`'s 21 `top__`/`block__`/`trash__`
-    // seeds, and deleting those here would silently shrink a corpus this
+    // with other generators' seeds (`manifest_canonicality_kat`'s
+    // `top__`/`block__`/`trash__`/`arraysort__`/`keyorder__` among them),
+    // and deleting those here would silently shrink a corpus this
     // generator does not own.
     let keep: std::collections::BTreeSet<&std::path::Path> =
         seeds.iter().map(|(p, _)| p.as_path()).collect();

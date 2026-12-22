@@ -1,14 +1,15 @@
 //! Body surgery: plant a repeated value into an encoded manifest body.
 //!
-//! **This is one of THREE copies of manifest body surgery, deliberately.**
+//! **Manifest body surgery is duplicated across corpora, deliberately.**
 //! `core/src/vault/manifest/test_support/surgery.rs` does the same job
-//! for the manifest module's own unit tests, and
-//! `manifest_canonicality_kat_helpers/build.rs`'s `reverse_array` carries
-//! a third. The duplication is a crate-boundary consequence, not an
-//! oversight: an integration test sees only `secretary_core`'s PUBLIC
-//! API and cannot reach a `#[cfg(test)]` module, and promoting test-only
-//! manifest surgery onto the shipped surface to spare thirty lines here
-//! would be the worse trade.
+//! for the manifest module's own unit tests, and sibling corpora carry
+//! their own (`manifest_canonicality_kat_helpers/build.rs`'s
+//! `reverse_array`, `manifest_precedence_kat_helpers/build.rs`'s
+//! repeated-key plant). The duplication is a crate-boundary consequence,
+//! not an oversight: an integration test sees only `secretary_core`'s
+//! PUBLIC API and cannot reach a `#[cfg(test)]` module, and promoting
+//! test-only manifest surgery onto the shipped surface to spare thirty
+//! lines here would be the worse trade.
 
 use ciborium::Value;
 

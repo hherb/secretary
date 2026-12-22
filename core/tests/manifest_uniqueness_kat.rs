@@ -110,10 +110,11 @@ use manifest_uniqueness_kat_helpers as helpers;
 /// corpus — which builds its mutations at test time for the same reason.
 ///
 /// Rebuilding through `encode_manifest` couples this test to the encoder,
-/// deliberately: if #586's class is ever closed on the array-element side
-/// (see this file's module doc, and #600), the rebuild fails here as well
-/// as in the generator, which is the signal wanted rather than a silent
-/// divergence between a frozen fixture and a changed encoder.
+/// deliberately: when #600 closed #586's class on the array-element side
+/// (see this file's module doc), the rebuild failed here as well as in the
+/// generator, which was the signal wanted rather than a silent divergence
+/// between a frozen fixture and a changed encoder. The baseline still goes
+/// through the encoder, so a future encoder change trips it the same way.
 ///
 /// [`ManifestError`]: secretary_core::vault::manifest::ManifestError
 #[test]
