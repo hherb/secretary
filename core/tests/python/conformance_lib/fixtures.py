@@ -63,6 +63,10 @@ def retention_kat_path() -> Path:
     return test_data_dir() / "retention_kat.json"
 
 
+def device_kek_kat_path() -> Path:
+    return test_data_dir() / "device_kek_kat.json"
+
+
 def convergence_kat_path() -> Path:
     return test_data_dir() / "convergence_kat.json"
 

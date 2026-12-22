@@ -29,7 +29,7 @@ core/tests/          — integration tests; tests/data/ holds KATs and fuzz regr
 core/tests/python/conformance.py           — clean-room verifier ENTRYPOINT (160 lines; the PEP
                                              723 header is the sole dependency declaration).
                                              `conformance.py:NNN` citations predating #593 are
-                                             stale — the verifier is now an 82-file package.
+                                             stale — the verifier is now an 83-file package.
                                              RE-MEASURE: `find core/tests/python/conformance_lib
                                              -name '*.py' | wc -l` — this line said 62 while the
                                              paragraph below said 65 for a whole slice, and said
@@ -39,7 +39,8 @@ core/tests/python/conformance.py           — clean-room verifier ENTRYPOINT (1
                                              the PR #720 review split out
                                              `sections/rule_token_seed_classes.py`, 80 -> 81;
                                              #725 split out `codec/manifest_shape.py`,
-                                             81 -> 82).
+                                             81 -> 82; #553 added
+                                             `sections/device_kek_kat.py`, 82 -> 83).
 core/tests/python/conformance_lib/         — DIRECTORY module (#593), the verifier itself: no
                                              dependency on `secretary-core`; proves the spec is
                                              implementable from `docs/` alone. `wire/` parses to
@@ -430,7 +431,7 @@ Practical consequence: when a Rust change alters observable byte format or merge
 
 **`conformance.py` is a thin entrypoint over `conformance_lib/` (#593).** The file
 was 6849 lines; it is now 160 (156 until #550's dependency-bound comment),
-over an **82**-file package (re-measured at the #725 split; see the dated
+over an **83**-file package (re-measured at #553's Section DK; see the dated
 re-measurement entries below) whose largest module is
 `sections/value_type_discipline.py` at **849** lines, then
 `sections/value_type_structure.py` at 550 (both re-measured at #700/#715),
@@ -1385,7 +1386,8 @@ out — it has been wrong twice:
   MPR; 29/29 after #634's Section RTV; 30/30 after #655's Section DRS; 32/32
   after #641 added Sections RTS and WF; 33/33 after #669 added Section VT;
   35/35 after #667 and #670 added Sections NDL and RDO; 36/36 after #76
-  added Section SK; **37/37** since #550 added Section 3b).
+  added Section SK; 37/37 after #550 added Section 3b; **38/38** since #553
+  added Section DK).
 
 **WHICH rule a rejecting reader names is now normative, and getting there
 found a live divergence (#618).** A body can break several rules at once;
