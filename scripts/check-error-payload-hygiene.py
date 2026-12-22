@@ -361,6 +361,20 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
         requires the `let` keyword, which a reassignment is not. Neither
         regex was ever meant to cover this shape; it is unrelated to
         `GATED_ASSIGN_RE`'s own scope, not a bug in it.
+    (e) A LOCAL NAMED AFTER THE GATED TYPE, bound other than by `let`
+        (#509). Arm 3 accepts the bare token `String`/`Detail` as a
+        declaration's type position and cannot tell it from a value of
+        that name, so on a wrapper root `fn f(String: String) -> E {
+        E::V { detail: String } }` scans clean — as do a closure
+        parameter, a `match` / `for` binding, or the name nested in a
+        pattern (`if let Some(String) = ..`). The PLAIN `let String = ..`
+        (with `mut` / `ref`, and inside `if let` / `while let`) is a
+        finding since #509 (`rules/e3_type_binding.py`). The remaining
+        forms are shapes (a) and (c) with a type name in place of a field
+        name; unlike (c), a PARAMETER named `String` is visible as plain
+        text and could be matched the same way, it just is not yet. On
+        the bridge every form is `E0530` while `Detail` is in scope, since
+        a binding cannot shadow a tuple struct.
   The design mandates the re-wrap form, and pattern bindings
   (`FfiVaultError::X { detail } =>`) take it legitimately, so arm 4 stays
   as an explicit, named ACCEPT. Closing (a), (b) or (d) needs pattern-
@@ -937,9 +951,12 @@ Filing a new one means adding it here AND there.
         on in the self-test, so shape 5's final-segment and single-hop
         tests are pinned while the production flag stays `False`; `WN6`
         proves the override reaches E3.
-- #509  E3 arm 3 accepts a bare `String` token on the WRAPPER roots, where
-        `String` is still the declared gated type — a let-binding laundering
-        shape the bridge no longer has.
+- #509  CLOSED IN CODE for the `let` form: a `let` whose bound name is a
+        gated TYPE spelling (`let String = ..`) is now itself an E3 finding
+        (`payload_guard/rules/e3_type_binding.py`, controls WP17/WN7), so
+        arm 3 can no longer read such a local as a type position. The
+        parameter and pattern-bind spellings remain open; see LIMITS
+        shape (e).
 - #510  `Path.rglob` does not recurse SYMLINKED directories, so a symlinked
         source tree is invisible to EVERY rule here.
 - #511  CLOSED IN CODE by #515, on BOTH guards.

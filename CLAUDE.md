@@ -2923,8 +2923,7 @@ landed in #500, its **structural half stays open** and must not be written
 as closed —
 **#501** (ffi-py's pytest suite never runs in CI), **#502**
 (`desktop/src-tauri` builds its own `AppError { detail: String }` outside
-every scan root), **#509** (`E3` arm 3 accepts a bare `String` token on
-the wrapper roots), **#510** (`Path.rglob` does not recurse symlinked
+every scan root), **#510** (`Path.rglob` does not recurse symlinked
 directories — invisible to EVERY rule), **#512** (a renaming import
 defeats the `Detail` newtype's E2 credit — the guarantee is per declaration,
 not per root; covers the `GatedDetail` trait twin as one root cause),
@@ -2941,7 +2940,12 @@ a legitimately-named subtree; #510 is scoped to `payload_guard`, so nothing
 tracked the placement guard's copies until this — latent, not live), and
 **#874** (`payload_guard/discovery.py` is still about twice the 500-line
 convention after #495's split). **#499** is closed **in code** (see the
-`E5` bullet above). **#495** is closed **in code**: the
+`E5` bullet above). **#509** is closed **in code** for its `let` form: a
+`let` whose bound name is a gated TYPE spelling (`let String = ..`) is now
+an `E3` finding (`payload_guard/rules/e3_type_binding.py`), since arm 3
+reads a bare `String` as a declaration's type position and cannot tell a
+local of that name apart. The parameter and pattern-bind spellings stay
+open, as LIMITS shape (e) in the guard. **#495** is closed **in code**: the
 `use`-tree / foreign-name parser, `foreign_use_names` included, moved
 verbatim to `payload_guard/use_tree.py`. **#506** is closed **in code**:
 `check-test-support-placement.py` (1810 lines by then) is a thin entry
