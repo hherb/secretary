@@ -137,9 +137,10 @@ readonly S2_RE='\bManuallyDrop\b'
 # member that handles the device secret and the master password through
 # `SecretBytes`, and which then held two live S1 producers (its `scrub_string`
 # idiom, allowlisted until #549 removed it).
-# `desktop/secretary-desktop-presence` was likewise absent. Both were invisible to the guard AND unnamed in the LIMITS block, so
-# the "census is empty" claim was true only of the roots that happened to be
-# listed. `check_roots_cover_workspace` below now makes that omission a hard
+# `desktop/secretary-desktop-presence` was likewise absent. Both were
+# invisible to the guard AND unnamed in the LIMITS block, so the "census is
+# empty" claim was true only of the roots that happened to be listed.
+# `check_roots_cover_workspace` below now makes that omission a hard
 # failure rather than a silent one: adding a workspace member without adding
 # it here (or to UNSCANNED_MEMBERS, with a reason) reds the guard.
 readonly SCAN_ROOTS=(
