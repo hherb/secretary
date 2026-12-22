@@ -18,7 +18,10 @@ import contextlib
 import dataclasses
 import io
 import re
+import shutil
 import sys
+import tempfile
+from pathlib import Path
 
 from payload_guard.config import DETAIL_MODULE_REL, REPO_ROOT
 from payload_guard.controls.bridge import (
@@ -1097,10 +1100,8 @@ def check_gated_detail_naming_param_types_are_all_withdrawn_under_decoy() -> lis
 # `BP57`'s TWO planted-decoy targets (#500 fix round 2, review finding "the
 # Important that matters more than either T4-I1/T4-I2"; the second added in
 # the final whole-branch review). Deliberately unmistakable — no real PR
-# would ever choose these names — and additionally listed in `.gitignore` as
-# belt-and-suspenders; the PRIMARY guarantee that no residue survives is
-# `check_real_scan_shadow_wiring_is_live`'s own `finally` block, not the
-# gitignore entries.
+# would ever choose these names. Repo-RELATIVE: since #516 they are planted
+# under a temporary copy of the scan roots, never in the live tree.
 #
 # ONE PROBE PER TERM of the production expression, because each term is
 # caught by a DIFFERENT decoy shape and neither substitutes for the other:
@@ -1170,11 +1171,11 @@ def check_real_scan_shadow_wiring_is_live() -> list[str]:
     to it at the one production site — the exact mutation demonstrated.
 
     The only way to observe a mutation INSIDE `run_real_scan`'s own body
-    is to run `run_real_scan` — end to end, against the real filesystem
-    tree, the SAME "plant / observe / revert" discipline this task's own
-    Step 5 already used to demonstrate the `Detail` newtype's compile-time
-    guarantee (`error/vault/mod.rs`, reverted by exact-text edit, `git
-    diff` checked empty afterward).
+    is to run `run_real_scan` — end to end, its own body unchanged. Since
+    #516 it runs over a temporary COPY of the four scan roots (passed as
+    `run_real_scan`'s `roots`/`repo_root`), not the live tree: planting
+    decoys in the checkout raced parallel sessions, failed on a read-only
+    checkout, and hid SIGKILL residue behind `.gitignore`.
 
     ONE PROBE PER TERM, because the expression has TWO and a single probe
     pins only one of them (final whole-branch review). The original version
@@ -1200,7 +1201,7 @@ def check_real_scan_shadow_wiring_is_live() -> list[str]:
        denies every one of the ~27 real `detail: Detail` fields
        immediately, no decoy needed — so a clean-tree baseline assertion
        catches it without a line of code written specifically for it.
-    2. Planting a decoy `pub struct Detail(pub String);` — a throwaway
+    2. Planting a decoy `pub struct Detail { .. }` — a throwaway
        `.rs` file under the BRIDGE root, needing NO gated field of its own
        (the ~27 EXISTING real ones are what a LIVE shadow set catches) —
        makes the scan FAIL. This pins the `discover_local_detail_decoys`
@@ -1215,10 +1216,9 @@ def check_real_scan_shadow_wiring_is_live() -> list[str]:
        purpose: `alias_candidate_names` is the RAW `type X = Y;` LHS set
        (`_discover_tier_inputs`), so an alias is the only shape that
        reaches it.
-    4. Removing both decoys (`finally` — runs even if 1-3 raise) restores
-       a clean scan. Proves the probes leave no residue, and that the
-       decoys specifically — not some unrelated cause — were what tripped
-       steps 2 and 3.
+    4. Removing the decoys restores a clean scan. Proves the decoys
+       specifically — not some unrelated cause — were what tripped steps 2
+       and 3.
 
     `run_real_scan`'s own stdout/stderr are captured and discarded: this
     check's OWN pass/fail reporting is what `--self-test` surfaces, not a
@@ -1228,7 +1228,10 @@ def check_real_scan_shadow_wiring_is_live() -> list[str]:
         (
             "step 2",
             _SHADOW_WIRING_PROBE_REL,
-            "pub struct Detail(pub String);\n",
+            # BRACED, not `Detail(pub String)`: a tuple struct spells
+            # `Detail(`, which rule E6 reds on its own, so the old decoy
+            # passed with this step's term severed (#516, measured).
+            "pub struct Detail { pub inner: String }\n",
             "run_real_scan's OWN shadowed_type_names computation (scan.py) "
             "may be severed, or its `discover_local_detail_decoys` TERM "
             "specifically may be — that term is what BP54/BP55/BN29/BP56/WP9 "
@@ -1286,18 +1289,47 @@ def check_real_scan_shadow_wiring_is_live() -> list[str]:
         ),
     )
 
-    existing = [rel for _, rel, _, _ in probes if (REPO_ROOT / rel).exists()]
+    # #516: every scan runs on a temporary COPY of the four roots, never the
+    # live tree, so the probes cannot race a parallel session, need no write
+    # access to the checkout, and leave nothing behind for `git status` to
+    # miss. Any I/O failure is reported as a harness failure, not a traceback.
+    try:
+        with tempfile.TemporaryDirectory(prefix="payload-guard-bp57-") as tmp:
+            return _run_wiring_probes(Path(tmp), probes)
+    except OSError as e:
+        return [
+            "REAL SCAN WIRING PROBE: I/O error while staging or probing a "
+            f"temporary copy of the scan roots ({e!r}) — the BP57 wiring "
+            "probes did not run"
+        ]
+
+
+def _run_wiring_probes(
+    tmp: Path, probes: tuple[tuple[str, str, str, str], ...]
+) -> list[str]:
+    """BP57's four steps, against a copy of `SCAN_ROOTS` staged under `tmp`
+    at the same repo-relative paths, so file labels and allowlist keys match
+    the real scan's exactly. `symlinks=True` keeps a symlink a symlink, so
+    the copy's `rglob` sees what the real one does (#510)."""
+    roots = tuple(
+        dataclasses.replace(r, path=tmp / r.path.relative_to(REPO_ROOT))
+        for r in SCAN_ROOTS
+    )
+    for real, copy in zip(SCAN_ROOTS, roots):
+        shutil.copytree(real.path, copy.path, symlinks=True)
+
+    existing = [rel for _, rel, _, _ in probes if (tmp / rel).exists()]
     if existing:
         return [
-            f"REAL SCAN WIRING PROBE: {rel} already exists — refusing to "
-            "overwrite; remove it by hand and re-run"
+            f"REAL SCAN WIRING PROBE: {rel} already exists in the live tree "
+            "— refusing to probe over it; remove it by hand and re-run"
             for rel in existing
         ]
 
     def _quiet_real_scan() -> int:
         with contextlib.redirect_stdout(io.StringIO()), \
                 contextlib.redirect_stderr(io.StringIO()):
-            return run_real_scan()
+            return run_real_scan(roots, tmp)
 
     baseline = _quiet_real_scan()
     if baseline != 0:
@@ -1309,22 +1341,19 @@ def check_real_scan_shadow_wiring_is_live() -> list[str]:
         ]
 
     failures: list[str] = []
-    try:
-        for step, rel, body, diagnosis in probes:
-            decoy_path = REPO_ROOT / rel
-            try:
-                decoy_path.write_text(body, encoding="utf-8")
-                planted = _quiet_real_scan()
-                if planted == 0:
-                    failures.append(
-                        f"REAL SCAN WIRING (BP57 {step}): planting a decoy at "
-                        f"{rel} did not fail the real scan — {diagnosis}"
-                    )
-            finally:
-                decoy_path.unlink(missing_ok=True)
-    finally:
-        for _, rel, _, _ in probes:
-            (REPO_ROOT / rel).unlink(missing_ok=True)
+    for step, rel, body, diagnosis in probes:
+        decoy_path = tmp / rel
+        try:
+            decoy_path.write_text(body, encoding="utf-8")
+            if _quiet_real_scan() == 0:
+                failures.append(
+                    f"REAL SCAN WIRING (BP57 {step}): planting a decoy at "
+                    f"{rel} did not fail the real scan — {diagnosis}"
+                )
+        finally:
+            # Each probe must see ONLY its own decoy (steps 3 and 3b share
+            # one path, and step 2's decoy would mask step 3's term).
+            decoy_path.unlink(missing_ok=True)
 
     if not failures:
         cleaned = _quiet_real_scan()
