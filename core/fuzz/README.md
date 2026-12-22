@@ -1,7 +1,7 @@
 # Fuzz harness
 
-Coverage-guided fuzz harness for the seven wire-format decoders that ingest
-attacker-controlled bytes from disk. See the design spec at
+Coverage-guided fuzz harness for the eight wire-format decoders that ingest
+attacker-controlled bytes (from disk, or decrypted from it). See the design spec at
 [docs/superpowers/specs/2026-04-30-fuzz-harness-design.md](../../docs/superpowers/specs/2026-04-30-fuzz-harness-design.md)
 for goals and exit criteria.
 
@@ -14,27 +14,20 @@ for goals and exit criteria.
 | `contact_card`  | `identity::card::ContactCard::from_canonical_cbor`   | crash + roundtrip-eq  |
 | `bundle_file`   | `unlock::bundle_file::decode`                        | crash + roundtrip-eq  |
 | `manifest_file` | `vault::manifest::decode_manifest_file`              | crash + roundtrip-eq  |
+| `manifest_body` | `vault::manifest::decode_manifest`                   | crash + roundtrip-eq  |
 | `block_file`    | `vault::block::decode_block_file`                    | crash + roundtrip-eq  |
 | `device_file`   | `unlock::device_file::decode`                        | crash + roundtrip-eq  |
 
-### `seeds/manifest_body/` has no fuzz target
+`manifest_file` never reaches the CBOR manifest body, which is encrypted
+inside its `aead_ct`; `manifest_body` fuzzes that decrypted body directly
+(#596). Its `corpus/manifest_body/` also feeds the differential replay, so
+a fuzzed checkout compares fuzz-discovered bodies against `conformance.py`.
 
-`seeds/manifest_body/` holds 27 committed inputs but there is **no
-`fuzz_targets/manifest_body.rs` and no `[[bin]]` for it**, so
-`cargo fuzz run manifest_body` fails and `corpus/manifest_body/` is never
-created. Those seeds exist for a different consumer: `manifest_body` is a
-**differential-replay** target (`TARGETS` in
-`core/tests/differential_replay_helpers/targets.rs`), which reads `seeds/<target>/` directly.
-
-The practical consequence is that, unlike the seven targets above, its
-replay corpus only ever grows when someone hand-authors a row — no mutation
-ever reaches `decode_manifest`'s body parser through this directory. (It has
-grown twice: 21 rows from `manifest_canonicality_kat`, then six more from
-`manifest_uniqueness_kat`. An earlier version of this paragraph said the
-corpus "can never grow beyond the 21 hand-authored rows", which conflated
-"no fuzzer grows it" with "nothing grows it".) Adding the target is tracked
-as a follow-up; until then, do not read the presence of this seed directory
-as evidence of fuzz coverage.
+**Do not fuzz with `seeds/<target>/` as the first corpus directory** except
+with `-runs=0`: libFuzzer writes every new input into the first directory it
+is given, so a mutating run pointed at `seeds/` fills the committed seed
+directory with untracked files. Run `cargo fuzz run <target>` (which uses
+`corpus/<target>/`) or pass `corpus/<target>/` first.
 
 ### Generated single-fault seeds in `seeds/record/` and `seeds/block_file/`
 
@@ -113,6 +106,7 @@ new `cov` and `corp` for the last >=10% of executions.
 | `contact_card`  | _TBD_           | _TBD_            | _TBD_                           |
 | `bundle_file`   | _TBD_           | _TBD_            | _TBD_                           |
 | `manifest_file` | _TBD_           | _TBD_            | _TBD_                           |
+| `manifest_body` | _TBD_           | _TBD_            | _TBD_                           |
 | `block_file`    | _TBD_           | _TBD_            | _TBD_                           |
 | `device_file`   | _TBD_           | _TBD_            | _TBD_                           |
 
@@ -172,7 +166,7 @@ Per-target card has:
 
 Plateau detection: auto-SIGTERM after K=10 consecutive libFuzzer pulse
 lines with no growth in `cov` or `corp`. Adjustable in the source if
-needed; default works for the seven fuzz targets in this repo.
+needed; default works for the eight fuzz targets in this repo.
 
 The monitor is operator quality-of-life — the harness it drives stays
 fully usable from the CLI (`cargo fuzz run <target>`) for any future
