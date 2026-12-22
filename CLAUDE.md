@@ -439,16 +439,18 @@ re-measurement entries below) whose largest module is
 `sections/value_type_structure.py` at 550, `codec/scanner.py` at 497 (479
 until #615's `Rule62` enum, three lines under the threshold),
 `sections/nesting_depth.py` at 492 and `sections/manifest_canonicality_cause.py`
-at 491 (all re-measured at #615) — **two** past the
+at 492 (all re-measured at #624, whose MCC docstring line took
+`manifest_canonicality_cause.py` 491 -> 492) — **two** past the
 500-line split threshold (#683). That count was three at the #689
 merge-base, two after #641/#691 shrank `sections/nesting_depth.py` 30 net
 lines (522 -> 492) while deleting the now-callerless
 `reject_excessive_nesting` and its content-blind entry-point machinery, three
 again after #723 grew `codec/manifest_decode.py` 498 -> 501, and two since
 #725 split its shape checks out to `codec/manifest_shape.py` (154), taking it
-501 -> 371 and out of the top six. `nesting_depth.py` leads
-`manifest_canonicality_cause.py` by one line (a near-tie, not the five-line
-gap the paragraph below still narrates as current). **This is the THIRD
+501 -> 371 and out of the top six. `nesting_depth.py` and
+`manifest_canonicality_cause.py` are an exact TIE at 492 since #624 (it led
+by one line before; not the five-line gap the paragraph below still
+narrates as current). **This is the THIRD
 consecutive slice in which a review round moved these numbers after the
 docs commit measured them**, which is what the rest of this paragraph is
 about; the PR #689 review grew
@@ -523,17 +525,19 @@ then the PR #720 review moved its class tables out to the new
 the six, and `scanner.py` back in; then #725 split
 `codec/manifest_decode.py` 501 -> 371, taking it out of the six and
 `sections/required_key_determinism.py` back in; then #615 grew
-`codec/scanner.py` 479 -> 497, from fifth to third):
+`codec/scanner.py` 479 -> 497, from fifth to third; then #624 grew
+`manifest_canonicality_cause.py` 491 -> 492, tying fourth):
 850 `value_type_discipline.py`, 550 `value_type_structure.py`,
 497 `codec/scanner.py`, 492 `sections/nesting_depth.py`,
-491 `sections/manifest_canonicality_cause.py`,
+492 `sections/manifest_canonicality_cause.py`,
 390 `sections/required_key_determinism.py` — TWO past the 500-line threshold
 (`codec/manifest_decode.py` was a third at 501 from #723 until #725). The
 concrete effect of #641/#691 on the ranking: `nesting_depth.py` fell out of
 the "past the 500-line threshold" set entirely (522 -> 492, now under 500)
 and dropped from second place to a near-tie against
 `manifest_canonicality_cause.py` (492 vs 491, one line apart, where it
-previously led by 31) — fourth/fifth then, third/fourth from #725, fourth/fifth again since #615.
+previously led by 31) — fourth/fifth then, third/fourth from #725, fourth/fifth again since #615,
+and tied for fourth since #624 (492 each).
 `codec/card.py` (135 -> 281, +146 net) and `codec/well_formed.py` (212 ->
 199, -13 net) also changed substantially but neither was ever in the top six
 and neither entered it.
