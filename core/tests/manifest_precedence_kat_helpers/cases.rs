@@ -25,7 +25,7 @@ pub enum Level {
     /// The top-level manifest map, repeating `manifest_version`.
     ///
     /// The same parser as [`Level::Top`], and a separate level only
-    /// because [`Shape::BadVersion`] needs a key carrying a version
+    /// because [`PlantedShape::BadVersion`] needs a key carrying a version
     /// check. See that shape for why the corpus owes this one a row.
     TopVersion,
     /// The `kdf_params` map.
@@ -67,7 +67,7 @@ impl Level {
     /// The key this level repeats.
     ///
     /// Each is §4.2-REQUIRED in its own map and has a declared type a
-    /// text string violates, so [`Shape::WrongType`]'s second copy is
+    /// text string violates, so [`PlantedShape::WrongType`]'s second copy is
     /// genuinely malformed for it rather than merely unusual.
     pub fn key(self) -> &'static str {
         match self {
@@ -129,6 +129,9 @@ impl Level {
 
 /// What the repeated key's SECOND copy contains.
 ///
+/// The accept control is not a shape: it plants nothing, so it is
+/// [`Case::Control`] and carries no level at all (#637).
+///
 /// **There is deliberately no shape breaking §6.2 rules 1, 2 or 3**, and
 /// re-adding one would make this corpus reject a CONFORMANT reader. §4.2
 /// fixes the order of rule 4 and of the repeated-key rule, and declares
@@ -146,12 +149,7 @@ impl Level {
 /// whose only fault is a rule-2 or rule-3 violation. That is a sharper
 /// pin than the row was, and it claims nothing of anyone else's reader.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Shape {
-    /// A body with no repeat at all -- the corpus's accept control.
-    ///
-    /// Without it every row rejects, and a reader that rejected
-    /// everything unconditionally would score a perfect result.
-    Control,
+pub enum PlantedShape {
     /// A second copy that is a VALID value for the key.
     ///
     /// The base case the other three are measured against: it breaks only
@@ -176,10 +174,11 @@ pub enum Shape {
     /// two agreed across the two implementations only BY CONSTRUCTION,
     /// which is the state this corpus exists to replace.
     ///
-    /// **Level-restricted**, like [`Shape::BadVersion`]: it needs a key
-    /// whose declared width is narrower than CBOR's, which among the keys
-    /// this corpus repeats is `kdf_params.iterations` (`u32`) alone.
+    /// **Level-restricted**, like [`PlantedShape::BadVersion`]: it needs a
+    /// key whose declared width is narrower than CBOR's, which among the
+    /// keys this corpus repeats is `kdf_params.iterations` (`u32`) alone.
     /// `counter` is a `u64`, and the uuid keys are byte strings.
+    /// [`Planted::new`] refuses it anywhere else.
     OutOfRange,
     /// A second copy that is a well-typed, in-range `u8` carrying a
     /// version this client does not speak.
@@ -189,7 +188,8 @@ pub enum Shape {
     /// is the only key with a version check, and #587 had just made the
     /// writer half of that check normative -- so the one field whose value
     /// check landed in the immediately preceding slice had no precedence
-    /// row at all.
+    /// row at all. **Level-restricted**: [`Planted::new`] refuses it at any
+    /// level but [`Level::TopVersion`].
     BadVersion,
     /// A second copy that is a CBOR float.
     ///
@@ -197,31 +197,105 @@ pub enum Shape {
     /// because it is enforced by a walk of the whole body that completes
     /// before any key is interpreted.
     Float,
-    /// A second copy that is a CBOR tag. The rule-4 twin of [`Shape::Float`].
+    /// A second copy that is a CBOR tag. The rule-4 twin of
+    /// [`PlantedShape::Float`].
     ///
     /// Both shapes exist because §6.2 rule 4 forbids two different
     /// things, and a reader that walked for floats but not tags would be
-    /// conformant against a corpus carrying only [`Shape::Float`]. They
-    /// share one [`Expect`] word -- see its doc for why the DISTINCTION
-    /// is carried by the label and the bytes rather than by the column.
+    /// conformant against a corpus carrying only [`PlantedShape::Float`].
+    /// They share one [`Expect`] word -- see its doc for why the
+    /// DISTINCTION is carried by the label and the bytes rather than by
+    /// the column.
     Tag,
 }
 
-impl Shape {
-    /// The four shapes that plant a repeat. [`Shape::Control`] is not
-    /// among them and is added once, outside the level product.
-    pub const PLANTED: [Shape; 4] = [Shape::WellTyped, Shape::WrongType, Shape::Float, Shape::Tag];
+impl PlantedShape {
+    /// Every shape, level-restricted or not.
+    pub const ALL: [PlantedShape; 6] = [
+        PlantedShape::WellTyped,
+        PlantedShape::WrongType,
+        PlantedShape::OutOfRange,
+        PlantedShape::BadVersion,
+        PlantedShape::Float,
+        PlantedShape::Tag,
+    ];
+
+    /// The four shapes every level admits: the ones [`all_cases`] crosses
+    /// with [`Level::ALL`].
+    pub const ANY_LEVEL: [PlantedShape; 4] = [
+        PlantedShape::WellTyped,
+        PlantedShape::WrongType,
+        PlantedShape::Float,
+        PlantedShape::Tag,
+    ];
 
     pub fn label(self) -> &'static str {
         match self {
-            Shape::Control => "control",
-            Shape::WellTyped => "well_typed",
-            Shape::WrongType => "wrong_type",
-            Shape::OutOfRange => "out_of_range",
-            Shape::BadVersion => "bad_version",
-            Shape::Float => "float",
-            Shape::Tag => "tag",
+            PlantedShape::WellTyped => "well_typed",
+            PlantedShape::WrongType => "wrong_type",
+            PlantedShape::OutOfRange => "out_of_range",
+            PlantedShape::BadVersion => "bad_version",
+            PlantedShape::Float => "float",
+            PlantedShape::Tag => "tag",
         }
+    }
+
+    /// The one level a level-restricted shape may be planted at, or `None`
+    /// for a shape every level admits. This is the declaration
+    /// [`Planted::new`] enforces. [`PlantedShape::ANY_LEVEL`] is its
+    /// hand-written complement, and the entry file's
+    /// `a_level_restricted_shape_is_refused_everywhere_but_its_own_level`
+    /// restates it on purpose, as an independent second declaration.
+    pub fn required_level(self) -> Option<Level> {
+        match self {
+            PlantedShape::OutOfRange => Some(Level::KdfParams),
+            PlantedShape::BadVersion => Some(Level::TopVersion),
+            PlantedShape::WellTyped
+            | PlantedShape::WrongType
+            | PlantedShape::Float
+            | PlantedShape::Tag => None,
+        }
+    }
+
+    /// The rule §4.2 requires for a row planting this shape.
+    pub fn expect(self) -> Expect {
+        match self {
+            PlantedShape::WellTyped
+            | PlantedShape::WrongType
+            | PlantedShape::OutOfRange
+            | PlantedShape::BadVersion => Expect::DuplicateKey,
+            PlantedShape::Float | PlantedShape::Tag => Expect::Rule4,
+        }
+    }
+}
+
+/// A repeat planted at one level with one second-copy shape.
+///
+/// The fields are PRIVATE, so [`Planted::new`] is the only constructor and
+/// a level-restricted shape at the wrong level is unconstructible outside
+/// this module (#637). As a pair of `pub` fields it was representable, and
+/// only `all_cases()` declined to build it.
+#[derive(Clone, Copy, Debug)]
+pub struct Planted {
+    level: Level,
+    shape: PlantedShape,
+}
+
+impl Planted {
+    /// `None` when `shape` is level-restricted to some other level.
+    pub fn new(level: Level, shape: PlantedShape) -> Option<Planted> {
+        match shape.required_level() {
+            Some(only) if only != level => None,
+            _ => Some(Planted { level, shape }),
+        }
+    }
+
+    pub fn level(self) -> Level {
+        self.level
+    }
+
+    pub fn shape(self) -> PlantedShape {
+        self.shape
     }
 }
 
@@ -279,20 +353,28 @@ impl Expect {
 }
 
 /// One corpus row.
+///
+/// The accept control is its own variant rather than a shape, so it carries
+/// no level that could be ignored (#637).
 #[derive(Clone, Copy, Debug)]
-pub struct Case {
-    pub level: Level,
-    pub shape: Shape,
+pub enum Case {
+    /// A body with no repeat at all -- the corpus's accept control.
+    ///
+    /// Without it every row rejects, and a reader that rejected
+    /// everything unconditionally would score a perfect result.
+    Control,
+    /// A body with one repeated key planted.
+    Planted(Planted),
 }
 
 impl Case {
-    /// `<level>__<shape>`, DERIVED from the two fields rather than
-    /// written out, so a row whose label disagrees with what it plants is
+    /// `<level>__<shape>`, DERIVED from the plant rather than written
+    /// out, so a row whose label disagrees with what it plants is
     /// unconstructible (#613's `Mutation::ReverseArray` lesson).
     pub fn label(&self) -> String {
-        match self.shape {
-            Shape::Control => "control__no_repeat".to_string(),
-            _ => format!("{}__{}", self.level.label(), self.shape.label()),
+        match self {
+            Case::Control => "control__no_repeat".to_string(),
+            Case::Planted(p) => format!("{}__{}", p.level.label(), p.shape.label()),
         }
     }
 
@@ -301,21 +383,24 @@ impl Case {
     /// Derived from the level, so a row cannot claim a key its plant did
     /// not touch.
     pub fn field(&self) -> Option<&'static str> {
-        match self.expect() {
-            Expect::DuplicateKey => Some(self.level.key()),
-            _ => None,
-        }
+        self.reported_level().map(Level::key)
     }
 
     /// The rule §4.2 requires for this row -- derived from the shape, not
     /// stored, so the two cannot disagree.
     pub fn expect(&self) -> Expect {
-        match self.shape {
-            Shape::Control => Expect::Accept,
-            Shape::WellTyped | Shape::WrongType | Shape::OutOfRange | Shape::BadVersion => {
-                Expect::DuplicateKey
-            }
-            Shape::Float | Shape::Tag => Expect::Rule4,
+        match self {
+            Case::Control => Expect::Accept,
+            Case::Planted(p) => p.shape.expect(),
+        }
+    }
+
+    /// The level whose repeat this row reports, or `None` where it reports
+    /// none (the control, and the rule-4 rows whose walk outranks it).
+    fn reported_level(&self) -> Option<Level> {
+        match self {
+            Case::Planted(p) if p.shape.expect() == Expect::DuplicateKey => Some(p.level),
+            _ => None,
         }
     }
 
@@ -334,35 +419,29 @@ impl Case {
     ///
     /// [`PlantedBody::dup_index`]: super::build::PlantedBody::dup_index
     pub fn map_label(&self) -> Option<&'static str> {
-        match self.expect() {
-            Expect::DuplicateKey => Some(self.level.map_label()),
-            _ => None,
-        }
+        self.reported_level().map(Level::map_label)
     }
 }
 
-/// The whole corpus: one accept control, every (level, planted shape)
-/// pair, then the two level-restricted shapes.
+/// The whole corpus: one accept control, every (level, any-level shape)
+/// pair, then the two level-restricted shapes at their one level each.
 pub fn all_cases() -> Vec<Case> {
-    let mut out = vec![Case {
-        level: Level::Top,
-        shape: Shape::Control,
-    }];
+    let planted = |level, shape| {
+        Case::Planted(
+            Planted::new(level, shape)
+                .unwrap_or_else(|| panic!("{shape:?} cannot be planted at {level:?}")),
+        )
+    };
+    let mut out = vec![Case::Control];
     for level in Level::ALL {
-        for shape in Shape::PLANTED {
-            out.push(Case { level, shape });
+        for shape in PlantedShape::ANY_LEVEL {
+            out.push(planted(level, shape));
         }
     }
     // Outside the product because each needs a key the other levels do
     // not have: a width-narrowed integer, and the one field carrying a
     // version check. See the two shapes' own docs.
-    out.push(Case {
-        level: Level::KdfParams,
-        shape: Shape::OutOfRange,
-    });
-    out.push(Case {
-        level: Level::TopVersion,
-        shape: Shape::BadVersion,
-    });
+    out.push(planted(Level::KdfParams, PlantedShape::OutOfRange));
+    out.push(planted(Level::TopVersion, PlantedShape::BadVersion));
     out
 }
