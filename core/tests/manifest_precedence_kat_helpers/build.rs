@@ -15,13 +15,15 @@ use secretary_core::vault::manifest::{
     encode_manifest, BlockEntry, KdfParamsRef, Manifest, TrashEntry, VectorClockEntry,
 };
 
-use super::cases::{Case, Level, Shape};
+use super::cases::{Case, Level, Planted, PlantedShape};
 
-/// A body with one repeated key planted, and the ordinal of the repeat.
+/// A row's body, and the ordinal of the repeat planted in it.
 pub struct PlantedBody {
     pub bytes: Vec<u8>,
     /// The repeat's position within its own map, as the Rust decoder's
-    /// `enumerate()` reports it. `None` for the accept control.
+    /// `enumerate()` reports it. `None` exactly for [`Case::Control`],
+    /// which plants nothing; the planted path itself yields a plain
+    /// `usize` ([`plant`]), and this `Option` is the fixture column's shape.
     ///
     /// DERIVED from the plant -- the index the surgery inserted at --
     /// never read back from the decoder. A generator that recorded the
@@ -115,27 +117,26 @@ pub fn baseline_bytes() -> Vec<u8> {
 /// Every value here is well-FORMED CBOR. What varies is whether it is
 /// valid for the key it is planted under, and §4.2 requires the repeat to
 /// be reported without that ever being determined.
-fn second_copy(shape: Shape, original: &Value) -> Value {
+fn second_copy(shape: PlantedShape, original: &Value) -> Value {
     match shape {
         // Clones the value already under the key, so the row breaks §6.2
         // rule 5 and nothing else. The base case the others are measured
         // against.
-        Shape::WellTyped => original.clone(),
+        PlantedShape::WellTyped => original.clone(),
         // Wrong for every key this corpus repeats: each is a byte string
         // or an unsigned integer.
-        Shape::WrongType => Value::Text("not the type this key requires".into()),
+        PlantedShape::WrongType => Value::Text("not the type this key requires".into()),
         // Right type, too wide for the key's declared `u32`. Only planted
-        // under `kdf_params.iterations`; see `Shape::OutOfRange`.
-        Shape::OutOfRange => Value::Integer((1u64 << 40).into()),
+        // under `kdf_params.iterations`; see `PlantedShape::OutOfRange`.
+        PlantedShape::OutOfRange => Value::Integer((1u64 << 40).into()),
         // A well-typed, in-range `u8` naming a manifest version v1 does
         // not speak. Only planted under `manifest_version`.
-        Shape::BadVersion => Value::Integer(7u64.into()),
-        Shape::Float => Value::Float(3.5),
+        PlantedShape::BadVersion => Value::Integer(7u64.into()),
+        PlantedShape::Float => Value::Float(3.5),
         // Tag 1 (RFC 8949 epoch time) over an integer: a well-formed tag,
         // so the body is rejected for BEING tagged, not for being
         // malformed.
-        Shape::Tag => Value::Tag(1, Box::new(Value::Integer(1_700_000_000u64.into()))),
-        Shape::Control => unreachable!("the control plants nothing"),
+        PlantedShape::Tag => Value::Tag(1, Box::new(Value::Integer(1_700_000_000u64.into()))),
     }
 }
 
@@ -191,30 +192,35 @@ fn array_elem_mut(v: &mut Value, index: usize) -> &mut Value {
     }
 }
 
-/// Build one row's bytes.
+/// Plant one repeat into `root`, returning the ordinal it was inserted at.
 ///
 /// The repeat is inserted IMMEDIATELY AFTER the key it repeats, so the
 /// entry list stays non-decreasing and the row's only planted faults are
 /// the repeat and whatever the second copy carries. Appending at the end
 /// would additionally break §6.2 rule 1 (map-key order) and muddy what
 /// the row is evidence for.
+fn plant(root: &mut Value, planted: Planted) -> usize {
+    let level = planted.level();
+    let key = level.key();
+    let entries = target_map(root, level);
+    let at = entries
+        .iter()
+        .position(|(k, _)| k.as_text() == Some(key))
+        .unwrap_or_else(|| panic!("no key {key:?} to repeat in {level:?}"));
+    let copy = second_copy(planted.shape(), &entries[at].1);
+    entries.insert(at + 1, (Value::Text(key.into()), copy));
+    at + 1
+}
+
+/// Build one row's bytes: the untouched baseline for the control, the
+/// baseline with one repeat [`plant`]ed for every other row.
 pub fn body_for(case: &Case) -> PlantedBody {
     let baseline = baseline_bytes();
     let mut root: Value = ciborium::de::from_reader(&baseline[..]).expect("parse baseline");
 
-    let dup_index = match case.shape {
-        Shape::Control => None,
-        shape => {
-            let key = case.level.key();
-            let entries = target_map(&mut root, case.level);
-            let at = entries
-                .iter()
-                .position(|(k, _)| k.as_text() == Some(key))
-                .unwrap_or_else(|| panic!("no key {key:?} to repeat in {:?}", case.level));
-            let copy = second_copy(shape, &entries[at].1);
-            entries.insert(at + 1, (Value::Text(key.into()), copy));
-            Some(at + 1)
-        }
+    let dup_index = match case {
+        Case::Control => None,
+        Case::Planted(planted) => Some(plant(&mut root, *planted)),
     };
 
     let mut bytes = Vec::new();

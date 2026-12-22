@@ -27,7 +27,7 @@
 //!
 //! **So this corpus carries no row pairing a repeat with a rule 1-3
 //! violation**, and adding one would make it reject a conformant reader.
-//! An earlier revision did carry one; see `Shape`'s doc for what replaced
+//! An earlier revision did carry one; see `PlantedShape`'s doc for what replaced
 //! it and why a local assertion pins that property better than a
 //! cross-language row could.
 //!
@@ -55,7 +55,7 @@ use secretary_core::vault::manifest::decode_manifest;
 
 use manifest_precedence_kat_helpers::assert::assert_precedence;
 use manifest_precedence_kat_helpers::build::body_for;
-use manifest_precedence_kat_helpers::cases::{all_cases, Expect, Level, Shape};
+use manifest_precedence_kat_helpers::cases::{all_cases, Expect, Level, Planted, PlantedShape};
 use manifest_precedence_kat_helpers::fixture_path;
 
 /// The committed fixture, as a list of rows.
@@ -237,6 +237,34 @@ fn both_array_ends_are_planted() {
     );
 }
 
+/// A level-restricted shape is refused at every level but its own, and every
+/// other (level, shape) pair is admitted.
+///
+/// `Planted::new` is the only way to build a planted row (its fields are
+/// private to `cases`), so this is what keeps `kdf_params.iterations`'s range
+/// check and `manifest_version`'s version check from being planted under a key
+/// that has neither (#637). The restriction used to live only in
+/// `all_cases()` and two doc comments.
+#[test]
+fn a_level_restricted_shape_is_refused_everywhere_but_its_own_level() {
+    for level in Level::ALL {
+        for shape in PlantedShape::ALL {
+            let admitted = Planted::new(level, shape).is_some();
+            let want = match shape {
+                PlantedShape::OutOfRange => level == Level::KdfParams,
+                PlantedShape::BadVersion => level == Level::TopVersion,
+                _ => true,
+            };
+            assert_eq!(
+                admitted,
+                want,
+                "Planted::new({level:?}, {shape:?}) must be {}",
+                if want { "admitted" } else { "refused" }
+            );
+        }
+    }
+}
+
 /// No two levels share BOTH the map they name and the key they repeat.
 ///
 /// Neither column identifies a level alone -- `block` and `trash` repeat the
@@ -268,7 +296,7 @@ fn the_corpus_covers_every_level_and_every_planted_shape() {
     let labels: Vec<&str> = rows.iter().filter_map(|r| r["label"].as_str()).collect();
 
     for level in Level::ALL {
-        for shape in Shape::PLANTED {
+        for shape in PlantedShape::ANY_LEVEL {
             let want = format!("{}__{}", level.label(), shape.label());
             assert!(
                 labels.contains(&want.as_str()),
@@ -283,7 +311,7 @@ fn the_corpus_covers_every_level_and_every_planted_shape() {
          a perfect result"
     );
     // Outside the product on purpose (each needs a key the other levels
-    // lack), so `Shape::PLANTED` above does not require them and nothing
+    // lack), so `PlantedShape::ANY_LEVEL` above does not require them and nothing
     // else would notice one going missing.
     for want in ["kdf_params__out_of_range", "top_version__bad_version"] {
         assert!(
