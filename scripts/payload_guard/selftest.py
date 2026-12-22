@@ -705,11 +705,12 @@ def scan_wrapper_control(
     Both the value and the direction of that mutation are the reverse of
     what this paragraph said before the flag was retired.
 
-    `allow_field_access=True` overrides that read for ONE control (#508):
-    with the production flag off, `WP1`/`WP3` denied at the flag and shape
-    5's final-segment and single-hop tests were pinned by nothing. They run
-    with the override, and `WN6` proves it reaches E3. `None` (the default)
-    reads the roots, which is what every other control does.
+    A non-`None` `allow_field_access` overrides that read, for the shape-5
+    controls `WP1`/`WP3`/`WN6` only (#508): with the production flag off,
+    `WP1`/`WP3` denied at the flag and shape 5's final-segment and
+    single-hop tests were pinned by nothing. They run with the override,
+    and `WN6` proves it reaches E3. `None` (the default) reads the roots,
+    which is what every other control does.
 
     Rule E5's `detail_module_rel` is read the same way, off ONE wrapper root
     (`_WRAPPER_DETAIL_MODULE_REL_FOR_SELFTEST`) — see that constant's

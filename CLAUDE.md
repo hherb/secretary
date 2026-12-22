@@ -2923,9 +2923,9 @@ landed in #500, its **structural half stays open** and must not be written
 as closed —
 **#501** (ffi-py's pytest suite never runs in CI), **#502**
 (`desktop/src-tauri` builds its own `AppError { detail: String }` outside
-every scan root), **#509** (`E3` arm 3 accepts a bare `String` token on the wrapper roots),
-**#510** (`Path.rglob` does not recurse symlinked directories — invisible to
-EVERY rule), **#512** (a renaming import
+every scan root), **#509** (`E3` arm 3 accepts a bare `String` token on
+the wrapper roots), **#510** (`Path.rglob` does not recurse symlinked
+directories — invisible to EVERY rule), **#512** (a renaming import
 defeats the `Detail` newtype's E2 credit — the guarantee is per declaration,
 not per root; covers the `GatedDetail` trait twin as one root cause),
 **#516** (`--self-test`'s five BP57 wiring probes write `.rs` files into the

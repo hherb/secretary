@@ -1125,8 +1125,10 @@ def initializer_is_gated(
         ):
             return True
     # (5) a SINGLE-HOP field access ending in the gated name — the DTO
-    #     pass-through (#486). UNREACHABLE TODAY: `allow_field_access` is
-    #     False on EVERY root (#497/#500), so this arm never runs; both
+    #     pass-through (#486). UNREACHABLE IN THE REAL SCAN:
+    #     `allow_field_access` is False on EVERY root (#497/#500); only the
+    #     self-test drives this arm, with the flag forced on
+    #     (`WP1`/`WP3`/`WN6`, #508). Both
     #     `WP7` (wrapper) and `BP43` (bridge) pin the expression
     #     `E::V { uuid_hex: a.uuid_hex }` DENYING, on their own root, with
     #     no acceptance anywhere to contrast against. Everything below
