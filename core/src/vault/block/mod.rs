@@ -215,9 +215,11 @@ pub struct BlockPlaintext {
     /// order (the §6.3 schema models `records` as an ordered array).
     pub records: Vec<Record>,
     /// Forward-compat: top-level CBOR keys not recognised by this version
-    /// are preserved verbatim and re-emitted unchanged (§6.3.2). Stored
-    /// in a [`BTreeMap`] for deterministic iteration; the canonical-CBOR
-    /// sort decides the wire order.
+    /// are preserved as parsed values and re-emitted unchanged (§6.3.2):
+    /// structure, entry order and repeated keys survive, while an
+    /// encoding-level departure inside a subtree is rejected on decode.
+    /// Stored in a [`BTreeMap`] for deterministic iteration; the
+    /// canonical-CBOR sort decides the wire order.
     pub unknown: BTreeMap<String, UnknownValue>,
 }
 

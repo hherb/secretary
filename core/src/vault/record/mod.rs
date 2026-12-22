@@ -264,8 +264,9 @@ pub struct RecordField {
     /// Unknown field-level keys, preserved as parsed values per §6.3.2
     /// forward compatibility. A v1 client that receives a v2 field with
     /// extra per-field keys round-trips them bit-identically, provided the
-    /// v2 subtree was itself canonical: an encoding-level departure inside
-    /// it is rejected on decode (see the module doc).
+    /// v2 subtree uses definite lengths and shortest-form heads: such an
+    /// encoding-level departure inside it is rejected on decode, while key
+    /// order and repeated keys there survive (see the module doc).
     ///
     /// Stored in a [`BTreeMap`] keyed by the unknown key's text so the
     /// re-encode path produces a deterministic ordering before the
@@ -347,7 +348,7 @@ pub struct Record {
     pub tombstoned_at_ms: u64,
     /// Unknown record-level keys, preserved as parsed values per §6.3.2
     /// forward compatibility. See [`RecordField::unknown`] for the storage
-    /// rationale and the canonical-input proviso.
+    /// rationale and the encoding proviso.
     pub unknown: BTreeMap<String, UnknownValue>,
 }
 

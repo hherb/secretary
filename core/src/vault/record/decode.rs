@@ -204,8 +204,8 @@ fn parse_record_map(map: &[(Value, Value)]) -> Result<Record, RecordError> {
             _ => {
                 // Forward-compat: any other key is preserved as its parsed
                 // value (not its input bytes; the module doc's "Forward
-                // compatibility"). The float/tag walker at the top of decode() has
-                // already vetted v's subtree.
+                // compatibility"). The float/tag walker at the top of
+                // decode() has already vetted v's subtree.
                 //
                 // `v.clone()` is a real added copy relative to the
                 // pre-#547 owning path, which moved `v` straight into the

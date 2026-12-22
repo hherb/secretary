@@ -42,7 +42,8 @@ pub struct BlockEntry {
     pub suite_id: u16,
     pub created_at_ms: u64,
     pub last_mod_ms: u64,
-    /// Forward-compat unknown keys preserved verbatim per the §6.3.2
+    /// Forward-compat unknown keys, preserved as parsed values (structure,
+    /// entry order, repeated keys — not input bytes) per the §6.3.2
     /// pattern, applied here at the manifest layer.
     pub unknown: BTreeMap<String, UnknownValue>,
 }
@@ -69,7 +70,8 @@ pub struct TrashEntry {
     /// Additive optional field (§6.3.2 forward-compat), same shape as
     /// `fingerprint`; absent key decodes to `None` and re-encodes to absent.
     pub purged_at_ms: Option<u64>,
-    /// Forward-compat unknown keys preserved verbatim per the §6.3.2 pattern.
+    /// Forward-compat unknown keys, preserved as parsed values per the
+    /// §6.3.2 pattern (see [`BlockEntry::unknown`]).
     pub unknown: BTreeMap<String, UnknownValue>,
 }
 
@@ -103,6 +105,9 @@ pub struct Manifest {
     /// KDF params duplicated from `vault.toml` so the manifest signature
     /// attests to them.
     pub kdf_params: KdfParamsRef,
-    /// Forward-compat unknown top-level keys, preserved verbatim.
+    /// Forward-compat unknown top-level keys, preserved as parsed values
+    /// (see [`BlockEntry::unknown`]). An indefinite-length or
+    /// non-shortest-form item inside one fails the §4.3 step-4 re-encode, so
+    /// the whole manifest is rejected.
     pub unknown: BTreeMap<String, UnknownValue>,
 }
