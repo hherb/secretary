@@ -241,6 +241,14 @@ fn encode_value(v: &Value) -> Vec<u8> {
 /// generator and by `array_sort_disciplines_are_enforced_and_not_vacuous`,
 /// so the bytes the fixture-independent test exercises cannot drift from
 /// the bytes the `arraysort__*` rows commit.
+///
+/// **Manifest body surgery is duplicated across corpora, deliberately.**
+/// `core/src/vault/manifest/test_support/surgery.rs` serves the manifest
+/// module's unit tests, and `manifest_uniqueness_kat_helpers/surgery.rs`
+/// and `manifest_precedence_kat_helpers/build.rs` carry their own. An
+/// integration test sees only `secretary_core`'s public API and cannot
+/// reach a `#[cfg(test)]` module, and promoting test-only surgery onto
+/// the shipped surface is the worse trade (#612).
 pub fn reverse_array(body: &[u8], array: SortedArray) -> Vec<u8> {
     let mut v: Value = ciborium::de::from_reader(body).expect("parse body");
     let (outer, inner) = array.path();

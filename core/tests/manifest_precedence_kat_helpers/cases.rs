@@ -228,10 +228,11 @@ impl Shape {
 /// What §4.2 requires a conformant reader to report for a row.
 ///
 /// A closed enum rather than a `bool` plus two `Option`s, for the reason
-/// #608's review gave `manifest_uniqueness_kat.rs`'s `Verdict`: the
-/// looser shape makes "rejected, but the table says nothing about how"
-/// representable, and that degrades silently to "rejected somehow" --
-/// the vacuity #599 removed from this corpus family once already.
+/// #608's review gave `manifest_uniqueness_kat_helpers/cases.rs`'s
+/// `Verdict`: the looser shape makes "rejected, but the table says
+/// nothing about how" representable, and that degrades silently to
+/// "rejected somehow" -- the vacuity #599 removed from this corpus family
+/// once already.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Expect {
     /// The body decodes.
