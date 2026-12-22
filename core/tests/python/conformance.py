@@ -84,7 +84,8 @@ Exit codes:
   1  any section failed; one `FAIL: <reason>` line per failed section is
      written to stderr.
   2  a fixture file was missing or malformed; one-line `MISSING: <which>`
-     written to stderr.
+     written to stderr. Also argparse's usage error: an unrecognised flag
+     exits 2 before any section runs (#660).
   3  `--diff-replay` only: the replay harness itself failed (as distinct
      from the input being rejected, which is a verdict and exits 0).
 
@@ -114,13 +115,14 @@ def main() -> int:
         help="differential replay mode for a whole corpus: answer one JSON request "
              "per stdin line with one JSON verdict per stdout line, until EOF",
     )
-    args, _ = parser.parse_known_args()
+    # Strict (#660): an unrecognised flag exits 2 with a usage message. Under
+    # `parse_known_args` it was ignored and fell through to the full run, so a
+    # misspelt mode exited 0 with `PASS` -- and Section DRS, which spawns this
+    # file, would have spawned itself recursively (its env guard kept that one
+    # level deep). Section DRS check 3 pins it.
+    args = parser.parse_args()
     if args.diff_replay_serve:
-        # Same lazy import, for the same reason as `--diff-replay` below. This
-        # branch must come BEFORE the full-run fallthrough: `parse_known_args`
-        # ignores an unrecognised flag, so a spelling this parser did not know
-        # would run every section -- including Section DRS, which spawns this
-        # very mode, recursively (DRS guards that; the fall-through is #660).
+        # Same lazy import, for the same reason as `--diff-replay` below.
         from conformance_lib.diff_replay import run_diff_replay_serve
 
         return run_diff_replay_serve()

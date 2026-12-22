@@ -16,7 +16,7 @@ module holds such state today (audited: no `lru_cache`, no `global`, no
 module-level mutable container reachable from `diff_replay`), but "today" is a
 property of the call sites, so the equivalence is checked rather than assumed.
 
-Two checks:
+Three checks:
 
   1. PROTOCOL, in-process. One response per request, in request order, each
      echoing its request's `path`; a malformed request is answered with
@@ -34,6 +34,8 @@ Two checks:
      `error` verdicts are what a broken `replay_bytes` produces in both modes.
      Every target, and each of the two committed roots, must contribute at
      least one input, so an empty discovery -- or a lost root -- cannot pass.
+  3. UNKNOWN FLAG (#660). A misspelt mode exits 2 with a usage message and
+     runs no section, instead of falling through to the full verifier.
 
 LIMIT. Check 2 replays the COMMITTED inputs only -- the ones CI has. A verdict
 that depends on interpreter state could in principle surface only on some
@@ -65,14 +67,16 @@ _ENTRYPOINT = Path(__file__).resolve().parents[2] / "conformance.py"
 # Generous per spawn: the single-shot side starts a fresh interpreter per input.
 _SUBPROCESS_TIMEOUT_SECONDS = 120
 
-# Set in every process this section spawns. `conformance.py` parses with
-# `parse_known_args`, so if `--diff-replay-serve` ever stopped being recognised
-# the child would silently run the FULL verifier -- this section included,
-# which would spawn again, without bound, each level waiting on the next. A
-# process that finds this variable set refuses to spawn, so that failure is
-# one level deep and reads as a FAIL rather than as a hang. The fall-through
-# itself, for every other caller, is #660.
+# Set in every process this section spawns. Until #660 `conformance.py` parsed
+# with `parse_known_args`, so a mode it did not recognise ran the FULL verifier
+# -- this section included, which would spawn again, without bound, each level
+# waiting on the next. It now exits 2 on an unknown flag (check 3), and this
+# guard stays as defence in depth: a process that finds the variable set
+# refuses to spawn, so any regression is one level deep and reads as a FAIL
+# rather than as a hang.
 NESTED_ENV = "CONFORMANCE_DRS_SPAWNED"
+# Deliberately a near-miss of a real mode: the typo the issue describes.
+UNKNOWN_FLAG = "--diff-replay-srve"
 
 
 def committed_roots() -> tuple[Path, ...]:
@@ -238,11 +242,32 @@ def _decoded_issues(single: subprocess.CompletedProcess, want: dict, got: dict) 
     return issues
 
 
+def _unknown_flag_issues() -> list[str]:
+    """An unrecognised flag is a usage error, not a full run (#660).
+
+    Under `parse_known_args` a misspelt mode was ignored and the entrypoint
+    fell through to every section, exiting 0 with `PASS`. It must now exit 2
+    with argparse's usage message before any section prints a banner.
+    """
+    try:
+        result = _run([UNKNOWN_FLAG])
+    except (OSError, subprocess.SubprocessError) as e:
+        return [f"{UNKNOWN_FLAG} could not run: {e}"]
+    issues = []
+    if result.returncode != 2:
+        issues.append(f"{UNKNOWN_FLAG} exited {result.returncode}, want 2 (usage error)")
+    if result.stdout:
+        issues.append(f"{UNKNOWN_FLAG} ran sections: stdout began {result.stdout[:80]!r}")
+    if "unrecognized arguments" not in result.stderr:
+        issues.append(f"{UNKNOWN_FLAG} did not name the flag as unrecognised: {result.stderr.strip()!r}")
+    return issues
+
+
 def section_diff_replay_serve() -> tuple[bool, list[str]]:
     if os.environ.get(NESTED_ENV):
         return False, [
             f"FAIL refusing to spawn: {NESTED_ENV} is set, so this verifier was itself "
-            "started by Section DRS -- the mode it asked for was not recognised"
+            "started by Section DRS and fell through to the full run"
         ]
     lines: list[str] = []
     protocol = _protocol_issues()
@@ -261,4 +286,11 @@ def section_diff_replay_serve() -> tuple[bool, list[str]]:
         if not equivalence else f"FAIL equivalence ({len(equivalence)} issue(s))"
     )
     lines.extend(f"  {issue}" for issue in equivalence)
-    return not (protocol or equivalence), lines
+
+    unknown = _unknown_flag_issues()
+    lines.append(
+        f"PASS {UNKNOWN_FLAG} is a usage error (exit 2, no section ran)"
+        if not unknown else f"FAIL unknown flag ({len(unknown)} issue(s))"
+    )
+    lines.extend(f"  {issue}" for issue in unknown)
+    return not (protocol or equivalence or unknown), lines
