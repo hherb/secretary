@@ -245,6 +245,55 @@ fn parse_rejects_a_wrong_size_on_every_rewritten_extraction_site() {
 }
 
 #[test]
+fn a_non_byte_string_value_names_its_field_on_every_byte_string_site() {
+    // #552: these sites used to report `Malformed("expected byte string")`
+    // with no field. Every one of the eight is swept, for the reason the
+    // wrong-size sweep above gives: a sibling site carrying the wrong KEY_
+    // constant is invisible unless the reported field is asserted.
+    let sites = [
+        KEY_X25519_SK,
+        KEY_X25519_PK,
+        KEY_ML_KEM_768_SK,
+        KEY_ML_KEM_768_PK,
+        KEY_ED25519_SK,
+        KEY_ED25519_PK,
+        KEY_ML_DSA_65_SK,
+        KEY_ML_DSA_65_PK,
+    ];
+
+    let mut rng = ChaCha20Rng::from_seed([22u8; 32]);
+    let b = generate("Z", 0, &mut rng);
+    let canonical = b.to_canonical_cbor().unwrap();
+
+    for key in sites {
+        let value: Value = ciborium::de::from_reader(canonical.expose()).unwrap();
+        let Value::Map(mut entries) = value else {
+            panic!("bundle is a map")
+        };
+        let mut corrupted = false;
+        for (k, v) in entries.iter_mut() {
+            if matches!(k, Value::Text(s) if s == key) {
+                *v = Value::Text("not bytes".into());
+                corrupted = true;
+            }
+        }
+        assert!(corrupted, "{key} not present in the encoded bundle");
+
+        let mut buf = Vec::new();
+        ciborium::ser::into_writer(&Value::Map(entries), &mut buf).unwrap();
+        let err = IdentityBundle::from_canonical_cbor(&buf)
+            .expect_err("a text value under {key} must be rejected");
+        match err {
+            BundleError::WrongValueType { field, expected } => {
+                assert_eq!(field, key, "wrong field reported for {key}");
+                assert_eq!(expected, "byte string");
+            }
+            other => panic!("expected WrongValueType for {key}, got {other:?}"),
+        }
+    }
+}
+
+#[test]
 fn parse_rejects_wrong_x25519_pk_size() {
     // Build a full-shape valid bundle, then mutate `x25519_pk` to 30
     // bytes. Re-encoding (without the canonical-key sort) is fine here
