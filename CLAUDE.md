@@ -2953,9 +2953,9 @@ directory deeper), and an unreadable or non-UTF-8
 `Cargo.toml` is now a `DENIED:` line rather than a traceback. **#514** is
 closed **in code**: the placement guard's discovery denies a directory
 symlink no scan root reaches, and a directory it cannot list, where `rglob`
-dropped both silently, and skips `target` only as Cargo's `<manifest dir>/target` build dir rather
-than as any path component. #510, the same symlink gap in `payload_guard`,
-stays open.
+dropped both silently, and skips `target` only as Cargo's
+`<manifest dir>/target` build dir rather than as any path component. #510,
+the same symlink gap in `payload_guard`, stays open.
 **#505** (`DEFAULT_ROOTS` completeness now DERIVED from the root manifest's
 `[workspace] members`), **#507** (`lexer.py`'s dangling `BP46` citation
 corrected to `BP45`) and **#511** (control-label uniqueness now checked on
