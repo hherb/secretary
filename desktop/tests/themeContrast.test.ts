@@ -70,9 +70,13 @@ describe.each([
       .filter((rule) => /background(-color)?:\s*var\(--color-primary(-hover)?\)/.test(rule));
     // Floor: a parse that finds no fills would pass the check below vacuously.
     expect(fills.length).toBeGreaterThan(0);
-    const offenders = fills
-      .flatMap((rule) => [...rule.matchAll(/(?:^|[;{\s])color:\s*([^;]+);/g)].map((m) => m[1]))
-      .filter((value) => value.trim() !== 'var(--color-on-primary)');
+    const offenders = fills.flatMap((rule) => {
+      const colors = [...rule.matchAll(/(?:^|[;{\s])color:\s*([^;]+);/g)].map((m) => m[1].trim());
+      // A rule setting no colour inherits --color-text (light in dark mode):
+      // allowed only on a :hover state, whose base rule sets the colour.
+      if (colors.length === 0) return rule.includes(':hover') ? [] : [rule.trim()];
+      return colors.filter((value) => value !== 'var(--color-on-primary)');
+    });
     expect(offenders).toEqual([]);
   });
 
