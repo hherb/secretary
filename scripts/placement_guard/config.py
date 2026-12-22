@@ -30,7 +30,7 @@ ALL_DEP_SECTIONS = ("dependencies", "dev-dependencies", "build-dependencies")
 # Every workspace member Cargo.toml lives under one of these directories
 # (verified against the `[workspace] members` list in the root Cargo.toml);
 # `.worktrees/` and `.claude/worktrees/` are siblings of these, not children,
-# so an `rglob` rooted here never reaches them.
+# so a walk rooted here never reaches them.
 #
 # This file is `scripts/placement_guard/config.py`, so the repo root is
 # THREE parents up (#506). Anchoring it one level short would not fail

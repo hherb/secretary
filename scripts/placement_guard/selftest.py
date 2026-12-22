@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .config import FEATURE
 from .controls import NEGATIVE_CONTROLS, POSITIVE_CONTROLS
-from .roots import find_empty_roots
+from .roots import find_empty_roots, iter_manifests
 from .rules import find_feature_liveness_violations
 from .scan import _quiet_scan_rc, scan
 
@@ -47,6 +47,68 @@ def _unreadable_manifest_issue(case_dir: Path, exc_name: str) -> str | None:
     if rc == 0 or "DENIED:" not in captured or exc_name not in captured:
         return f"run_real_scan returned {rc} without a DENIED line naming {exc_name}"
     return None
+
+
+def _discovery_reach_issues(tmp_path: Path) -> int:
+    """#514: what discovery REACHES, both directions. Returns a fail count.
+
+    A corpus control writes plain files, so none can plant a symlink or a
+    nested `target/`; these fixtures are built by hand instead.
+    """
+    fails = 0
+    clean = "[dev-dependencies]\n"
+
+    # A directory symlink leading OUT of every scan root must be denied by
+    # name. `rglob` never followed it and said nothing, so a member reached
+    # that way dropped out of the manifest count in silence.
+    outside = tmp_path / "symlink_outside"
+    _write_fixture(outside, {"Cargo.toml": clean})
+    escape_root = tmp_path / "symlink_escape"
+    _write_fixture(escape_root, {"Cargo.toml": clean})
+    (escape_root / "member").symlink_to(outside, target_is_directory=True)
+    violations, _count, _missing = scan([escape_root])
+    rc, captured = _quiet_scan_rc([escape_root])
+    if not any("SYMLINKED DIRECTORY" in v and "member" in v for v in violations):
+        print(f"SELF-TEST FAIL: a directory symlink leading out of every scan "
+              f"root was not reported by scan(): {violations!r}")
+        fails += 1
+    elif rc == 0 or "DENIED:" not in captured or "SYMLINKED DIRECTORY" not in captured:
+        print("SELF-TEST FAIL: the escaping-symlink check is not WIRED into "
+              "run_real_scan")
+        print(captured)
+        fails += 1
+
+    # A symlink whose target is INSIDE a scan root is harmless — the real
+    # path is scanned anyway — so it must neither deny nor double-count.
+    inner_root = tmp_path / "symlink_inside"
+    _write_fixture(inner_root, {"real/Cargo.toml": clean})
+    (inner_root / "alias").symlink_to(inner_root / "real", target_is_directory=True)
+    violations, count, _missing = scan([inner_root])
+    if violations or count != 1:
+        print(f"SELF-TEST FAIL: an in-root directory symlink produced "
+              f"{violations!r} over {count} manifests, expected none over 1")
+        fails += 1
+
+    # The `target` exclusion is ANCHORED: only Cargo's `<manifest dir>/target`
+    # build dir is skipped. A `target` directory with no manifest beside it,
+    # or one that is itself a crate, is a real subtree and must be scanned.
+    target_root = tmp_path / "target_anchor"
+    _write_fixture(target_root, {
+        "Cargo.toml": clean,
+        "target/debug/build/dep/Cargo.toml": clean,  # build output: skipped
+        "crates/target/Cargo.toml": clean,           # no manifest beside it
+        "pkg/Cargo.toml": clean,
+        "pkg/target/Cargo.toml": clean,              # a crate named `target`
+    })
+    reached = {p.relative_to(target_root).as_posix()
+               for p in iter_manifests([target_root])}
+    want = {"Cargo.toml", "crates/target/Cargo.toml", "pkg/Cargo.toml",
+            "pkg/target/Cargo.toml"}
+    if reached != want:
+        print(f"SELF-TEST FAIL: the `target` exclusion is not anchored — "
+              f"reached {sorted(reached)}, expected {sorted(want)}")
+        fails += 1
+    return fails
 
 
 def self_test() -> int:
@@ -164,7 +226,7 @@ def self_test() -> int:
         # #506: a manifest that cannot be READ must be denied by a DENIED:
         # line, not by a traceback. Two shapes, one per exception family:
         # invalid UTF-8 bytes (UnicodeDecodeError), and a DIRECTORY named
-        # `Cargo.toml`, which `rglob` matches and `read_text` refuses
+        # `Cargo.toml`, which discovery returns and `read_text` refuses
         # (IsADirectoryError, an OSError).
         bad_utf8 = tmp_path / "unreadable_utf8"
         bad_utf8.mkdir()
@@ -247,6 +309,8 @@ def self_test() -> int:
             print(captured)
             fails += 1
 
+        fails += _discovery_reach_issues(tmp_path)
+
         # The violations -> exit-1 wiring itself. Every corpus control calls
         # `scan()` directly, so deleting `fail = True` from `run_real_scan`'s
         # `if violations:` block would leave all of them green while the real
@@ -290,6 +354,6 @@ def self_test() -> int:
           f"({positive_ok + negative_ok}/{total_controls} controls: "
           f"{positive_ok} positive, {negative_ok} negative; plus 1 "
           f"zero-manifest, 1 missing-root, 1 overlapping-root, 2 "
-          f"unreadable-manifest, 3 feature-liveness, 2 empty-root, 3 wiring "
-          f"and 1 label-uniqueness check)")
+          f"unreadable-manifest, 3 feature-liveness, 2 empty-root, 3 "
+          f"discovery-reach, 3 wiring and 1 label-uniqueness check)")
     return 0

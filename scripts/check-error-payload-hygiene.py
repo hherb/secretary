@@ -974,14 +974,11 @@ Filing a new one means adding it here AND there.
         `GatedDetail` trait twin as the same root cause — this guard matches
         by spelling and never resolves a name. See "THE #500 NEWTYPE"
         boundary 2.
-- #514  The placement guard's manifest discovery
-        (`placement_guard/roots.py`'s `iter_manifests`) has the
-        SAME `Path.rglob` symlink gap #510 records for this package, plus
-        a `target` path-COMPONENT exclusion that drops a legitimately-named
-        subtree. #510 is scoped to `payload_guard`, so nothing tracked the
-        placement guard's copies until this. Latent, not live: no directory
-        symlink and no non-build `target` directory on the workspace path
-        today.
+- #514  CLOSED IN CODE. The placement guard's manifest discovery
+        (`placement_guard/roots.py`) denies a directory symlink leading
+        out of every scan root instead of skipping it, and skips `target`
+        only as Cargo's `<manifest dir>/target`. #510, the same symlink
+        gap in THIS package, stays open.
 - #516  `--self-test`'s BP57 wiring probes write `.rs` files into the LIVE
         source tree (five of them as of #515, up from two). Removed in a
         `finally`, `.gitignore`d, and residue reds the next scan — but the
