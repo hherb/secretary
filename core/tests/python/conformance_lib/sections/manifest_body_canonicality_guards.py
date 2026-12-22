@@ -144,31 +144,44 @@ def section_manifest_body_array_sort_guard() -> tuple[bool, list[str]]:
     except Exception as e:  # noqa: BLE001 - reported, not swallowed
         return False, [f"positive control: unmutated seed was REJECTED: {e!r}"]
 
-    def reverse(outer, inner=None):
+    # A reversal disturbs the FIRST pair, so it cannot tell a full adjacent
+    # scan from an `ids[0] <= ids[1]` check; swapping the last two entries of
+    # a three-entry array leaves the first pair sorted, so only a whole-array
+    # scan rejects it (#623).
+    def reverse(target):
+        target.reverse()
+
+    def swap_tail(target):
+        target[-2], target[-1] = target[-1], target[-2]
+
+    def mutation(outer, inner, reorder, min_len):
         def f(d):
-            if inner is None:
-                target = d[outer]
-            else:
-                target = d[outer][0][inner]
-            if len(target) < 2:
+            target = d[outer] if inner is None else d[outer][0][inner]
+            if len(target) < min_len:
                 raise AssertionError(
-                    f"{outer}/{inner} has {len(target)} element(s) -- a sort "
-                    "discipline cannot be violated with fewer than 2, so this "
-                    "row would be vacuous"
+                    f"{outer}/{inner} has {len(target)} element(s) -- "
+                    f"{reorder.__name__} needs at least {min_len}, so this row "
+                    "would be vacuous"
                 )
-            target.reverse()
+            reorder(target)
         return f
 
-    rows = [
-        ("vector_clock", reverse("vector_clock"), "vector_clock"),
-        ("blocks", reverse("blocks"), "blocks"),
-        ("trash", reverse("trash"), "trash"),
-        ("blocks[0].recipients", reverse("blocks", "recipients"), "recipients"),
+    positions = [
+        ("vector_clock", "vector_clock", None, "vector_clock"),
+        ("blocks", "blocks", None, "blocks"),
+        ("trash", "trash", None, "trash"),
+        ("blocks[0].recipients", "blocks", "recipients", "recipients"),
         (
             "blocks[0].vector_clock_summary",
-            reverse("blocks", "vector_clock_summary"),
+            "blocks",
+            "vector_clock_summary",
             "vector_clock_summary",
         ),
+    ]
+    rows = [
+        (f"{label} {reorder.__name__}", mutation(outer, inner, reorder, n), want)
+        for reorder, n in ((reverse, 2), (swap_tail, 3))
+        for label, outer, inner, want in positions
     ]
 
     for label, mutate, want in rows:
@@ -180,24 +193,24 @@ def section_manifest_body_array_sort_guard() -> tuple[bool, list[str]]:
             continue
         body = cbor2.dumps(d, canonical=True)
         if body == base:
-            issues.append(f"{label}: reversal produced an identical body -- vacuous row")
+            issues.append(f"{label}: produced an identical body -- vacuous row")
             continue
         try:
             py_decode_manifest(body)
             issues.append(
-                f"{label} reversed was ACCEPTED -- §4.2's sort discipline "
+                f"{label} was ACCEPTED -- §4.2's sort discipline "
                 "for it is not enforced (Rust rejects this body)"
             )
         except ValueError as e:
             if "sorted" not in str(e) or want not in str(e):
                 issues.append(
-                    f"{label} reversed was rejected, but not by the sort "
-                    f"check: {e}"
+                    f"{label} was rejected, but not by the sort check: {e}"
                 )
 
     if issues:
         return False, issues
     return True, [
-        f"PASS  manifest body array sort guard: {len(rows)} arrays rejected "
-        "when reversed, sorted control accepted"
+        f"PASS  manifest body array sort guard: {len(rows)} out-of-order "
+        f"arrays rejected ({len(positions)} reversed, {len(positions)} "
+        "tail-swapped), sorted control accepted"
     ]

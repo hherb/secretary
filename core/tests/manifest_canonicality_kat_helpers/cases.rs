@@ -352,6 +352,11 @@ impl SortedArray {
 pub enum Mutation {
     /// Reverse one of §4.2's sorted arrays.
     ReverseArray(SortedArray),
+    /// Swap the LAST two entries of one of §4.2's sorted arrays, leaving
+    /// the first pair in order (#623). A reversal also disturbs the first
+    /// pair, so without this a reader checking only `ids[0] <= ids[1]` is
+    /// conformant against every other row.
+    SwapTail(SortedArray),
     /// Reverse the ENTRY ORDER of one CBOR map, leaving every key and
     /// every value byte-identical.
     ReverseMapKeys(MapPath),
@@ -362,21 +367,28 @@ impl Mutation {
     /// it. A row whose label disagreed with what it mutates used to be
     /// representable and was caught by nothing in either language; it is
     /// now unconstructible.
+    ///
+    /// `SwapTail` keeps the `arraysort__` prefix so seed binding and the
+    /// splice-namespace disjointness need no new prefix; the `_tail` suffix
+    /// cannot collide with an array label, none of which ends in it.
     pub fn label(self) -> String {
         match self {
             Mutation::ReverseArray(array) => format!("arraysort__{}", array.label()),
+            Mutation::SwapTail(array) => format!("arraysort__{}_tail", array.label()),
             Mutation::ReverseMapKeys(path) => format!("keyorder__{}", path.label()),
         }
     }
 
-    /// Every mutation the corpus carries: one per sorted array, one per map
-    /// position. Derived from the two `ALL` tables, so adding a position
-    /// adds a row and cannot leave a hand-maintained list behind.
+    /// Every mutation the corpus carries: a reversal and a tail swap per
+    /// sorted array, one reversal per map position. Derived from the two
+    /// `ALL` tables, so adding a position adds its rows and cannot leave a
+    /// hand-maintained list behind.
     pub fn all() -> Vec<Mutation> {
         SortedArray::ALL
             .into_iter()
             .map(Mutation::ReverseArray)
             .chain(MapPath::ALL.into_iter().map(Mutation::ReverseMapKeys))
+            .chain(SortedArray::ALL.into_iter().map(Mutation::SwapTail))
             .collect()
     }
 }
@@ -404,7 +416,7 @@ impl MutationCase {
 
     pub fn verdict(self) -> Verdict {
         match self.mutation {
-            Mutation::ReverseArray(_) => {
+            Mutation::ReverseArray(_) | Mutation::SwapTail(_) => {
                 Verdict::RejectAtReEncode(NonCanonicalCause::ArraySortOrder)
             }
             Mutation::ReverseMapKeys(_) => {

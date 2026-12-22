@@ -13,14 +13,14 @@ use secretary_core::vault::UnknownValue;
 
 use super::cases::{Level, Shape, NEEDLE};
 
-/// One `BlockEntry` carrying TWO recipients and TWO
+/// One `BlockEntry` carrying THREE recipients and THREE
 /// `vector_clock_summary` entries, both in ascending order.
 fn block_entry(uuid_byte: u8, name: &str) -> BlockEntry {
     BlockEntry {
         block_uuid: [uuid_byte; 16],
         block_name: name.to_string(),
         fingerprint: [0xFF; 32],
-        recipients: vec![[0x31; 16], [0x32; 16]],
+        recipients: vec![[0x31; 16], [0x32; 16], [0x33; 16]],
         vector_clock_summary: vec![
             VectorClockEntry {
                 device_uuid: [0x41; 16],
@@ -29,6 +29,10 @@ fn block_entry(uuid_byte: u8, name: &str) -> BlockEntry {
             VectorClockEntry {
                 device_uuid: [0x42; 16],
                 counter: 9,
+            },
+            VectorClockEntry {
+                device_uuid: [0x43; 16],
+                counter: 11,
             },
         ],
         suite_id: secretary_core::version::SUITE_ID,
@@ -53,8 +57,8 @@ fn trash_entry(uuid_byte: u8) -> TrashEntry {
 /// A structurally complete manifest whose `unknown` bag at `level`
 /// carries exactly one entry: [`NEEDLE`].
 ///
-/// **Every one of the five §4.2 sort-discipline arrays carries TWO
-/// entries** (#595). It used to carry none or one: `vector_clock`,
+/// **Every one of the five §4.2 sort-discipline arrays carries THREE
+/// entries** (#623; two since #595). It used to carry none or one: `vector_clock`,
 /// `recipients` and `vector_clock_summary` were `Vec::new()` in every
 /// row and `blocks`/`trash` held at most one element, so all five sort
 /// disciplines were satisfied only VACUOUSLY -- bit-for-bit the
@@ -66,8 +70,13 @@ fn trash_entry(uuid_byte: u8) -> TrashEntry {
 /// `docs/` alone would get wrong -- which makes them precisely what
 /// this cross-language corpus exists to pin.
 ///
-/// Two entries is the minimum that can be out of order, and the
-/// values are chosen ascending so the fixture itself is conformant;
+/// Two entries is the minimum that can be out of order, but with two a
+/// full adjacent scan and a first-pair-only check are the same function,
+/// so a reader checking `ids[0] <= ids[1]` alone was conformant against
+/// the whole corpus (#623, the length half of #599's lesson for the
+/// sibling `manifest_uniqueness_kat`). Three lets the `arraysort__*_tail`
+/// rows swap the last pair while the first stays sorted. The values are
+/// chosen ascending so the fixture itself is conformant;
 /// the REJECTION side of the discipline is covered by
 /// `array_sort_disciplines_are_enforced_and_not_vacuous` below and by
 /// `conformance.py`'s `section_manifest_body_array_sort_guard`.
@@ -93,12 +102,17 @@ pub fn base_manifest(level: Level) -> Manifest {
                 device_uuid: [0x22; 16],
                 counter: 5,
             },
+            VectorClockEntry {
+                device_uuid: [0x23; 16],
+                counter: 8,
+            },
         ],
         blocks: vec![
             block_entry(0xB1, "corpus-block"),
             block_entry(0xB2, "corpus-block-2"),
+            block_entry(0xB3, "corpus-block-3"),
         ],
-        trash: vec![trash_entry(0xDE), trash_entry(0xDF)],
+        trash: vec![trash_entry(0xDD), trash_entry(0xDE), trash_entry(0xDF)],
         kdf_params: KdfParamsRef {
             memory_kib: 262_144,
             iterations: 3,
@@ -250,6 +264,33 @@ fn encode_value(v: &Value) -> Vec<u8> {
 /// reach a `#[cfg(test)]` module, and promoting test-only surgery onto
 /// the shipped surface is the worse trade (#612).
 pub fn reverse_array(body: &[u8], array: SortedArray) -> Vec<u8> {
+    reorder_array(body, array, 2, |items| items.reverse())
+}
+
+/// Swap the LAST two entries of one of §4.2's five sorted arrays (#623).
+///
+/// A reversal disturbs the first pair, so on its own it cannot tell a full
+/// adjacent scan from a check that reads only `ids[0] <= ids[1]`. This
+/// swap leaves entry 0 in place and, on a sorted array of three or more,
+/// keeps the first pair in order too -- so only a reader that scans the
+/// WHOLE array rejects it. The `>= 3` floor is what stops a base manifest
+/// whose array shrank back to two from making the swap a disguised
+/// reversal.
+pub fn swap_tail(body: &[u8], array: SortedArray) -> Vec<u8> {
+    reorder_array(body, array, 3, |items| {
+        let n = items.len();
+        items.swap(n - 2, n - 1);
+    })
+}
+
+/// Apply `reorder` to the CBOR array `array` names, refusing an array
+/// shorter than `min_len` so a case cannot silently become vacuous.
+fn reorder_array(
+    body: &[u8],
+    array: SortedArray,
+    min_len: usize,
+    reorder: impl FnOnce(&mut Vec<Value>),
+) -> Vec<u8> {
     let mut v: Value = ciborium::de::from_reader(body).expect("parse body");
     let (outer, inner) = array.path();
     let target = match inner {
@@ -263,12 +304,12 @@ pub fn reverse_array(body: &[u8], array: SortedArray) -> Vec<u8> {
         }
     };
     assert!(
-        target.len() >= 2,
-        "array {array:?} has {} element(s) -- a sort discipline cannot be \
-         violated with fewer than 2, so this case would be vacuous",
+        target.len() >= min_len,
+        "array {array:?} has {} element(s) -- this mutation needs at least \
+         {min_len}, or the case would be vacuous",
         target.len()
     );
-    target.reverse();
+    reorder(target);
     encode_value(&v)
 }
 
@@ -322,6 +363,7 @@ pub fn body_for_case(case: Case) -> Vec<u8> {
                 .to_vec();
             let mutated = match mutation_case.mutation {
                 Mutation::ReverseArray(array) => reverse_array(&base, array),
+                Mutation::SwapTail(array) => swap_tail(&base, array),
                 Mutation::ReverseMapKeys(path) => reverse_map_keys(&base, path),
             };
             assert_ne!(

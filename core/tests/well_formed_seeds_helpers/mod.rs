@@ -21,7 +21,7 @@
 //! `rule_token_seeds.rs`'s `SEEDED_TARGETS`.** That file's census owns EVERY
 //! labelled file (one containing `__`) in a seeded target's directory —
 //! see its own module doc — so adding `manifest_body` there would make it
-//! claim every labelled `manifest_body` seed — all 57 of them today, and
+//! claim every labelled `manifest_body` seed — all 65 of them at #623, and
 //! the count moves with every generator that writes there (`arraysort__`,
 //! `keyorder__`, `uniq__`, `valuetype__`, `top__`, `block__`, `trash__`,
 //! `nesting__`), none of which its table declares. That is exactly the trap

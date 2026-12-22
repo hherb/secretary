@@ -119,8 +119,8 @@ def section_manifest_canonicality_kat() -> tuple[bool, list[str]]:
         except _REJECTION_EXCEPTIONS:
             # NARROW, for the reason `naive_accepts` above states about
             # itself and this arm did not apply to the reader actually
-            # under test (#595). Most of the corpus expects a REJECT -- 20
-            # of the 32 rows as of #613, and 9 of 21 when this was written
+            # under test (#595). Most of the corpus expects a REJECT -- 27
+            # of the 39 rows as of #623, and 9 of 21 when this was written
             # -- so a bare `except Exception` let a `NameError`/`AttributeError`
             # inside `py_decode_manifest` satisfy them for the wrong
             # reason -- verified by mutation: making every rejection raise

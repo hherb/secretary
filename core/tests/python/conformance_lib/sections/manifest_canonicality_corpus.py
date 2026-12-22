@@ -12,9 +12,10 @@ one of three nesting levels: 7 x 3 = 21 rows, labelled `<level>__<shape>`.
 That construction can only reach two of Rust's four `NonCanonicalCause`
 variants.  `ArraySortOrder` needs one of §4.2's five sorted arrays out of
 order and `Unclassified` needs map-key disorder -- neither is an `unknown`
-subtree at all -- so #613 added a second family of 11 whole-body MUTATIONS
+subtree at all -- so #613 added a second family of whole-body MUTATIONS
 of the same base manifest, in its own `arraysort__` / `keyorder__` label
-namespace.  32 rows in total.
+namespace: 11 rows at #613, 18 since #623 added the tail swaps.  39 rows in
+total.
 
 The two namespaces must stay disjoint: `<level>__` prefixes are `top`,
 `block` and `trash`, and `label_issues` reports any mutation label that
@@ -40,7 +41,7 @@ SPLICE_SHAPES: tuple[str, ...] = (
 )
 
 # The mutation family (#613): not a product, so written out.  SEVEN array
-# reversals and four map-key reversals.
+# reversals, four map-key reversals and SEVEN array tail swaps (#623).
 #
 # Seven, not five, for §4.2's five arrays: the two NESTED ones are planted at
 # `blocks[0]` AND `blocks[1]`.  A corpus that only ever plants at the first
@@ -66,6 +67,18 @@ MUTATION_LABELS: tuple[str, ...] = (
     "keyorder__kdf_params",
     "keyorder__block",
     "keyorder__trash",
+    # The tail swaps (#623): the same seven array positions, with the LAST
+    # two entries swapped.  Every array holds three entries, so the first
+    # pair stays sorted and a reader checking only `ids[0] <= ids[1]` accepts
+    # these rows -- which a reversal alone, disturbing the first pair, never
+    # showed.
+    "arraysort__vector_clock_tail",
+    "arraysort__blocks_tail",
+    "arraysort__trash_tail",
+    "arraysort__block_recipients_tail",
+    "arraysort__block_vector_clock_summary_tail",
+    "arraysort__block1_recipients_tail",
+    "arraysort__block1_vector_clock_summary_tail",
 )
 
 

@@ -124,7 +124,7 @@ cargo test --release --locked -p secretary-core \
 # isolation, which conformance Section DRS checks rather than assumes, over
 # the committed corpus only.
 #
-# CI replays the 185 committed inputs (no `corpus/` there): 107 until #669
+# CI replays the 192 committed inputs (no `corpus/` there): 107 until #669
 # added 14, 121 until #667/#670 added 10, 131 until #666/#685 added 10,
 # 141 until #641/#691 added 17 committed contact_card seeds (four two-fault
 # rows were added and then moved to Section RTS check 5 inside the same
@@ -136,7 +136,8 @@ cargo test --release --locked -p secretary-core \
 # block_file `aead_ct_len` truncation, 181 until #646 added a second
 # `diff_regressions/manifest_body/` two-fault witness, 182 until the PR #722
 # review added two more (a group-A tolerance witness and a rule-4 order pin),
-# 184 until #723 added `manifest_body/toplevel__integer.bin` (a non-map body).
+# 184 until #723 added `manifest_body/toplevel__integer.bin` (a non-map body),
+# 185 until #623 added seven `manifest_body/arraysort__*_tail.bin` seeds.
 # Re-measure with
 # `ls core/fuzz/seeds/*/* core/tests/data/diff_regressions/*/* | grep -v gitkeep | wc -l`.
 # The 5.98 s test body
@@ -820,11 +821,11 @@ until #669 added `REQUIRED_KDF_KEYS`.
 (#669; `contact_card` gained one in #641/#691, `vault_toml` still has none) — and the
 variant is finer anyway, separating `WrongType` from `InvalidByteLength` on
 one field. Its census is scoped to that prefix: `manifest_body/` already holds
-38 seeds from **two** other generators (`manifest_canonicality_kat` writes 32
-across five prefix groups, `manifest_uniqueness_kat` 6;
+45 seeds from **two** other generators (`manifest_canonicality_kat` writes 39
+across five prefix groups — 32 until #623 — `manifest_uniqueness_kat` 6;
 `manifest_precedence_kat` writes none — the "three" this line used to carry
 miscounted prefix GROUPS as generators, #679 review), and
-`rule_token_seeds.rs`'s "every file containing `__`" rule would claim all 38.
+`rule_token_seeds.rs`'s "every file containing `__`" rule would claim all 45.
 Three substitutions per manifest key so a PARTIAL fix reds — genuinely three
 independent checks for `purged_at_ms` (bool / type / range), but only TWO for
 `fingerprint`, whose `bool` and `text` rows are both answered by the same
@@ -1254,15 +1255,21 @@ out — it has been wrong twice:
   Four map positions rather than one because they are four different
   parsers on the RUST side — Python has three, `_decode_manifest_entry_map`
   serving both entry maps, so do not write "on both sides".
-  **The array-LENGTH half of #608's lesson is still open, and is #623.**
-  Every one of the five arrays in `base_manifest` holds exactly TWO
-  elements, so a full adjacent scan and a first-pair check are the same
-  function — measured: a reader checking only `ids[:2]` leaves all 26
-  sections green. Closing it changes `base_manifest`, hence every one of
-  the 32 bodies and 38 seeds, which is why it is its own slice rather than
-  part of this one; the additivity evidence above is exactly what it
-  spends. It also needs a MIDDLE-swap row, because reversing three
-  elements still disturbs the first pair.
+  **The array-LENGTH half of #608's lesson was #623, closed.** Every one
+  of the five arrays in `base_manifest` held exactly TWO elements, so a
+  full adjacent scan and a first-pair check were the same function —
+  measured: a reader checking only `ids[:2]` left all 26 sections green.
+  Every array now holds THREE, which rewrote all 32 existing bodies and
+  their seeds (the additivity evidence above was spent there, on purpose),
+  and reversal alone was not enough, since reversing three elements still
+  disturbs the first pair. So the corpus gained seven `arraysort__*_tail`
+  rows at the same seven positions, swapping the LAST pair
+  (`Mutation::SwapTail`; 32 → 39 rows, 17 → 24 caused rejects), and
+  Section MAS a tail-swap row per array. Mutation-proven with the harness:
+  Python's `_check_sorted_and_distinct` reading `ids[:2]` reds Sections
+  MAS, MCK and MCC, and Rust's `classify::arrays_are_sorted` reading
+  `blocks.iter().take(2)` reds `manifest_canonicality_kat_replays` and
+  `a_tail_swap_leaves_the_first_pair_sorted_and_is_still_rejected`.
   **The `causes_seen` assertion is still DEFENCE IN DEPTH**, and its own
   comment now says so after an intermediate draft claimed otherwise and
   was measured false: dropping mutation rows trips the
@@ -1569,9 +1576,10 @@ survived it. Six things:
   `differential_replay_helpers/seed_binding.rs` reads the canonicality and
   uniqueness KAT fixtures that generated each seed (`expect_cause`, or
   `repeated_array_value`) and `agreement::judge_bound` requires BOTH sides to
-  name that one token, whatever `tokens_agree` would excuse. That is 24 bound
+  name that one token, whatever `tokens_agree` would excuse. That was 24 bound
   seeds, 17 of them re-encode-visible, and the floor was **43 of 61** (44 of
-  62 since #723's non-map seed). The
+  62 since #723's non-map seed); #623's seven tail-swap seeds make it 31
+  bound, 24 re-encode-visible, and **51 of 69**. The
   multi-fault witnesses are in neither fixture and stay on the pair relation;
   only files under `fuzz/seeds/manifest_body/` are bound at all, so a witness
   reusing a KAT label stays unbound. Two pins keep the binding live (PR #724
@@ -1721,7 +1729,7 @@ survived it. Six things:
   step is silent; the full LIMITS are in the script's header.
   **State the residual scope exactly, because the wider claim is the one
   someone will want to make.** CI replays the COMMITTED corpus only —
-  `core/fuzz/seeds/` plus `core/tests/data/diff_regressions/`, **185** inputs today
+  `core/fuzz/seeds/` plus `core/tests/data/diff_regressions/`, **192** inputs today
   (#641 added 57 generated single-fault seeds for `block_file` and `record`;
   #669 added 14 acceptance seeds for `contact_card`, `vault_toml` and
   `manifest_body`; #667 added 7 `nesting__` seeds for `record` and
@@ -1740,7 +1748,8 @@ survived it. Six things:
   and the PR #720 review `magic`'s on both targets plus a `block_file`
   `aead_ct_len` truncation for 181, and #646's group-D witness for 182, and the PR #722 review's
   group-A witness and rule-4 order pin for 184, and #723's non-map
-  `manifest_body` seed for 185 — `every_equality_check_is_seeded_on_both_sides`
+  `manifest_body` seed for 185, and #623's seven `arraysort__*_tail` seeds
+  for 192 — `every_equality_check_is_seeded_on_both_sides`
   in `rule_token_seeds.rs` now reds a one-sided check, reading the side off
   the decoder's own error).
   `core/fuzz/corpus/` is **gitignored**, so agreement on fuzz-DISCOVERED
@@ -1767,7 +1776,8 @@ survived it. Six things:
   produce — `false`, so a mismatch on either is never tolerated. That was
   **26 of 61** before #721 (#646's two tolerance witnesses are tolerated pairs and
   so not strict; its rule-4 order pin is the 26th), was **43** after #721's
-  label binding (above), and is **44 of 62** since #723's non-map seed, both read off the Rust replay's finish line (the binding
+  label binding (above), was **44 of 62** after #723's non-map seed, and is
+  **51 of 69** since #623's tail-swap seeds, all read off the Rust replay's finish line (the binding
   is Rust-side only, so a Python sweep cannot see it). The 26 was re-measured
   by a `diff_replay.replay_bytes` sweep over
   the committed corpus rather than derived from `is_phase_dependent`'s match
@@ -1793,7 +1803,8 @@ survived it. Six things:
   `differential_replay` does not flag it on an UNBOUND input. **Since #721 it
   does flag it on the label-bound seeds**: `ArraySortOrderViolation.token` ->
   `rule2_indefinite_length` reds `differential_replay_full_corpus` with 7
-  named disagreements, one per `arraysort__*` seed, because a seed breaking
+  named disagreements (measured at #721), one per `arraysort__*` seed —
+  #623 added seven more such seeds, not re-measured — because a seed breaking
   one rule leaves no order to be free. The tolerance still excuses it on the
   multi-fault witnesses, rightly. This bullet then said
   "Nothing catches it and nothing should", which generalised one gate's answer

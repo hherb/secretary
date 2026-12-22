@@ -1,6 +1,6 @@
 //! Cross-language corpus for `docs/vault-format.md` §4.2's per-rule table.
 //!
-//! **The corpus is TWO FAMILIES, 32 rows in total.** `helpers::cases`
+//! **The corpus is TWO FAMILIES, 39 rows in total.** `helpers::cases`
 //! declares both and `all_cases()` yields them as one list, which is what
 //! makes the replay's label lookup total.
 //!
@@ -13,7 +13,7 @@
 //! `<level>__<shape>` (e.g. `block__rule5_duplicate_key`) so the level is
 //! visible without decoding the hex.
 //!
-//! *The mutation family, 11 rows (#613).* That construction reaches only
+//! *The mutation family, 18 rows (#613, #623).* That construction reaches only
 //! two of `NonCanonicalCause`'s four variants -- `ArraySortOrder` needs one
 //! of §4.2's sorted arrays out of order and `Unclassified` needs map-key
 //! disorder, and neither is an `unknown` subtree at all, so neither can be
@@ -22,15 +22,18 @@
 //! namespace: 7 array reversals (§4.2's five arrays, with the two nested
 //! ones planted at BOTH `blocks[0]` and `blocks[1]`, because a reader
 //! scoped to the first block is otherwise conformant against the whole
-//! corpus) and 4 map-entry reversals (top / `kdf_params` / `blocks[0]` /
-//! `trash[0]`).
+//! corpus), 4 map-entry reversals (top / `kdf_params` / `blocks[0]` /
+//! `trash[0]`), and 7 `arraysort__*_tail` swaps at the same array
+//! positions (#623). Every array holds three entries and a tail swap
+//! leaves the first pair sorted, so a reader that checks only the first
+//! pair is not conformant against the corpus.
 //!
 //! The same fixture is replayed by `core/tests/python/conformance.py`'s
 //! `py_decode_manifest`, so the two implementations' acceptance sets are
 //! compared row by row rather than asserted to match in prose (#583,
 //! #592). It is also written out as raw seed files under
 //! `core/fuzz/seeds/manifest_body/`, so `core/tests/differential_replay.rs`
-//! exercises the same 32 bodies. The `manifest_body`
+//! exercises the same 39 bodies. The `manifest_body`
 //! DIFFERENTIAL-REPLAY target was introduced alongside this corpus
 //! (#592/#595), so it never "passed vacuously" on an older `main`;
 //! without these seeds it would replay zero inputs, which the seeds and
@@ -69,7 +72,7 @@ use secretary_core::vault::manifest::{decode_manifest, ManifestError, NonCanonic
 mod manifest_canonicality_kat_helpers;
 
 use helpers::assert::{assert_rejection_mechanism, cause_name, Mechanism, ALL_CAUSES};
-use helpers::build::{base_manifest, body_for_case, reverse_array};
+use helpers::build::{base_manifest, body_for_case, reverse_array, swap_tail};
 use helpers::cases::{all_cases, mutations, Case, Level, SortedArray, Verdict, SHAPES};
 use helpers::fixture_path;
 use manifest_canonicality_kat_helpers as helpers;
@@ -273,11 +276,12 @@ fn manifest_canonicality_kat_replays() {
          rejections"
     );
     assert_eq!(
-        want_re_encode, 17,
-        "6 splice rows (rules 2 and 3, three levels each) plus the 11 \
-         whole-body mutation rows -- 7 `arraysort__*` (§4.2's five arrays, \
-         with the two nested ones planted at BOTH blocks[0] and blocks[1]) \
-         and 4 `keyorder__*`"
+        want_re_encode, 24,
+        "6 splice rows (rules 2 and 3, three levels each) plus the 18 \
+         whole-body mutation rows -- 7 `arraysort__*` reversals (§4.2's five \
+         arrays, with the two nested ones planted at BOTH blocks[0] and \
+         blocks[1]), the same 7 positions as `arraysort__*_tail` swaps \
+         (#623), and 4 `keyorder__*`"
     );
 
     // Every row must carry a DISTINCT body. Rebuild-and-compare above binds
@@ -484,6 +488,47 @@ fn array_sort_disciplines_are_enforced_and_not_vacuous() {
                 "{array:?} reversed must be rejected by the §4.3 step-4 \
                  re-encode comparison, got {other}"
             ),
+        }
+    }
+}
+
+/// A sort check that reads only the FIRST PAIR of an array is not
+/// conformant, and the corpus can tell (#623).
+///
+/// Until #623 every array in `base_manifest` held exactly two entries, so a
+/// full adjacent scan and an `ids[0] <= ids[1]` check were the same
+/// function: replacing the Python reader's sort predicate with a
+/// first-pair-only check left every `conformance.py` section green. A
+/// REVERSAL of three entries does not fix that on its own -- it still
+/// disturbs the first pair -- so the `arraysort__*_tail` rows swap the LAST
+/// two entries instead. This pins both halves: every array is long enough
+/// for that swap, and the swap leaves the first pair in order while still
+/// being rejected as `ArraySortOrder`.
+#[test]
+fn a_tail_swap_leaves_the_first_pair_sorted_and_is_still_rejected() {
+    let m = base_manifest(Level::Top);
+    let body = secretary_core::vault::manifest::encode_manifest(&m)
+        .expect("encode")
+        .expose()
+        .to_vec();
+
+    for array in SortedArray::ALL {
+        let mutated = swap_tail(&body, array);
+        assert_ne!(mutated, body, "{array:?}: the tail swap is a no-op");
+        let swapped = decode_manifest(&mutated);
+        let err = swapped.expect_err(&format!(
+            "{array:?} with its last two entries swapped was ACCEPTED -- the \
+             sort check reads only part of the array"
+        ));
+        match err {
+            ManifestError::NonCanonicalEncoding { cause, .. } => assert_eq!(
+                cause,
+                NonCanonicalCause::ArraySortOrder,
+                "{array:?} tail-swapped was rejected with {cause:?}, not \
+                 ArraySortOrder -- `classify::arrays_are_sorted` reads only \
+                 part of the array"
+            ),
+            other => panic!("{array:?} tail-swapped: unexpected rejection {other}"),
         }
     }
 }

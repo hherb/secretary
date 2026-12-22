@@ -4,7 +4,7 @@
 //! Each `manifest_body` seed the canonicality and uniqueness KATs generated
 //! breaks exactly one rule by construction, so there is no report-order
 //! question. Both sides must name that rule, whatever `tokens_agree` would
-//! tolerate. Without the binding, the 17 seeds whose token is re-encode-visible
+//! tolerate. Without the binding, the 24 seeds whose token is re-encode-visible
 //! (`array_sort_order`, §6.2 rules 2-3, `non_canonical_unclassified`) were
 //! scored by vault-format §4.2's pair relation, which excuses a re-encode-visible
 //! token against most other manifest rules. So a raise site moved onto another
@@ -278,7 +278,7 @@ mod tests {
     /// The census over the real fixtures, both directions. Every bound name
     /// is a committed seed on disk, and every seed carrying a KAT generator's
     /// prefix is a row of its fixture: a seed orphaned by a renamed row would
-    /// otherwise stay unbound and be scored by the pair relation. For the 17
+    /// otherwise stay unbound and be scored by the pair relation. For the 24
     /// re-encode-visible seeds the strict floor would red too, later and
     /// without naming the file; for the other 7 this census alone does,
     /// since they count as strict unbound.
@@ -332,8 +332,9 @@ mod tests {
                         .any(|r| r.as_str() == **t && r.is_phase_dependent())
                 })
                 .count();
-        const WANT_REENCODE_VISIBLE: usize = 17;
-        const WANT_BOUND: usize = 24;
+        // 17 and 24 until #623 added the seven `arraysort__*_tail` rows.
+        const WANT_REENCODE_VISIBLE: usize = 24;
+        const WANT_BOUND: usize = 31;
         assert_eq!(reencode_visible, WANT_REENCODE_VISIBLE);
         assert_eq!(b.0.len(), WANT_BOUND);
     }
