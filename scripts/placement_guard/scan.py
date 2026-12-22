@@ -8,7 +8,12 @@ import tomllib
 from pathlib import Path
 
 from .graph import build_feature_graph, build_workspace_rename_map
-from .roots import find_empty_roots, find_missing_roots, iter_manifests
+from .roots import (
+    find_empty_roots,
+    find_discovery_gaps,
+    find_missing_roots,
+    iter_manifests,
+)
 from .rules import (
     find_dependency_violations,
     find_duplicate_package_names,
@@ -19,8 +24,8 @@ from .rules import (
 )
 
 # What reading a manifest can raise besides a TOML syntax error (#506): an
-# OSError (unreadable, or a DIRECTORY named `Cargo.toml`, which `rglob`
-# matches) and a UnicodeDecodeError (Cargo manifests are UTF-8). Both used
+# OSError (unreadable, or a DIRECTORY named `Cargo.toml`, which `iter_manifests`
+# returns) and a UnicodeDecodeError (Cargo manifests are UTF-8). Both used
 # to escape as a traceback — fail-closed, but the one path in this guard
 # that failed by crashing instead of by a `DENIED:` line.
 UNREADABLE = (OSError, UnicodeDecodeError)
@@ -64,6 +69,7 @@ def scan(roots: list[Path]) -> tuple[list[str], int, list[Path]]:
     violations.extend(find_duplicate_package_names(parsed))
     violations.extend(find_resolver_violations(parsed))
     violations.extend(find_unscanned_workspace_members(parsed, manifest_paths))
+    violations.extend(find_discovery_gaps(roots))
 
     for manifest, data in parsed:
         label = str(manifest)

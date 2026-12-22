@@ -170,11 +170,18 @@ mutation M17 confirms that sub-check is not vacuous.
 LIMITS (round 4 — stated precisely, because the most repeated review
 finding on this branch was documentation claiming more than the code does)
 ------------------------------------------------------------------------
-  - `Path.rglob` does not follow directory symlinks, so a symlinked crate
-    directory is invisible to the scan. Unchanged since round 2.
-  - Any path component literally named `target` is excluded wholesale by
-    `iter_manifests`, which would also exclude a hypothetical real crate
-    directory named `target`. Unchanged since round 2.
+  - Directory symlinks are never FOLLOWED, but since #514 none is skipped
+    in silence either. One whose real path the walk reaches anyway is
+    skipped; any other (outside every root, or into a skipped `target`
+    build dir) is a `DENIED:` line, as is a directory that cannot be listed
+    (`find_discovery_gaps`). Until #514 `Path.rglob` dropped all of these
+    silently. A workspace MEMBER behind such a link was already denied by
+    `find_unscanned_workspace_members`; a non-member manifest was not.
+  - A directory named `target` is skipped only when it sits beside a
+    `Cargo.toml` and holds none of its own (`_is_build_dir`, #514). A
+    non-crate `target` directory beside a manifest, with crates nested
+    deeper inside it, is still skipped. Until #514 ANY path component
+    named `target` was.
   - The scan reads MANIFESTS, not `cargo metadata`. A feature enabled by a
     manifest OUTSIDE `DEFAULT_ROOTS` (a path dependency pointing out of the
     repo, a `[patch]` redirect, a git dependency) is not seen. The roots

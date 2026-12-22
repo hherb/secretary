@@ -2933,11 +2933,6 @@ parallel session and hides residue from `git status`), **#517** (`E6` and
 the derived `SHADOWABLE_PARAM_IDENTS` set carry E4's alias/macro blind
 spots, and unlike `GatedDetail` there is no `Sealed` equivalent for a
 tuple-struct constructor — same root cause as #512),
-**#514** (the placement guard's manifest discovery,
-`placement_guard/roots.py`'s `iter_manifests`, carries the
-same `rglob` symlink gap plus a `target` path-COMPONENT exclusion that drops
-a legitimately-named subtree; #510 is scoped to `payload_guard`, so nothing
-tracked the placement guard's copies until this — latent, not live),
 **#874** (`payload_guard/discovery.py` is still about twice the 500-line
 convention after #495's split), and **#883** (a local named after a gated
 TYPE but bound by a parameter, closure, `match` / `for` arm or inside a
@@ -2955,7 +2950,12 @@ verbatim to `payload_guard/use_tree.py`. **#506** is closed **in code**:
 point over a `scripts/placement_guard/` package, a verbatim move except
 `scan`, `run_real_scan`, `self_test` and `REPO_ROOT` (re-anchored one
 directory deeper), and an unreadable or non-UTF-8
-`Cargo.toml` is now a `DENIED:` line rather than a traceback.
+`Cargo.toml` is now a `DENIED:` line rather than a traceback. **#514** is
+closed **in code**: the placement guard's discovery denies a directory
+symlink no scan root reaches, and a directory it cannot list, where `rglob`
+dropped both silently, and skips `target` only as Cargo's
+`<manifest dir>/target` build dir rather than as any path component. #510,
+the same symlink gap in `payload_guard`, stays open.
 **#505** (`DEFAULT_ROOTS` completeness now DERIVED from the root manifest's
 `[workspace] members`), **#507** (`lexer.py`'s dangling `BP46` citation
 corrected to `BP45`) and **#511** (control-label uniqueness now checked on
