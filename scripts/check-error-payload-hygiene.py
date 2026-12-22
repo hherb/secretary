@@ -943,7 +943,8 @@ Filing a new one means adding it here AND there.
 - #511  CLOSED IN CODE by #515, on BOTH guards.
         `_check_control_label_uniqueness` compares the leading identity
         TOKEN across all six corpora here, and
-        `check-test-support-placement.py` counts its textual `Control(`
+        the placement guard (`placement_guard/selftest.py`, over
+        `controls/*.py` since #506) counts its textual `Control(`
         entries against its dict sizes (a duplicate dict key is silently
         last-wins there). Both are non-vacuity-tested by planting a
         collision.
@@ -952,7 +953,8 @@ Filing a new one means adding it here AND there.
         `GatedDetail` trait twin as the same root cause — this guard matches
         by spelling and never resolves a name. See "THE #500 NEWTYPE"
         boundary 2.
-- #514  `check-test-support-placement.py`'s manifest discovery has the
+- #514  The placement guard's manifest discovery
+        (`placement_guard/roots.py`'s `iter_manifests`) has the
         SAME `Path.rglob` symlink gap #510 records for this package, plus
         a `target` path-COMPONENT exclusion that drops a legitimately-named
         subtree. #510 is scoped to `payload_guard`, so nothing tracked the

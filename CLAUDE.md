@@ -2943,7 +2943,8 @@ convention after #495's split). **#499** is closed **in code** (see the
 verbatim to `payload_guard/use_tree.py`. **#506** is closed **in code**:
 `check-test-support-placement.py` (1810 lines by then) is a thin entry
 point over a `scripts/placement_guard/` package, a verbatim move except
-`scan`, `run_real_scan` and `self_test`, and an unreadable or non-UTF-8
+`scan`, `run_real_scan`, `self_test` and `REPO_ROOT` (re-anchored one
+directory deeper), and an unreadable or non-UTF-8
 `Cargo.toml` is now a `DENIED:` line rather than a traceback.
 **#505** (`DEFAULT_ROOTS` completeness now DERIVED from the root manifest's
 `[workspace] members`), **#507** (`lexer.py`'s dangling `BP46` citation

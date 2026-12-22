@@ -192,9 +192,15 @@ LAYOUT (#506)
 This file was 1810 lines; it is now the entry point alone, and the code is
 the `placement_guard/` package beside it — a verbatim move, module by
 module (`config`, `roots`, `graph`, `rules`, `scan`, `controls/`,
-`selftest`; the package docstring says which holds what). The invocation
-below is unchanged, so `test.yml` and `ci_wiring`'s required-step table
-are too. Every name this docstring cites still exists under the same name.
+`selftest`; the package docstring says which holds what). Four
+definitions are NOT verbatim: `REPO_ROOT`, re-anchored one parent further
+up because `config.py` sits one directory deeper; `scan` and
+`run_real_scan`, for the behaviour change below; and `self_test`, which
+gained that change's two sub-checks and counts `Control(` entries across
+`controls/*.py` rather than in `__file__`. "This file" in the moved
+messages and docstrings means this guard as a whole. The invocation below
+is unchanged, so `test.yml` and `ci_wiring`'s required-step table are too.
+Every name this docstring cites still exists under the same name.
 One behaviour change rode along: a manifest that cannot be READ (an
 OSError, or bytes that are not UTF-8) is now a `DENIED:` line naming the
 exception, where it used to escape as a traceback — the one path in this
