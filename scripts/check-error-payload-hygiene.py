@@ -925,7 +925,10 @@ Filing a new one means adding it here AND there.
         `[workspace] members` (`find_unscanned_workspace_members`) instead
         of from a code comment, and a member no scan root reaches is a
         violation. Two positive controls pin it.
-- #506  That same script is 1253 lines and wants this package's treatment.
+- #506  CLOSED IN CODE: that same script (1810 lines by then) is now a thin
+        entry point over `scripts/placement_guard/`, this package's
+        treatment, and an unreadable or non-UTF-8 manifest is a `DENIED:`
+        line rather than a traceback.
 - #507  CLOSED IN CODE by #515: `lexer.py`'s dangling `BP46` citation is
         corrected to `BP45` (the corpus runs BP1-BP45, BP47-BP58). The
         C-string claim was always pinned by BP45; only the citation was
@@ -940,7 +943,8 @@ Filing a new one means adding it here AND there.
 - #511  CLOSED IN CODE by #515, on BOTH guards.
         `_check_control_label_uniqueness` compares the leading identity
         TOKEN across all six corpora here, and
-        `check-test-support-placement.py` counts its textual `Control(`
+        the placement guard (`placement_guard/selftest.py`, over
+        `controls/*.py` since #506) counts its textual `Control(`
         entries against its dict sizes (a duplicate dict key is silently
         last-wins there). Both are non-vacuity-tested by planting a
         collision.
@@ -949,7 +953,8 @@ Filing a new one means adding it here AND there.
         `GatedDetail` trait twin as the same root cause — this guard matches
         by spelling and never resolves a name. See "THE #500 NEWTYPE"
         boundary 2.
-- #514  `check-test-support-placement.py`'s manifest discovery has the
+- #514  The placement guard's manifest discovery
+        (`placement_guard/roots.py`'s `iter_manifests`) has the
         SAME `Path.rglob` symlink gap #510 records for this package, plus
         a `target` path-COMPONENT exclusion that drops a legitimately-named
         subtree. #510 is scoped to `payload_guard`, so nothing tracked the
