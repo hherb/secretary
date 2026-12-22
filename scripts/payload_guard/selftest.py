@@ -1293,6 +1293,16 @@ def check_real_scan_shadow_wiring_is_live() -> list[str]:
     # live tree, so the probes cannot race a parallel session, need no write
     # access to the checkout, and leave nothing behind for `git status` to
     # miss. Any I/O failure is reported as a harness failure, not a traceback.
+    # Because the probes pass `roots` explicitly, pin the defaults the
+    # production entrypoint's bare `run_real_scan()` call relies on: a
+    # narrowed default would silently skip a root with BP57 still green.
+    if run_real_scan.__defaults__ != (SCAN_ROOTS, REPO_ROOT):
+        return [
+            "REAL SCAN WIRING PROBE: run_real_scan's defaults are not "
+            "(SCAN_ROOTS, REPO_ROOT) — the production entrypoint calls it "
+            "with no arguments, so it would scan a different tree than the "
+            "one BP57 probes"
+        ]
     try:
         with tempfile.TemporaryDirectory(prefix="payload-guard-bp57-") as tmp:
             return _run_wiring_probes(Path(tmp), probes)

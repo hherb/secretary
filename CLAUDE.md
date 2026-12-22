@@ -2927,10 +2927,9 @@ every scan root), **#510** (`Path.rglob` does not recurse symlinked
 directories — invisible to EVERY rule), **#512** (a renaming import
 defeats the `Detail` newtype's E2 credit — the guarantee is per declaration,
 not per root; covers the `GatedDetail` trait twin as one root cause),
-**#517** (`E6` and
-the derived `SHADOWABLE_PARAM_IDENTS` set carry E4's alias/macro blind
-spots, and unlike `GatedDetail` there is no `Sealed` equivalent for a
-tuple-struct constructor — same root cause as #512),
+**#517** (`E6` and the derived `SHADOWABLE_PARAM_IDENTS` set carry E4's
+alias/macro blind spots, and unlike `GatedDetail` there is no `Sealed`
+equivalent for a tuple-struct constructor — same root cause as #512),
 **#874** (`payload_guard/discovery.py` is still about twice the 500-line
 convention after #495's split), and **#883** (a local named after a gated
 TYPE but bound by a parameter, closure, `match` / `for` arm or inside a
