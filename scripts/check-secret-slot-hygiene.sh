@@ -325,8 +325,8 @@ EOF
 
 # Two-sided self-test. A guard never observed failing is indistinguishable
 # from a no-op; a guard that fires on everything is worse. Probes are written
-# to `mktemp -d`, NEVER into the source tree — the payload guard writes its
-# probes into the live tree and races parallel sessions, which is #516.
+# to `mktemp -d`, NEVER into the source tree — the payload guard's probes
+# used to go into the live tree and race parallel sessions (#516).
 self_test() {
   SELF_TEST_TMP="$(mktemp -d)"
   trap cleanup_self_test EXIT

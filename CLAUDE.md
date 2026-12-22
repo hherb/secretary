@@ -2927,12 +2927,9 @@ every scan root), **#510** (`Path.rglob` does not recurse symlinked
 directories — invisible to EVERY rule), **#512** (a renaming import
 defeats the `Detail` newtype's E2 credit — the guarantee is per declaration,
 not per root; covers the `GatedDetail` trait twin as one root cause),
-**#516** (`--self-test`'s five BP57 wiring probes write `.rs` files into the
-LIVE tree; removed in a `finally` and `.gitignore`d, but the window races a
-parallel session and hides residue from `git status`), **#517** (`E6` and
-the derived `SHADOWABLE_PARAM_IDENTS` set carry E4's alias/macro blind
-spots, and unlike `GatedDetail` there is no `Sealed` equivalent for a
-tuple-struct constructor — same root cause as #512),
+**#517** (`E6` and the derived `SHADOWABLE_PARAM_IDENTS` set carry E4's
+alias/macro blind spots, and unlike `GatedDetail` there is no `Sealed`
+equivalent for a tuple-struct constructor — same root cause as #512),
 **#874** (`payload_guard/discovery.py` is still about twice the 500-line
 convention after #495's split), and **#883** (a local named after a gated
 TYPE but bound by a parameter, closure, `match` / `for` arm or inside a
@@ -2955,7 +2952,12 @@ closed **in code**: the placement guard's discovery denies a directory
 symlink no scan root reaches, and a directory it cannot list, where `rglob`
 dropped both silently, and skips `target` only as Cargo's
 `<manifest dir>/target` build dir rather than as any path component. #510,
-the same symlink gap in `payload_guard`, stays open.
+the same symlink gap in `payload_guard`, stays open. **#516** is closed
+**in code**: BP57's wiring probes run `run_real_scan` over a temporary copy
+of the four scan roots, never the live tree, and step 2's decoy is a braced
+`struct Detail { .. }`, because the tuple-struct spelling contains
+`Detail(`, which `E6` reds by itself, so step 2 stayed green with its
+`discover_local_detail_decoys` term severed (measured).
 **#505** (`DEFAULT_ROOTS` completeness now DERIVED from the root manifest's
 `[workspace] members`), **#507** (`lexer.py`'s dangling `BP46` citation
 corrected to `BP45`) and **#511** (control-label uniqueness now checked on

@@ -979,11 +979,13 @@ Filing a new one means adding it here AND there.
         root reaches, and a directory it cannot list, instead of skipping
         them, and skips `target` only as Cargo's `<manifest dir>/target`.
         #510, the same symlink gap in THIS package, stays open.
-- #516  `--self-test`'s BP57 wiring probes write `.rs` files into the LIVE
-        source tree (five of them as of #515, up from two). Removed in a
-        `finally`, `.gitignore`d, and residue reds the next scan — but the
-        window races a concurrent `cargo`/parallel session, blocks a
-        read-only checkout, and hides residue from `git status`.
+- #516  CLOSED IN CODE: BP57's wiring probes run `run_real_scan` over a
+        temporary COPY of the four scan roots (its `roots`/`repo_root`
+        arguments), so nothing is written to the live tree, and an I/O
+        error is a `REAL SCAN WIRING PROBE:` failure line, not a traceback.
+        Step 2's decoy is now a braced struct: the tuple-struct one spelled
+        `Detail(`, which E6 reds on its own, so step 2 stayed green with its
+        term severed (measured on main, mutation-proven after).
 - #517  E6 and `SHADOWABLE_PARAM_IDENTS` carry the same alias/macro blind
         spots as E4, and unlike `GatedDetail` there is no `Sealed`
         equivalent for a tuple-struct constructor, so E6 is the ONLY

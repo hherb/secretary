@@ -13,6 +13,7 @@ passes — see `payload_guard.roots` for why.
 from __future__ import annotations
 
 import sys
+from pathlib import Path
 
 from payload_guard.allowlist import load_allowlist
 from payload_guard.config import ALLOWLIST_PATH, DETAIL_MODULE_REL, REPO_ROOT
@@ -20,7 +21,7 @@ from payload_guard.discovery import (
     _discover_tier_inputs, discover_local_detail_decoys,
     discover_scanned_error_type_names,
 )
-from payload_guard.roots import SCAN_ROOTS
+from payload_guard.roots import SCAN_ROOTS, ScanRoot
 from payload_guard.rules.e1 import scan_source
 from payload_guard.rules.e2 import scan_bridge_plain_declarations
 from payload_guard.rules.e3 import sanctioned_constructor_names, scan_bridge_construction_sites
@@ -32,7 +33,7 @@ from payload_guard.types import Finding
 from payload_guard.use_tree import foreign_use_names
 
 
-def _check_roots_resolve() -> list[str]:
+def _check_roots_resolve(roots: tuple[ScanRoot, ...]) -> list[str]:
     """Every `ScanRoot.path` must exist and contain at least one `.rs` file
     (#496).
 
@@ -55,7 +56,7 @@ def _check_roots_resolve() -> list[str]:
     not be allowlistable.
     """
     problems: list[str] = []
-    for r in SCAN_ROOTS:
+    for r in roots:
         if not r.path.is_dir():
             problems.append(
                 f"SCAN ROOT MISSING: {r.label} -> {r.path} is not a directory. "
@@ -72,8 +73,15 @@ def _check_roots_resolve() -> list[str]:
     return problems
 
 
-def run_real_scan() -> int:
-    root_problems = _check_roots_resolve()
+def run_real_scan(
+    roots: tuple[ScanRoot, ...] = SCAN_ROOTS, repo_root: Path = REPO_ROOT
+) -> int:
+    """Scan `roots` (the real tree by default). `roots`/`repo_root` exist so
+    the BP57 self-test probes can run THIS body against a temporary copy of
+    the tree instead of writing decoys into the live one (#516); `repo_root`
+    must be the directory every root's path sits under, since file labels —
+    and so allowlist keys — are taken relative to it."""
+    root_problems = _check_roots_resolve(roots)
     if root_problems:
         print("error-payload hygiene: FAIL\n", file=sys.stderr)
         for p in root_problems:
@@ -82,10 +90,10 @@ def run_real_scan() -> int:
     allowlist = load_allowlist(ALLOWLIST_PATH)
     sources: dict[str, list[tuple[str, str]]] = {
         r.label: [
-            (str(rs.relative_to(REPO_ROOT)), rs.read_text(encoding="utf-8"))
+            (str(rs.relative_to(repo_root)), rs.read_text(encoding="utf-8"))
             for rs in sorted(r.path.rglob("*.rs"))
         ]
-        for r in SCAN_ROOTS
+        for r in roots
     }
     # Pass 1, ONCE PER ROOT — see `_discover_tier_inputs`. Cross-root vouching
     # is exactly what this separation exists to prevent: a wrapper-local
@@ -106,7 +114,7 @@ def run_real_scan() -> int:
     # file's own foreign `use` bindings withdrawing the bare-name credits
     # that file's namespace contradicts.
     violations: list[Finding] = []
-    for root in SCAN_ROOTS:
+    for root in roots:
         enums, aliases, consts, alias_candidate_names = tiers[root.label]
         detail_src = (
             next(
