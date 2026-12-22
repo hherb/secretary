@@ -65,9 +65,12 @@ describe.each([
   // The token only helps if fills use it: theme.css's buttons hard-coded
   // `color: white` over --color-primary until #529.
   it('every rule with a primary fill takes its text colour from --color-on-primary', () => {
-    const offenders = css
+    const fills = css
       .split('}')
-      .filter((rule) => /background:\s*var\(--color-primary(-hover)?\)/.test(rule))
+      .filter((rule) => /background(-color)?:\s*var\(--color-primary(-hover)?\)/.test(rule));
+    // Floor: a parse that finds no fills would pass the check below vacuously.
+    expect(fills.length).toBeGreaterThan(0);
+    const offenders = fills
       .flatMap((rule) => [...rule.matchAll(/(?:^|[;{\s])color:\s*([^;]+);/g)].map((m) => m[1]))
       .filter((value) => value.trim() !== 'var(--color-on-primary)');
     expect(offenders).toEqual([]);
