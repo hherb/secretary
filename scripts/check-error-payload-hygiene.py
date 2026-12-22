@@ -366,10 +366,11 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
         declaration's type position and cannot tell it from a value of
         that name, so on a wrapper root `fn f(String: String) -> E {
         E::V { detail: String } }` scans clean — as do a closure
-        parameter, a `match` / `for` binding, or the name nested in a
-        pattern (`if let Some(String) = ..`). The PLAIN `let String = ..`
-        (with `mut` / `ref`, and inside `if let` / `while let`) is a
-        finding since #509 (`rules/e3_type_binding.py`). The remaining
+        parameter, a `match` / `for` binding, or the name inside any
+        pattern, parentheses included (`let (String) = ..`,
+        `if let Some(String) = ..`). The PLAIN `let String = ..` (with
+        `mut` / `ref`, the raw spelling `r#String`, and inside `if let` /
+        `while let`) is a finding since #509 (`rules/e3_type_binding.py`). The remaining
         forms are shapes (a) and (c) with a type name in place of a field
         name; unlike (c), a PARAMETER named `String` is visible as plain
         text and could be matched the same way, it just is not yet. On

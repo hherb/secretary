@@ -20,10 +20,12 @@ so the BINDING is the finding instead: the drop-don't-resolve move
 `if let` / `while let`, which contain one) whose bound name is a gated type
 spelling is never legitimate code, so denying it costs nothing.
 
-LIMITS: only the `let <name>` form is matched. The same shadow through a
-function or closure PARAMETER (`fn f(String: T)`, `|String| ..`), a
-`match` arm, a `for` binding, or a name nested inside a pattern
-(`let (a, String) = ..`, `if let Some(String) = ..`) is not — those are the
+LIMITS: only the `let <name>` form is matched (with `ref` / `mut` and the
+raw-identifier spelling `r#String`). The same shadow through a function or
+closure PARAMETER (`fn f(String: T)`, `|String| ..`), a `match` arm, a
+`for` binding, or a name inside any pattern, parentheses included
+(`let (String) = ..`, `let (a, String) = ..`, `if let Some(String) = ..`),
+is not — those are the
 pattern-bind and parameter gaps E3's arm 4 already records (shapes (a) and
 (c) in `check-error-payload-hygiene.py`'s LIMITS), restated for a type
 name instead of a field name.
@@ -38,12 +40,13 @@ import re
 # protects.
 GATED_TYPE_SPELLINGS = ("String", "Detail")
 
-# `let [ref] [mut] <gated type>` not followed by `::`, `(`, `{` or `<`:
+# `let [ref] [mut] [r#]<gated type>` not followed by `::`, `(`, `{` or `<`:
 # those make it a PATH (`let Detail(inner) = d` destructures the tuple
 # struct), not a fresh binding. A type annotation (`let s: String`) never
-# matches, because the name right after `let` is `s`.
+# matches, because the name right after `let` is `s`. `r#String` is the
+# raw-identifier spelling of the same name, and the use site needs no `r#`.
 GATED_TYPE_BINDING_RE = re.compile(
-    r"\blet\s+(?:ref\s+)?(?:mut\s+)?("
+    r"\blet\s+(?:ref\s+)?(?:mut\s+)?(?:r#)?("
     + "|".join(GATED_TYPE_SPELLINGS)
     + r")\b(?!\s*(?:::|\(|\{|<))"
 )

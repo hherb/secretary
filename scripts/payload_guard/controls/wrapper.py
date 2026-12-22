@@ -322,6 +322,19 @@ WRAPPER_POSITIVE_CONTROLS: list[tuple] = [
             } ''',
         {"rule": "E3", "field": "String"},
     ),
+    (
+        "WP18 #509 review: the RAW-IDENTIFIER spelling of WP17. `r#String` "
+        "is the same identifier as `String`, so the use site is still the "
+        "bare token arm 3 accepts; the first version of the binding regex "
+        "required the bare name after `let` and scanned this with zero "
+        "findings",
+        ''' fn f() -> E {
+                #[allow(non_snake_case)]
+                let r#String = leak_a_runtime_string();
+                E::V { detail: String }
+            } ''',
+        {"rule": "E3", "field": "String"},
+    ),
 ]
 
 WRAPPER_NEGATIVE_CONTROLS: list[tuple] = [
