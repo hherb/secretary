@@ -77,6 +77,9 @@ from payload_guard.lexer import (
     balanced_slice, discovery_view, strip_comments, string_literal_token_ends,
 )
 from payload_guard.parsing import split_top_level
+from payload_guard.rules.e3_type_binding import (
+    GATED_TYPE_BINDING_VARIANT, GATED_TYPE_SPELLINGS, gated_type_bindings,
+)
 from payload_guard.types import Finding
 
 # `pub(crate) fn name(` in `error/detail.rs` — the sanctioned detail
@@ -993,6 +996,14 @@ def initializer_is_gated(
        to a depth-zero `;` is never a struct field, enum field, or function
        parameter, so refusing it there costs none of the three legitimate
        declaration shapes arm 3 exists to serve.
+
+       A LOCAL NAMED AFTER THE TYPE reads to this arm exactly like a type
+       position: `let String = leak(); E::V { detail: String }` scanned
+       with zero findings on the wrapper roots, whose gated spelling is
+       `String` (#509). This arm cannot resolve which `String` it sees, so
+       the `let` that introduces such a local is itself a finding
+       (`rules/e3_type_binding.py`, `WP17`). A parameter or pattern bind
+       of that name is not matched — see that module's LIMITS.
     4. The exact same identifier as the field name — the `detail: detail`
        re-wrap. THIS ARM TRUSTS THE NAME, NOT THE VALUE'S PROVENANCE, and
        saying otherwise would be a false claim about a security control. An
@@ -1096,7 +1107,9 @@ def initializer_is_gated(
     # enum field, or function parameter — those are always closed by `)`,
     # `,`, or `}`. `Detail` (#500) is accepted alongside `String`
     # unconditionally, not per-root — see the docstring's arm 3 for why.
-    if stripped in ("String", "Detail") and terminator != ";":
+    # A LOCAL spelled the same way is denied at its `let` instead (#509,
+    # `rules/e3_type_binding.py`).
+    if stripped in GATED_TYPE_SPELLINGS and terminator != ";":
         return True
     # (1) a single string literal, optionally `.into()` / `.to_string()`.
     lit_end = literal_ends.get(start)
@@ -1269,4 +1282,21 @@ def scan_bridge_construction_sites(
                 rule="E3",
             )
         )
+    # #509: a local named after a gated TYPE, which arm 3 cannot tell from a
+    # type position. Unconditional — no initializer can make it legitimate.
+    for offset, type_name in gated_type_bindings(depth_view):
+        if _inside(offset, excluded):
+            continue
+        findings.append(
+            Finding(
+                path=path_label,
+                line=src.count("\n", 0, offset) + 1,
+                source_line=f"{enclosing_fn_name(src, offset)}::let {type_name}",
+                variant=GATED_TYPE_BINDING_VARIANT,
+                field=type_name,
+                field_type=type_name,
+                rule="E3",
+            )
+        )
+    findings.sort(key=lambda f: f.line)
     return findings

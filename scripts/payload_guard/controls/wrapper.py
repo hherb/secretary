@@ -305,6 +305,36 @@ WRAPPER_POSITIVE_CONTROLS: list[tuple] = [
         {"rule": "E5", "field": "macro_rules!"},
         {"path_label": "ffi/secretary-ffi-py/src/detail.rs"},
     ),
+    (
+        "WP17 #509: a LOCAL BINDING named after the gated type. E3's arm 3 "
+        "accepts the bare token `String` as a declaration's type position, "
+        "and on a wrapper root `String` is the gated spelling, so "
+        "`let String = <runtime>; E::V { detail: String }` read as a "
+        "declaration and scanned with ZERO findings against ffi-uniffi "
+        "(verified by execution). `non_snake_case` is a warning, not an "
+        "error, so it compiles. The `let` is now the finding — the "
+        "drop-don't-resolve move `alias_shadowed_names` makes — and the "
+        "expectation pins its field, so the initializer is not what fires",
+        ''' fn f() -> E {
+                #[allow(non_snake_case)]
+                let String = leak_a_runtime_string();
+                E::V { detail: String }
+            } ''',
+        {"rule": "E3", "field": "String"},
+    ),
+    (
+        "WP18 #509 review: the RAW-IDENTIFIER spelling of WP17. `r#String` "
+        "is the same identifier as `String`, so the use site is still the "
+        "bare token arm 3 accepts; the first version of the binding regex "
+        "required the bare name after `let` and scanned this with zero "
+        "findings",
+        ''' fn f() -> E {
+                #[allow(non_snake_case)]
+                let r#String = leak_a_runtime_string();
+                E::V { detail: String }
+            } ''',
+        {"rule": "E3", "field": "String"},
+    ),
 ]
 
 WRAPPER_NEGATIVE_CONTROLS: list[tuple] = [
@@ -354,5 +384,17 @@ WRAPPER_NEGATIVE_CONTROLS: list[tuple] = [
         "exact vacuity #508 removed",
         ''' fn f(a: A) -> E { E::V { uuid_hex: a.uuid_hex } } ''',
         {"allow_field_access": True},
+    ),
+    (
+        "WN7 #509: the binding matcher keys on the BOUND NAME. A `String` "
+        "in a type annotation, a `String::` path, and a `Detail(..)` "
+        "tuple-struct DESTRUCTURE are type positions, not a local named "
+        "after the gated type, and must stay clean",
+        ''' fn f(d: Detail) -> usize {
+                let s: String = String::new();
+                let mut t = String::with_capacity(4);
+                let Detail(inner) = d;
+                s.len() + t.len() + inner.len()
+            } ''',
     ),
 ]

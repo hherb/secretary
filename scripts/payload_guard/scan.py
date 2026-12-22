@@ -24,6 +24,7 @@ from payload_guard.roots import SCAN_ROOTS
 from payload_guard.rules.e1 import scan_source
 from payload_guard.rules.e2 import scan_bridge_plain_declarations
 from payload_guard.rules.e3 import sanctioned_constructor_names, scan_bridge_construction_sites
+from payload_guard.rules.e3_type_binding import GATED_TYPE_BINDING_VARIANT
 from payload_guard.rules.e4 import scan_bridge_gated_detail_impls
 from payload_guard.rules.e5 import scan_wrapper_format_confinement
 from payload_guard.rules.e6 import scan_bridge_detail_construction
@@ -183,6 +184,12 @@ def run_real_scan() -> int:
                 # every field regardless of `Display`), so "interpolates"
                 # would misdescribe it.
                 detail = f"variant {v.variant} declares `{v.field}: {v.field_type}` (not gated)"
+            elif v.rule == "E3" and v.variant == GATED_TYPE_BINDING_VARIANT:
+                detail = (
+                    f"`let {v.field}` binds a local named after a gated type; "
+                    "rule E3 reads a bare type name as a declaration, so the "
+                    "local could launder any value into a gated field"
+                )
             elif v.rule == "E3":
                 detail = (
                     f"gated field `{v.field}` is built from an unsanctioned "
