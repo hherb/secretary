@@ -260,7 +260,8 @@ fn parse_plaintext_map(map: &[(Value, Value)]) -> Result<BlockPlaintext, BlockEr
                 records = Some(take_records(v)?);
             }
             _ => {
-                // Forward-compat: any other key is preserved verbatim.
+                // Forward-compat: any other key is preserved as its parsed
+                // value, not its input bytes (§6.3.2).
                 // The float/tag walker at the top of decode_plaintext()
                 // has already vetted v's subtree. `value_to_unknown`
                 // re-serialises `v` to canonical bytes regardless (see its

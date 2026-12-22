@@ -36,15 +36,29 @@
 //!    records. The decoder rejects any of these — including inside
 //!    forward-compat unknown values (§6.3.2).
 //! 5. Duplicate map keys are forbidden (RFC 8949 §5.4); the decoder
-//!    rejects them.
+//!    rejects them in every map it interprets. Rules 1 and 5 are scoped to
+//!    interpreted material (crypto-design §6.2), so inside a forward-compat
+//!    unknown value key order and repeated keys are NOT checked.
 //!
 //! ## Forward compatibility (§6.3.2)
 //!
-//! Decoders preserve unknown record-level and field-level keys verbatim
-//! into [`Record::unknown`] / [`RecordField::unknown`]. A v1 client
-//! receiving a v2 record (with new top-level or per-field keys) stores
-//! the unrecognised material verbatim; on `decode → encode` round-trip,
-//! the produced bytes are bit-identical to the input, because:
+//! Decoders preserve unknown record-level and field-level keys into
+//! [`Record::unknown`] / [`RecordField::unknown`]. "Preserve" means the
+//! parsed *value* — its structure, entry order and any repeated keys — not
+//! the input bytes. `decode` parses the whole body through `ciborium`
+//! before it can tell known keys from unknown ones, and that parse
+//! normalises the encoding, so an indefinite-length item or a
+//! non-shortest-form integer or length prefix inside an unknown subtree no
+//! longer re-encodes to its input and the whole record is rejected as
+//! [`RecordError::NonCanonicalEncoding`] (vault-format §6.3.2). A v2 client
+//! must therefore emit its own subtrees in the deterministic profile, or a
+//! v1 client cannot decode the record at all. Both halves (six rejected
+//! encodings, two tolerated orderings) are pinned at both levels by
+//! `tests/forward_compat.rs`'s
+//! `unknown_subtree_tolerates_key_order_and_duplicates_but_not_encoding_at_both_levels`.
+//!
+//! For any input `decode` accepts, the `decode → encode` round-trip is
+//! bit-identical, because:
 //!
 //! - We collect every unrecognised key into the `unknown` map.
 //! - On re-encode, `record_to_canonical` splices unknown entries (borrowed
@@ -248,9 +262,12 @@ pub struct RecordField {
     pub last_mod: u64,
     /// 16-byte UUID of the device that performed the last modification.
     pub device_uuid: [u8; RECORD_UUID_LEN],
-    /// Unknown field-level keys preserved verbatim per §6.3.2 forward
-    /// compatibility. A v1 client that receives a v2 field with extra
-    /// per-field keys round-trips them bit-identically.
+    /// Unknown field-level keys, preserved as parsed values per §6.3.2
+    /// forward compatibility. A v1 client that receives a v2 field with
+    /// extra per-field keys round-trips them bit-identically, provided the
+    /// v2 subtree uses definite lengths and shortest-form heads: such an
+    /// encoding-level departure inside it is rejected on decode, while key
+    /// order and repeated keys there survive (see the module doc).
     ///
     /// Stored in a [`BTreeMap`] keyed by the unknown key's text so the
     /// re-encode path produces a deterministic ordering before the
@@ -330,9 +347,9 @@ pub struct Record {
     /// `field.last_mod ≤ merged.tombstoned_at_ms`, making the merge
     /// associative across arbitrary tombstone histories (§11.3).
     pub tombstoned_at_ms: u64,
-    /// Unknown record-level keys preserved verbatim per §6.3.2 forward
-    /// compatibility. See [`RecordField::unknown`] for the storage
-    /// rationale.
+    /// Unknown record-level keys, preserved as parsed values per §6.3.2
+    /// forward compatibility. See [`RecordField::unknown`] for the storage
+    /// rationale and the encoding proviso.
     pub unknown: BTreeMap<String, UnknownValue>,
 }
 
