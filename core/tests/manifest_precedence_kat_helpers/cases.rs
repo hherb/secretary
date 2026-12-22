@@ -67,7 +67,7 @@ impl Level {
     /// The key this level repeats.
     ///
     /// Each is §4.2-REQUIRED in its own map and has a declared type a
-    /// text string violates, so [`Shape::WrongType`]'s second copy is
+    /// text string violates, so [`PlantedShape::WrongType`]'s second copy is
     /// genuinely malformed for it rather than merely unusual.
     pub fn key(self) -> &'static str {
         match self {
@@ -202,9 +202,10 @@ pub enum PlantedShape {
     ///
     /// Both shapes exist because §6.2 rule 4 forbids two different
     /// things, and a reader that walked for floats but not tags would be
-    /// conformant against a corpus carrying only [`PlantedShape::Float`]. They
-    /// share one [`Expect`] word -- see its doc for why the DISTINCTION
-    /// is carried by the label and the bytes rather than by the column.
+    /// conformant against a corpus carrying only [`PlantedShape::Float`].
+    /// They share one [`Expect`] word -- see its doc for why the
+    /// DISTINCTION is carried by the label and the bytes rather than by
+    /// the column.
     Tag,
 }
 
@@ -240,8 +241,11 @@ impl PlantedShape {
     }
 
     /// The one level a level-restricted shape may be planted at, or `None`
-    /// for a shape every level admits. The restriction is declared HERE
-    /// and enforced by [`Planted::new`]; nothing else restates it.
+    /// for a shape every level admits. This is the declaration
+    /// [`Planted::new`] enforces. [`PlantedShape::ANY_LEVEL`] is its
+    /// hand-written complement, and the entry file's
+    /// `a_level_restricted_shape_is_refused_everywhere_but_its_own_level`
+    /// restates it on purpose, as an independent second declaration.
     pub fn required_level(self) -> Option<Level> {
         match self {
             PlantedShape::OutOfRange => Some(Level::KdfParams),

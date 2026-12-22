@@ -27,8 +27,8 @@
 //!
 //! **So this corpus carries no row pairing a repeat with a rule 1-3
 //! violation**, and adding one would make it reject a conformant reader.
-//! An earlier revision did carry one; see `PlantedShape`'s doc for what replaced
-//! it and why a local assertion pins that property better than a
+//! An earlier revision did carry one; see `PlantedShape`'s doc for what
+//! replaced it and why a local assertion pins that property better than a
 //! cross-language row could.
 //!
 //! # Why it is a corpus and not two unit tests
@@ -311,8 +311,8 @@ fn the_corpus_covers_every_level_and_every_planted_shape() {
          a perfect result"
     );
     // Outside the product on purpose (each needs a key the other levels
-    // lack), so `PlantedShape::ANY_LEVEL` above does not require them and nothing
-    // else would notice one going missing.
+    // lack), so `PlantedShape::ANY_LEVEL` above does not require them and
+    // nothing else would notice one going missing.
     for want in ["kdf_params__out_of_range", "top_version__bad_version"] {
         assert!(
             labels.contains(&want),
