@@ -3,7 +3,7 @@
 
 use secretary_core::vault::manifest::decode_manifest;
 
-use super::assert::assert_precedence;
+use super::assert::{assert_precedence, Expectation};
 use super::build::{baseline_bytes, body_for};
 use super::cases::all_cases;
 use super::fixture_path;
@@ -39,21 +39,15 @@ fn generate_manifest_precedence_kat() {
     for case in all_cases() {
         let label = case.label();
         let planted = body_for(&case);
-        let expect = case.expect();
+        let expect = Expectation::for_case(&case, &planted);
 
-        assert_precedence(
-            &label,
-            expect,
-            case.field(),
-            planted.dup_index,
-            &decode_manifest(&planted.bytes),
-        );
+        assert_precedence(&label, expect, &decode_manifest(&planted.bytes));
 
         rows.push(serde_json::json!({
             "label": label,
             "manifest_body_hex": hex::encode(&planted.bytes),
-            "expect": expect.name(),
-            "field": case.field(),
+            "expect": expect.word().name(),
+            "field": expect.field(),
             // Python-only, and the mirror of `dup_index` below:
             // `ManifestError::DuplicateKey` carries no map name, so the
             // Rust replay checks this column against the case table but
@@ -62,8 +56,11 @@ fn generate_manifest_precedence_kat() {
             "map": case.map_label(),
             // Rust-only: `conformance.py` reports no ordinal, and §4.2
             // does not require one. Recorded so the Rust replay's
-            // assertion is data-driven rather than recomputed.
-            "dup_index": planted.dup_index,
+            // assertion is data-driven rather than recomputed. Null on
+            // every row that reports no repeat, rule-4 rows included:
+            // their plant did insert at an ordinal, but no decoder
+            // reports it, so the column would be unread data (#638).
+            "dup_index": expect.index(),
         }));
     }
 

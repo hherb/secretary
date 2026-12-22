@@ -46,14 +46,15 @@
 //!
 //! One row per `(map, second-copy shape)` pair plus one accept control.
 //! `expect` is a closed three-word vocabulary; `field` names the repeated
-//! key on the rows that report one; `dup_index` is Rust-only, since §4.2
-//! requires no ordinal and `conformance.py` reports none.
+//! key on the rows that report one; `dup_index` is the ordinal reported on
+//! those same rows and null on every other (#638), and it is Rust-only,
+//! since §4.2 requires no ordinal and `conformance.py` reports none.
 
 mod manifest_precedence_kat_helpers;
 
 use secretary_core::vault::manifest::decode_manifest;
 
-use manifest_precedence_kat_helpers::assert::assert_precedence;
+use manifest_precedence_kat_helpers::assert::{assert_precedence, Expectation};
 use manifest_precedence_kat_helpers::build::body_for;
 use manifest_precedence_kat_helpers::cases::{all_cases, Expect, Level, Planted, PlantedShape};
 use manifest_precedence_kat_helpers::fixture_path;
@@ -95,45 +96,45 @@ fn manifest_precedence_kat_replays() {
         let label = row["label"].as_str().expect("label");
         let bytes = hex::decode(row["manifest_body_hex"].as_str().expect("hex"))
             .unwrap_or_else(|e| panic!("row {label}: bad hex: {e}"));
-        let expect = expect_of(row, label);
-        let dup_index = row["dup_index"].as_u64().map(|n| n as usize);
-
-        assert_precedence(
-            label,
-            expect,
-            field_str(row, "field"),
-            dup_index,
-            &decode_manifest(&bytes),
-        );
+        assert_precedence(label, expect_of(row, label), &decode_manifest(&bytes));
     }
 }
 
-/// Reconstruct a row's `Expect` from its `expect` column, rejecting an
-/// unrecognised word rather than treating it as "no expectation".
+fn dup_index(row: &serde_json::Value) -> Option<usize> {
+    match &row["dup_index"] {
+        serde_json::Value::Null => None,
+        v => Some(
+            v.as_u64()
+                .unwrap_or_else(|| panic!("dup_index must be a non-negative integer"))
+                as usize,
+        ),
+    }
+}
+
+/// Reconstruct a row's [`Expectation`] from its `expect`, `field` and
+/// `dup_index` columns, rejecting an unrecognised word rather than treating
+/// it as "no expectation".
 ///
-/// The `field` column is checked here too, because the pairing is what
-/// carries meaning: `duplicate_key` without a key to name would degrade to
-/// "rejected as a duplicate of something", and every other word forbids
-/// one.
-fn expect_of(row: &serde_json::Value, label: &str) -> Expect {
+/// The pairing is what carries meaning, so it is checked here, once, and an
+/// `Expectation` cannot hold the wrong one: `duplicate_key` without a key or
+/// an ordinal would degrade to "rejected as a duplicate of something", and
+/// every other word forbids both -- an ordinal on a `rule4` row is data no
+/// reader asserts (#638).
+fn expect_of<'a>(row: &'a serde_json::Value, label: &str) -> Expectation<'a> {
     let want = row["expect"].as_str().expect("expect column");
-    let field = field_str(row, "field");
-    let expect = match want {
-        "accept" => Expect::Accept,
-        "duplicate_key" => Expect::DuplicateKey,
-        "rule4" => Expect::Rule4,
-        other => panic!(
+    match (want, field_str(row, "field"), dup_index(row)) {
+        ("accept", None, None) => Expectation::Accept,
+        ("rule4", None, None) => Expectation::Rule4,
+        ("duplicate_key", Some(field), Some(index)) => Expectation::DuplicateKey { field, index },
+        (word, _, _) if Expect::ALL_NAMES.contains(&word) => panic!(
+            "row {label}: the `field` and `dup_index` columns are required exactly when \
+             `expect` is duplicate_key, and forbidden otherwise"
+        ),
+        (other, _, _) => panic!(
             "row {label}: unrecognised expect {other:?}; the closed vocabulary is {:?}",
             Expect::ALL_NAMES
         ),
-    };
-    assert_eq!(
-        field.is_some(),
-        expect == Expect::DuplicateKey,
-        "row {label}: a `field` column is required exactly when `expect` is \
-         duplicate_key, and forbidden otherwise"
-    );
-    expect
+    }
 }
 
 /// A row's BYTES must be the ones its label describes.
@@ -193,15 +194,16 @@ fn every_row_matches_the_case_table() {
                  the row was hand-edited, or the table changed without regenerating it"
             )
         };
+        let want = Expectation::for_case(&case, &body_for(&case));
         assert_eq!(
             row["expect"].as_str(),
-            Some(case.expect().name()),
+            Some(want.word().name()),
             "{}",
             hand_edited("expect")
         );
         assert_eq!(
             field_str(row, "field"),
-            case.field(),
+            want.field(),
             "{}",
             hand_edited("field")
         );
@@ -211,12 +213,7 @@ fn every_row_matches_the_case_table() {
             "{}",
             hand_edited("map")
         );
-        assert_eq!(
-            row["dup_index"].as_u64().map(|n| n as usize),
-            body_for(&case).dup_index,
-            "{}",
-            hand_edited("dup_index")
-        );
+        assert_eq!(dup_index(row), want.index(), "{}", hand_edited("dup_index"));
     }
 }
 
