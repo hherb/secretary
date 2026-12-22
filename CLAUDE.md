@@ -430,8 +430,9 @@ Practical consequence: when a Rust change alters observable byte format or merge
 
 **`conformance.py` is a thin entrypoint over `conformance_lib/` (#593).** The file
 was 6849 lines; it is now 160 (156 until #550's dependency-bound comment),
-over an **82**-file package (re-measured at the #725 split; see the dated re-measurement entries below) whose largest
-module is `sections/value_type_discipline.py` at **849** lines, then
+over an **82**-file package (re-measured at the #725 split; see the dated
+re-measurement entries below) whose largest module is
+`sections/value_type_discipline.py` at **849** lines, then
 `sections/value_type_structure.py` at 550 (both re-measured at #700/#715),
 `sections/nesting_depth.py` at 492, `sections/manifest_canonicality_cause.py`
 at 491 and `codec/scanner.py` at 479 (re-measured at #725) — **two** past the
