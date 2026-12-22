@@ -17,12 +17,12 @@
 //!
 //! labels_for_record applies the gate **before** `expose_text` is ever
 //! called, so a non-allowlisted field's plaintext is never materialised at
-//! all — not even into a discarded local.
+//! all — not even into a discarded local. That ordering is a property of the
+//! `gate` module's types, not of statement order (#534).
 //!
 //! Values are truncated to [`MAX_LABEL_CHARS`] here, in Rust, so an oversized
 //! field never reaches the webview.
 
-use secretary_core::crypto::secret::SecretString;
 use secretary_ffi_bridge::Record;
 
 /// Field names eligible to become a row's title, in priority order.
@@ -103,26 +103,29 @@ impl std::fmt::Debug for RecordLabels {
     }
 }
 
-/// One allowlisted field that cleared the gate, with its priority.
+use gate::{Candidate, TitleField};
+
+/// The gate, as types (#534). A child module so that its private fields are
+/// private to `labels_for_record` too: Rust privacy is module-subtree scoped,
+/// so a struct defined in this file's own module would be constructible by a
+/// literal anywhere in it, and the ordering would be a comment again.
 ///
-/// A named struct rather than the `(usize, String, String)` this used to be:
-/// the two `String`s are adjacent and same-typed, so `push((rank, value,
-/// name))` compiled cleanly and silently swapped the label with the field
-/// name. `labels_for_record` — the only production producer — is not
-/// unit-testable (see its doc), so nothing but the integration test's exact
-/// title string would have caught it (#526 review).
-pub(crate) struct Candidate {
-    pub(crate) rank: usize,
-    pub(crate) name: String,
-    /// The field's decrypted plaintext, zeroize-on-drop.
-    ///
-    /// Not a bare `String`: the candidate list holds more than what ships.
-    /// Priority-race losers never reach the frontend at all, and for a value
-    /// longer than [`MAX_LABEL_CHARS`] only the truncated head does — so the
-    /// tail is residue with no wire destination. `reveal.rs` beside this was
-    /// hardened under #513's memory-hygiene pass and this code was not (#527).
-    pub(crate) value: SecretString,
-}
+/// The ONLY `expose_text` call in this module tree is [`TitleField::expose`],
+/// and the only way to hold a `TitleField` is [`TitleField::classify`], which
+/// returns one solely for an allowlisted name. So no `Candidate` can be built
+/// by exposing first and classifying later: that path does not compile.
+///
+/// **What this does NOT close.** `FieldHandle::expose_text` is `pub` on the
+/// bridge, so a direct `handle.expose_text()` written elsewhere in this file,
+/// or in this crate, still compiles. The type pins the path that produces a
+/// [`Candidate`], not every path that could read a field. Pinning that sink
+/// crate-wide is #533. Like `Detail` (#500), the compiler guarantees one
+/// path; it does not guarantee every path that could read the same value.
+///
+/// It lives in its own file (`record_title/gate.rs`) only for size. A
+/// file-backed `mod` has the same privacy as an inline one, and `gate`
+/// declares no child module, so nothing below it can reach the fields either.
+mod gate;
 
 /// Priority rank of `name` within TITLE_NAMES, or `None` if it is not
 /// allowlisted. Lower rank wins. Matching is exact and case-sensitive —
@@ -164,8 +167,8 @@ fn fallback_title(record_type: &str) -> String {
 /// candidate"; the distinct-name check is defence-in-depth for direct callers
 /// of this function, which the unit tests are.
 pub(crate) fn select_labels(record_type: &str, mut candidates: Vec<Candidate>) -> RecordLabels {
-    candidates.retain(|c| !c.value.expose().trim().is_empty());
-    candidates.sort_by_key(|c| c.rank);
+    candidates.retain(|c| !c.value().expose().trim().is_empty());
+    candidates.sort_by_key(Candidate::rank);
 
     let Some(first) = candidates.first() else {
         return RecordLabels {
@@ -173,64 +176,42 @@ pub(crate) fn select_labels(record_type: &str, mut candidates: Vec<Candidate>) -
             subtitle: None,
         };
     };
-    let title = truncate(first.value.expose().trim());
+    let title = truncate(first.value().expose().trim());
 
     let subtitle = candidates
         .iter()
-        .find(|c| c.name != first.name)
-        .map(|c| format!("{}: {}", c.name, truncate(c.value.expose().trim())));
+        .find(|c| c.name() != first.name())
+        .map(|c| format!("{}: {}", c.name(), truncate(c.value().expose().trim())));
 
     RecordLabels { title, subtitle }
 }
 
 /// Derive a record's row labels, gating **before** any plaintext is exposed.
 ///
-/// The ordering in the loop body is the security property: `allowlist_rank`
-/// and `is_text` are both checked before `expose_text` is called, so a
-/// non-allowlisted or binary field's plaintext is never materialised — not
-/// even into a local that is immediately dropped.
+/// The security property is an ordering: the allowlist and `is_text` checks
+/// both precede `expose_text`, so a non-allowlisted or binary field's
+/// plaintext is never materialised — not even into a local that is
+/// immediately dropped.
 ///
-/// **What is and isn't tested.** `title_path` in `tests/ipc_integration.rs`
-/// pins the OUTPUT half of this property black-box: a non-allowlisted
-/// field's plaintext never reaches the serialized DTO. It cannot pin the
-/// ORDERING half — that the value is never materialised in the first place,
-/// as opposed to materialised-then-discarded — because materialisation is
-/// invisible from the wire: moving `expose_text` above the `allowlist_rank`
-/// check, or deleting the `is_text` guard, would produce byte-identical
-/// output (the value is dropped by `continue` either way) and every existing
-/// test would still pass. That half is enforced by code structure and by
-/// review, not by a test. Do not reorder.
+/// **How it is enforced.** By the types in `gate` (#534), not by this
+/// function's statement order: a `Candidate` can only come out of
+/// `TitleField::expose`, which runs the `is_text` check, and a `TitleField`
+/// only out of `TitleField::classify`, which runs the allowlist check. No
+/// test could do this job. `title_path` in
+/// `tests/ipc_integration.rs` pins the OUTPUT half black-box (a
+/// non-allowlisted field's plaintext never reaches the serialized DTO), but
+/// materialise-then-discard is invisible from the wire, so a reordered gate
+/// produced byte-identical output with every test green. See `gate`'s doc for
+/// what the type does not close.
 ///
 /// Not unit-testable either way: `Record` cannot be constructed outside the
 /// bridge (`Record::new` is `pub(crate)`), so `title_path` drives the real
 /// read path over a real vault instead of calling this function directly.
 pub fn labels_for_record(record: &Record) -> RecordLabels {
-    let mut candidates: Vec<Candidate> = Vec::new();
-    for i in 0..record.field_count() {
-        let Some(handle) = record.field_at(i) else {
-            continue;
-        };
-        let name = handle.name();
-        // GATE — both checks precede expose_text. Do not reorder.
-        let Some(rank) = allowlist_rank(&name) else {
-            continue;
-        };
-        if !handle.is_text() {
-            continue;
-        }
-        let Some(value) = handle.expose_text() else {
-            continue;
-        };
-        // Wrapped at the point of production, so the value is
-        // `ZeroizeOnDrop`-covered for its whole life in this vector — losers
-        // and truncated tails included (#527). `SecretString::new` MOVES the
-        // String, so this adds no copy.
-        candidates.push(Candidate {
-            rank,
-            name,
-            value: SecretString::new(value),
-        });
-    }
+    let candidates: Vec<Candidate> = (0..record.field_count())
+        .filter_map(|i| record.field_at(i))
+        .filter_map(|handle| TitleField::classify(&handle)?.expose())
+        .collect();
     select_labels(&record.record_type(), candidates)
 }
 
@@ -238,12 +219,16 @@ pub fn labels_for_record(record: &Record) -> RecordLabels {
 mod tests {
     use super::*;
 
+    /// `rank` must equal the rank the gate assigns `name`; asserted, so a
+    /// test cannot fabricate a candidate the gate would rank differently.
     fn cand(rank: usize, name: &str, value: &str) -> Candidate {
-        Candidate {
+        let c = Candidate::for_test(name, value);
+        assert_eq!(
+            c.rank(),
             rank,
-            name: name.to_owned(),
-            value: SecretString::new(value.to_owned()),
-        }
+            "test rank disagrees with the gate for {name}"
+        );
+        c
     }
 
     // ---- allowlist_rank: the security gate ----
