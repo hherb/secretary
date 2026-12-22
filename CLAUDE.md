@@ -1274,7 +1274,7 @@ out — it has been wrong twice:
   comment now says so after an intermediate draft claimed otherwise and
   was measured false: dropping mutation rows trips the
   `rows.len() == cases.len()` assertion first, and regenerating past that
-  trips `want_re_encode == 17`. What IS measured is that the comparison
+  trips `want_re_encode == 24` (17 until #623). What IS measured is that the comparison
   is live (a duplicated `ALL_CAUSES` entry reds it, and shortening the
   array is a compile error). The direction it exists for — a FIFTH
   `NonCanonicalCause` with no corpus row — needs a real variant to

@@ -322,8 +322,10 @@ impl SortedArray {
     ///
     /// Block 0 is spelled WITHOUT an index (`block_recipients`, not
     /// `block0_recipients`) so the five labels #613 committed keep their
-    /// bytes and the fixture stays additive -- the 21 splice rows and the
-    /// original 9 mutation rows are byte-identical across this change.
+    /// spelling. (That also kept #613's review round additive: the 21 splice
+    /// rows and the original 9 mutation rows stayed byte-identical. #623
+    /// then rewrote every body by growing the arrays to three; the labels
+    /// survived it unchanged.)
     pub fn label(self) -> String {
         match self {
             SortedArray::VectorClock => "vector_clock".to_string(),

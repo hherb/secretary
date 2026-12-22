@@ -67,13 +67,13 @@
 
 #![forbid(unsafe_code)]
 
-use secretary_core::vault::manifest::{decode_manifest, ManifestError, NonCanonicalCause};
+use secretary_core::vault::manifest::decode_manifest;
 
 mod manifest_canonicality_kat_helpers;
 
 use helpers::assert::{assert_rejection_mechanism, cause_name, Mechanism, ALL_CAUSES};
-use helpers::build::{base_manifest, body_for_case, reverse_array, swap_tail};
-use helpers::cases::{all_cases, mutations, Case, Level, SortedArray, Verdict, SHAPES};
+use helpers::build::body_for_case;
+use helpers::cases::{all_cases, mutations, Case, Level, Verdict, SHAPES};
 use helpers::fixture_path;
 use manifest_canonicality_kat_helpers as helpers;
 
@@ -325,7 +325,8 @@ fn manifest_canonicality_kat_replays() {
     // mutation)", which was then measured and is FALSE: dropping the four
     // `keyorder__*` cases trips the `rows.len() == cases.len()`
     // assertion 180 lines above, and regenerating past that trips
-    // `want_re_encode == 15`. Every mutation constructible against
+    // `want_re_encode == 24` (15 when this was measured, before #613's
+    // review round and #623 added rows). Every mutation constructible against
     // today's tree front-runs this one.
     //
     // What IS measured: the comparison is live -- pointing one
@@ -429,106 +430,7 @@ fn no_mutation_label_can_be_read_as_a_splice_row() {
     }
 }
 
-/// The five §4.2 array sort disciplines are ENFORCED, each with the cause
-/// that names it, and the corpus carrying them is not vacuous (#595, #613).
-///
-/// Three halves, and the third arrived with #613. Every corpus row carries
-/// two entries in all five arrays, but "two entries, in order" is only
-/// evidence that sorted input is ACCEPTED. This reverses each array in turn
-/// and asserts the decoder REJECTS -- so no-op'ing `parse_manifest_map`'s
-/// order checks, or `encode_manifest`'s sort, fails here. Before #595, all
-/// five arrays were empty or single-element in every row, so both could be
-/// removed with the whole suite green.
-///
-/// The third half is the CAUSE. Until #613 this asserted only `is_err()`,
-/// which every other §4.2 rejection also satisfies -- so a classifier that
-/// stopped attributing array disorder and fell through to `Unclassified`
-/// passed here unchanged. That mattered because `NonCanonicalCause::
-/// ArraySortOrder`'s whole claim is that it is DECISIVE, read off the
-/// parsed `Manifest` rather than off a divergence position.
-///
-/// **Deliberately kept even though `arraysort__*` now covers the same five
-/// arrays.** These two are not redundant: the corpus rows replay COMMITTED
-/// bytes, this computes them fresh from the current `base_manifest`, and
-/// the reversal is the single shared `reverse_array` so the two cannot
-/// drift. Delete the fixture entirely and the five disciplines are still
-/// pinned here.
-#[test]
-fn array_sort_disciplines_are_enforced_and_not_vacuous() {
-    let body = {
-        let m = base_manifest(Level::Top);
-        secretary_core::vault::manifest::encode_manifest(&m)
-            .expect("encode")
-            .expose()
-            .to_vec()
-    };
-    decode_manifest(&body).expect("baseline: the unreversed fixture must decode");
-
-    for array in SortedArray::ALL {
-        let mutated = reverse_array(&body, array);
-        assert_ne!(
-            mutated, body,
-            "reversing {array:?} produced an identical body -- the case is \
-             vacuous"
-        );
-        let err = decode_manifest(&mutated).expect_err(&format!(
-            "{array:?} reversed was ACCEPTED -- §4.2's sort discipline for \
-             it is not enforced"
-        ));
-        match err {
-            ManifestError::NonCanonicalEncoding { cause, .. } => assert_eq!(
-                cause,
-                NonCanonicalCause::ArraySortOrder,
-                "{array:?} reversed was rejected, but the cause was \
-                 {cause:?} -- ArraySortOrder is DECISIVE (read off the parsed \
-                 Manifest by `classify::arrays_are_sorted`), so anything else \
-                 means the classifier stopped attributing array disorder"
-            ),
-            other => panic!(
-                "{array:?} reversed must be rejected by the §4.3 step-4 \
-                 re-encode comparison, got {other}"
-            ),
-        }
-    }
-}
-
-/// A sort check that reads only the FIRST PAIR of an array is not
-/// conformant, and the corpus can tell (#623).
-///
-/// Until #623 every array in `base_manifest` held exactly two entries, so a
-/// full adjacent scan and an `ids[0] <= ids[1]` check were the same
-/// function: replacing the Python reader's sort predicate with a
-/// first-pair-only check left every `conformance.py` section green. A
-/// REVERSAL of three entries does not fix that on its own -- it still
-/// disturbs the first pair -- so the `arraysort__*_tail` rows swap the LAST
-/// two entries instead. This pins both halves: every array is long enough
-/// for that swap, and the swap leaves the first pair in order while still
-/// being rejected as `ArraySortOrder`.
-#[test]
-fn a_tail_swap_leaves_the_first_pair_sorted_and_is_still_rejected() {
-    let m = base_manifest(Level::Top);
-    let body = secretary_core::vault::manifest::encode_manifest(&m)
-        .expect("encode")
-        .expose()
-        .to_vec();
-
-    for array in SortedArray::ALL {
-        let mutated = swap_tail(&body, array);
-        assert_ne!(mutated, body, "{array:?}: the tail swap is a no-op");
-        let swapped = decode_manifest(&mutated);
-        let err = swapped.expect_err(&format!(
-            "{array:?} with its last two entries swapped was ACCEPTED -- the \
-             sort check reads only part of the array"
-        ));
-        match err {
-            ManifestError::NonCanonicalEncoding { cause, .. } => assert_eq!(
-                cause,
-                NonCanonicalCause::ArraySortOrder,
-                "{array:?} tail-swapped was rejected with {cause:?}, not \
-                 ArraySortOrder -- `classify::arrays_are_sorted` reads only \
-                 part of the array"
-            ),
-            other => panic!("{array:?} tail-swapped: unexpected rejection {other}"),
-        }
-    }
-}
+// The two fixture-independent sort-discipline tests
+// (`array_sort_disciplines_are_enforced_and_not_vacuous` and #623's
+// tail-swap twin) live in `manifest_canonicality_kat_helpers/
+// sort_disciplines.rs`, moved there to keep this file under 500 lines.
