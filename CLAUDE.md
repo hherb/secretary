@@ -433,10 +433,11 @@ Practical consequence: when a Rust change alters observable byte format or merge
 was 6849 lines; it is now 160 (156 until #550's dependency-bound comment),
 over an **83**-file package (re-measured at #553's Section DK; see the dated
 re-measurement entries below) whose largest module is
-`sections/value_type_discipline.py` at **849** lines, then
-`sections/value_type_structure.py` at 550 (both re-measured at #700/#715),
-`sections/nesting_depth.py` at 492, `sections/manifest_canonicality_cause.py`
-at 491 and `codec/scanner.py` at 479 (re-measured at #725) — **two** past the
+`sections/value_type_discipline.py` at **850** lines, then
+`sections/value_type_structure.py` at 550, `codec/scanner.py` at 497 (479
+until #615's `Rule62` enum, three lines under the threshold),
+`sections/nesting_depth.py` at 492 and `sections/manifest_canonicality_cause.py`
+at 491 (all re-measured at #615) — **two** past the
 500-line split threshold (#683). That count was three at the #689
 merge-base, two after #641/#691 shrank `sections/nesting_depth.py` 30 net
 lines (522 -> 492) while deleting the now-callerless
@@ -519,17 +520,18 @@ then the PR #720 review moved its class tables out to the new
 `sections/rule_token_seed_classes.py` (133), taking it 496 -> 382 and out of
 the six, and `scanner.py` back in; then #725 split
 `codec/manifest_decode.py` 501 -> 371, taking it out of the six and
-`sections/required_key_determinism.py` back in):
-849 `value_type_discipline.py`, 550 `value_type_structure.py`,
-492 `sections/nesting_depth.py`,
-491 `sections/manifest_canonicality_cause.py`, 479 `codec/scanner.py`,
+`sections/required_key_determinism.py` back in; then #615 grew
+`codec/scanner.py` 479 -> 497, from fifth to third):
+850 `value_type_discipline.py`, 550 `value_type_structure.py`,
+497 `codec/scanner.py`, 492 `sections/nesting_depth.py`,
+491 `sections/manifest_canonicality_cause.py`,
 390 `sections/required_key_determinism.py` — TWO past the 500-line threshold
 (`codec/manifest_decode.py` was a third at 501 from #723 until #725). The
 concrete effect of #641/#691 on the ranking: `nesting_depth.py` fell out of
 the "past the 500-line threshold" set entirely (522 -> 492, now under 500)
 and dropped from second place to a near-tie against
 `manifest_canonicality_cause.py` (492 vs 491, one line apart, where it
-previously led by 31) — fourth/fifth then, third/fourth since #725.
+previously led by 31) — fourth/fifth then, third/fourth from #725, fourth/fifth again since #615.
 `codec/card.py` (135 -> 281, +146 net) and `codec/well_formed.py` (212 ->
 199, -13 net) also changed substantially but neither was ever in the top six
 and neither entered it.
