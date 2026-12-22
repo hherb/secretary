@@ -195,8 +195,9 @@ pub(crate) fn select_labels(record_type: &str, mut candidates: Vec<Candidate>) -
 ///
 /// **How it is enforced.** By the types in `gate` (#534), not by this
 /// function's statement order: a `Candidate` can only come out of
-/// `TitleField::expose`, which runs both checks, and a `TitleField` only out
-/// of `TitleField::classify`. No test could do this job. `title_path` in
+/// `TitleField::expose`, which runs the `is_text` check, and a `TitleField`
+/// only out of `TitleField::classify`, which runs the allowlist check. No
+/// test could do this job. `title_path` in
 /// `tests/ipc_integration.rs` pins the OUTPUT half black-box (a
 /// non-allowlisted field's plaintext never reaches the serialized DTO), but
 /// materialise-then-discard is invisible from the wire, so a reordered gate
