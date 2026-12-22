@@ -154,6 +154,25 @@ jobs:
         run: >-
           cargo test --release --locked -p secretary-core
           --features differential-replay --test differential_replay
+      # ffi-py's Python test layer (#501). `cargo test` above runs only the
+      # crate's inline Rust units; `ffi/secretary-ffi-py/tests/*.py` exercise
+      # the built wheel through Python's import machinery, and until this step
+      # nothing ran them — two had gone stale on `main` unnoticed.
+      #
+      # `uv run` syncs the project venv first, building the cdylib through the
+      # maturin build backend into the shared `target/` (so it reuses this
+      # job's release artifacts). `--reinstall-package` forces that rebuild:
+      # uv caches a wheel built from a local source keyed on its Python
+      # metadata, not on the Rust sources, so without it a restored uv cache
+      # could hand pytest a STALE `.so` (the trap ffi-py's README records).
+      # `--locked` refuses a `uv.lock` that disagrees with `pyproject.toml`.
+      #
+      # Linux only, like the replay step: the binding is platform-independent
+      # Rust behind PyO3, and the macOS leg would pay a second wheel build for
+      # no signal this leg does not give. Pinned by `scripts/check-ci-wiring.py`.
+      - name: 'pytest ffi/secretary-ffi-py (PyO3 binding through Python)'
+        if: runner.os == 'Linux'
+        run: uv run --locked --reinstall-package secretary-ffi-py --directory ffi/secretary-ffi-py pytest
 
   desktop-test:
     name: desktop vitest

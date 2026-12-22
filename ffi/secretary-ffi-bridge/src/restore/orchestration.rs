@@ -8,9 +8,9 @@
 //!
 //! Failure invariant: bridge in-memory state is byte-identical to
 //! pre-call on Err. On-disk state may have a partial restore (file
-//! moved trash → blocks, manifest still pointing at trash) if a step-7
-//! crash occurs — recoverable on next open by re-attempting the
-//! restore.
+//! copied into blocks/ with the trash file kept, manifest still listing
+//! the `TrashEntry`) if a crash lands between core's step-6 copy and its
+//! step-11 manifest write — recoverable by re-attempting the restore.
 
 use rand_core::OsRng;
 use secretary_core::vault::{OpenVault, VaultError};
@@ -40,9 +40,8 @@ use crate::vault::OpenVaultManifest;
 /// - [`FfiVaultError::MissingRecipientCard`] — a recipient on the
 ///   trashed file's wrap table cannot be resolved to a `contact_uuid`
 ///   via the contacts/-scan; the trash file and manifest are untouched.
-/// - [`FfiVaultError::FolderInvalid`] — I/O failure (e.g. cross-
-///   filesystem rename `EXDEV`, or an atomic-write failure on the
-///   manifest).
+/// - [`FfiVaultError::FolderInvalid`] — I/O failure (e.g. an atomic-write
+///   failure copying the block into `blocks/`, or on the manifest).
 /// - [`FfiVaultError::SaveCryptoFailure`] — crypto / encoding failure
 ///   on already-validated inputs.
 pub fn restore_block(

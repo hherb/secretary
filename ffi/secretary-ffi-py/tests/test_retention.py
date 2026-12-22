@@ -25,6 +25,7 @@ DEVICE_UUID = bytes([0x07] * 16)
 NOW_MS = 1_715_000_000_000
 NOW_MS_BASE = 1_715_000_000_000
 HUGE_WINDOW = 10 ** 15  # far larger than any age → nothing eligible
+ONE_DAY_MS = 24 * 60 * 60 * 1000  # the bridge's RETENTION_WINDOW_MIN_MS
 
 OLD_BLOCK_UUID = bytes([0xF1] * 16)
 
@@ -116,9 +117,11 @@ def test_commit_purges_expired_block(tmp_path):
     with out as vault:
         # identity / manifest are one-shot handles — capture once, reuse.
         with vault.identity as identity, vault.manifest as manifest:
-            window_ms = 10_000
+            # The bridge raises any window below one day to one day (audit
+            # FF-5), so a smaller window here would be tested as one day.
+            window_ms = ONE_DAY_MS
             trashed_at = NOW_MS_BASE + 1_000
-            now_ms = NOW_MS_BASE + 1_000_000  # age 999_000 ≫ window_ms
+            now_ms = trashed_at + 999_000 + window_ms  # age clears the window
 
             _save_one_record_block(
                 identity, manifest, OLD_BLOCK_UUID, bytes([0xC1] * 16)
@@ -132,7 +135,7 @@ def test_commit_purges_expired_block(tmp_path):
             assert len(preview) == 1
             assert bytes(preview[0].block_uuid) == OLD_BLOCK_UUID
             assert preview[0].tombstoned_at_ms == trashed_at
-            assert preview[0].age_ms == 999_000
+            assert preview[0].age_ms == 999_000 + window_ms
 
             report = auto_purge_expired(
                 identity, manifest, window_ms, now_ms, DEVICE_UUID
