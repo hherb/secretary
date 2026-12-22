@@ -32,7 +32,7 @@ use super::cases::{Verdict, CASES};
 /// corpus. Neither generator clears that directory and the label
 /// namespaces are disjoint, so the two coexist; `differential_replay.rs`
 /// picks these six up as a third replay path with no wiring change (its
-/// per-target floor is `MIN_CORPUS_INPUTS`, which counts them).
+/// per-target floor is `Target::min_corpus_inputs`, which counts them).
 #[test]
 #[ignore]
 fn generate_manifest_uniqueness_kat() {

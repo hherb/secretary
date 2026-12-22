@@ -121,7 +121,7 @@ def replay_bytes(target: str, data: bytes) -> Replay:
         pair = _ROUND_TRIP.get(target)
         if pair is None:
             # An unknown target is a wiring bug between this script and the
-            # Rust replay's TARGETS list (`differential_replay_helpers/targets.rs`)
+            # Rust replay's `Target::ALL` (`differential_replay_helpers/targets.rs`)
             # -- not a verdict. As a "reject" it read as agreement on every
             # Rust-reject input.
             return Replay(

@@ -4,7 +4,7 @@
 //! `core/tests/python/conformance.py`, asserting agreement on
 //! accept/reject, on re-encoded bytes (where applicable), and on WHICH
 //! rule each side named when both reject (#634; see
-//! [`TOKEN_COMPARED_TARGETS`] and [`tokens_agree`]).
+//! [`Target::comparison`] and [`tokens_agree`]).
 //!
 //! Gated by feature `differential-replay`. Off by default to keep
 //! `cargo test` Rust-only.
@@ -40,11 +40,7 @@ use helpers::python_bridge::serve_command;
 use helpers::python_worker::{PyReplayer, MAX_CONSECUTIVE_WORKER_FAILURES, PER_INPUT_TIMEOUT};
 use helpers::rust_decoder::rust_decode;
 use helpers::seed_binding::SeedBindings;
-use helpers::targets::{
-    min_inputs, min_strict_comparisons, MIN_CORPUS_INPUTS, MIN_STRICT_COMPARISONS,
-    NOT_TOKEN_COMPARED_TARGETS, PHASE_DEPENDENT_TOLERANCE_TARGETS, TARGETS, TOKEN_COMPARED_TARGETS,
-    TOKEN_COMPARISON_BLOCKED,
-};
+use helpers::targets::Target;
 use helpers::token_coverage::{
     counts_toward_strict_floor, misclassification, observe, TokenCoverage,
 };
@@ -69,7 +65,7 @@ fn differential_replay_full_corpus() {
     let mut not_replayed = 0usize;
     // Seeds that break one rule, bound to the token both sides must name (#721).
     let bindings = SeedBindings::load();
-    for target in TARGETS {
+    for &target in Target::ALL {
         // Per-target input floor (#595). `corpus_dirs` skips any directory
         // that does not exist, with no `else` — so a renamed or moved
         // `fuzz/seeds/` made every target iterate ZERO inputs and this test
@@ -88,7 +84,7 @@ fn differential_replay_full_corpus() {
         // "Committed" is per DIRECTORY (`corpus.rs`), not git-tracked: an
         // untracked file in `fuzz/seeds/<target>/` counts too. Generated seeds
         // are censused by their generator, e.g. `acceptance_seeds.rs` (#679).
-        let inputs = corpus_inputs(target).expect("list corpus inputs");
+        let inputs = corpus_inputs(target.as_str()).expect("list corpus inputs");
         let committed = inputs.iter().filter(|i| i.committed).count();
         let started = Instant::now();
         let mut last_report = started;
@@ -96,7 +92,11 @@ fn differential_replay_full_corpus() {
         let mut coverage = TokenCoverage::default();
         // Committed pairs the tolerance cannot excuse (#658); floored below.
         let mut strict = 0usize;
-        progress::emit(&progress::start_line(target, inputs.len(), committed));
+        progress::emit(&progress::start_line(
+            target.as_str(),
+            inputs.len(),
+            committed,
+        ));
         for (done, input) in inputs.iter().enumerate() {
             if python.abandoned() {
                 not_replayed += 1;
@@ -104,7 +104,7 @@ fn differential_replay_full_corpus() {
             }
             let bytes = fs::read(&input.path).expect("read input");
             let rust = rust_decode(target, &bytes);
-            let verdict = python.decode(target, &input.path);
+            let verdict = python.decode(target.as_str(), &input.path);
             let prefix = format!("[{}] {}", target, input.path.display());
             let expected = bindings.expected(target, input);
             coverage = observe(coverage, &rust, &verdict);
@@ -126,7 +126,7 @@ fn differential_replay_full_corpus() {
             let now = Instant::now();
             if progress::is_due(last_report, now) {
                 progress::emit(&progress::progress_line(
-                    target,
+                    target.as_str(),
                     done + 1,
                     inputs.len(),
                     now - started,
@@ -135,8 +135,8 @@ fn differential_replay_full_corpus() {
             }
         }
         misclassified.extend(misclassification(target, coverage));
-        let floor = min_inputs(target);
-        let searched: Vec<_> = corpus_dirs(target)
+        let floor = target.min_corpus_inputs();
+        let searched: Vec<_> = corpus_dirs(target.as_str())
             .iter()
             .map(|d| d.path.display().to_string())
             .collect();
@@ -146,14 +146,14 @@ fn differential_replay_full_corpus() {
              input(s) ({} in total), floor is {floor} — searched \
              {searched:?}. A target that replays nothing, or almost nothing, \
              passes vacuously; either restore the committed inputs under \
-             core/fuzz/seeds/{target}/ or update MIN_CORPUS_INPUTS \
+             core/fuzz/seeds/{target}/ or update Target::min_corpus_inputs \
              deliberately in the same edit. Only the committed DIRECTORIES \
              count: a populated core/fuzz/corpus/ must not be able to mask a \
              deleted seed.",
             inputs.len()
         );
         progress::emit(&progress::finish_line(
-            target,
+            target.as_str(),
             compared,
             inputs.len(),
             committed,
@@ -167,7 +167,7 @@ fn differential_replay_full_corpus() {
         // only, for the input floor's reason. COLLECTED, not asserted here:
         // a harness failure or a disagreement also lowers the count, and
         // those name their cause and their input, so they report first.
-        let strict_floor = min_strict_comparisons(target);
+        let strict_floor = target.min_strict_comparisons();
         if strict < strict_floor {
             strict_shortfalls.push(format!(
                 "target {target}: {strict} committed input(s) reached a STRICT token \
@@ -219,7 +219,7 @@ fn differential_replay_full_corpus() {
          tolerance (a raise site on either side moved onto a phase-dependent \
          token, or a token became phase-dependent) or a committed seed is now \
          accepted by both sides. Find which before touching \
-         MIN_STRICT_COMPARISONS, and update it deliberately in the same edit if \
+         Target::min_strict_comparisons, and update it deliberately in the same edit if \
          the move is intended.",
         strict_shortfalls.join("\n")
     );
@@ -228,88 +228,28 @@ fn differential_replay_full_corpus() {
 /// Every target must be classified as token-compared or not. A new target
 /// defaulting silently to the loose behaviour is the fail-open shape #595
 /// found in this same file's corpus discovery, restated one level up.
+///
+/// Since #664 that half is the COMPILER's: `Target`'s properties are
+/// exhaustive matches, so a target cannot be unclassified or lack a floor,
+/// and `Comparison` cannot say "blocked" or "tolerated" of a target it does
+/// not compare; `Target::ALL` is generated from the variants themselves. What
+/// is left here are the relations between values a match can still get wrong.
 #[test]
 fn every_target_is_classified() {
-    for target in TARGETS {
-        assert!(
-            TOKEN_COMPARED_TARGETS.contains(target) || NOT_TOKEN_COMPARED_TARGETS.contains(target),
-            "target {:?} is in neither classification list",
-            target
-        );
-    }
-    for target in TOKEN_COMPARED_TARGETS {
-        assert!(
-            TARGETS.contains(target),
-            "{:?} is compared but not a target",
-            target
-        );
-        assert!(
-            !NOT_TOKEN_COMPARED_TARGETS.contains(target),
-            "{:?} is in BOTH lists",
-            target
-        );
-    }
-    assert_eq!(
-        TOKEN_COMPARED_TARGETS.len() + NOT_TOKEN_COMPARED_TARGETS.len(),
-        TARGETS.len()
-    );
-
-    // The input floor is the other table a new target must not default out
-    // of, and it is the one that decides whether this test compares anything
-    // at all.
-    for target in TARGETS {
-        assert!(
-            MIN_CORPUS_INPUTS.iter().any(|(t, _)| t == target),
-            "target {target} has no MIN_CORPUS_INPUTS entry"
-        );
-    }
-    assert_eq!(
-        MIN_CORPUS_INPUTS.len(),
-        TARGETS.len(),
-        "MIN_CORPUS_INPUTS must cover TARGETS exactly"
-    );
-
-    // Same for the strict-comparison floor (#658). An uncompared target can
-    // make no strict comparison, and a compared one at 0 would be unfloored.
-    for target in TARGETS {
-        assert!(
-            MIN_STRICT_COMPARISONS.iter().any(|(t, _)| t == target),
-            "target {target} has no MIN_STRICT_COMPARISONS entry"
-        );
-    }
-    assert_eq!(
-        MIN_STRICT_COMPARISONS.len(),
-        TARGETS.len(),
-        "MIN_STRICT_COMPARISONS must cover TARGETS exactly"
-    );
-    for (target, floor) in MIN_STRICT_COMPARISONS {
+    // The strict-comparison floor (#658). An uncompared target can make no
+    // strict comparison, and a compared one at 0 would be unfloored.
+    for &target in Target::ALL {
+        let floor = target.min_strict_comparisons();
         assert_eq!(
-            *floor > 0,
-            TOKEN_COMPARED_TARGETS.contains(target),
-            "{target:?}: a token-compared target needs a non-zero strict floor, \
+            floor > 0,
+            target.is_token_compared(),
+            "{target}: a token-compared target needs a non-zero strict floor, \
              and any other target makes no strict comparison, so its floor is 0; \
              found {floor}"
         );
         assert!(
-            *floor <= min_inputs(target),
-            "{target:?}: strict floor {floor} exceeds its input floor"
-        );
-    }
-
-    // A blocked target is one that is NOT compared, for a stated reason (#700).
-    for (target, reason) in TOKEN_COMPARISON_BLOCKED {
-        assert!(
-            NOT_TOKEN_COMPARED_TARGETS.contains(target),
-            "{target:?} is blocked ({reason}) but not in NOT_TOKEN_COMPARED_TARGETS"
-        );
-    }
-
-    // The phase-dependent licence is vault-format §4.2's, i.e. one target's
-    // spec section, and only a compared target can use it (#641).
-    for target in PHASE_DEPENDENT_TOLERANCE_TARGETS {
-        assert!(
-            TOKEN_COMPARED_TARGETS.contains(target),
-            "{target:?} is licensed for the phase-dependent tolerance but is not token-compared"
+            floor <= target.min_corpus_inputs(),
+            "{target}: strict floor {floor} exceeds its input floor"
         );
     }
 }
@@ -334,7 +274,7 @@ fn tolerance_admits_only_phase_dependent_pairs() {
     use secretary_core::vault::manifest::RuleToken;
     use std::collections::BTreeSet;
 
-    const LICENSED: &str = "manifest_body";
+    const LICENSED: Target = Target::ManifestBody;
     const REENCODE_VISIBLE: &[&str] = &[
         "rule2_indefinite_length",
         "rule3_non_shortest_form",
@@ -457,14 +397,19 @@ fn tolerance_admits_only_phase_dependent_pairs() {
 
     // Every other target: no tolerated pair at all. Pin the list first, since
     // the loop below skips whatever it names (PR #673 review).
+    let licensed: Vec<Target> = Target::ALL
+        .iter()
+        .copied()
+        .filter(|t| t.has_phase_dependent_tolerance())
+        .collect();
     assert_eq!(
-        PHASE_DEPENDENT_TOLERANCE_TARGETS,
-        ["manifest_body"],
+        licensed,
+        [LICENSED],
         "widening the licence is a vault-format §4.2 decision, not a table edit"
     );
-    for target in TARGETS
+    for &target in Target::ALL
         .iter()
-        .filter(|t| !PHASE_DEPENDENT_TOLERANCE_TARGETS.contains(t))
+        .filter(|t| !t.has_phase_dependent_tolerance())
     {
         let tolerated_elsewhere = RuleToken::ALL
             .iter()
@@ -474,7 +419,7 @@ fn tolerance_admits_only_phase_dependent_pairs() {
         assert_eq!(
             tolerated_elsewhere, 0,
             "target {target} tolerates {tolerated_elsewhere} unequal token pairs; only \
-             {PHASE_DEPENDENT_TOLERANCE_TARGETS:?} may tolerate any"
+             {LICENSED} may tolerate any"
         );
     }
 }
@@ -488,12 +433,12 @@ fn tolerance_admits_only_phase_dependent_pairs() {
 #[test]
 fn an_unknown_token_is_never_tolerated() {
     assert!(!tokens_agree(
-        "manifest_body",
+        Target::ManifestBody,
         "array_sort_order",
         "not_a_real_token"
     ));
     assert!(!tokens_agree(
-        "manifest_body",
+        Target::ManifestBody,
         "not_a_real_token",
         "not_a_real_token_either"
     ));

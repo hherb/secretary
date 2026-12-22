@@ -1,15 +1,16 @@
 //! Whether a target's token-comparison CLASSIFICATION matches what its two
 //! decoders can actually do (#700). Pure.
 //!
-//! `every_target_is_classified` checks only that [`TOKEN_COMPARED_TARGETS`]
-//! and [`super::targets::NOT_TOKEN_COMPARED_TARGETS`] partition `TARGETS`, so
-//! moving a compared target into the other list was a well-formed edit that
-//! left the whole binary green, and the strict comparison simply stopped
-//! (measured at 46/46 in the #698 review). Asserting the literal list would
-//! freeze a list that grows one target per slice. So membership is DERIVED
-//! from capability instead: a target whose every reject-vs-reject pair carried
-//! a rule token on BOTH sides can be compared, and must be, unless it is in
-//! [`TOKEN_COMPARISON_BLOCKED`] with the reason it cannot.
+//! [`Target::comparison`] forces every target to be classified (#664; before
+//! that, `every_target_is_classified` checked that two lists partitioned
+//! `TARGETS`), but changing a compared target's arm to `Comparison::Loose` is
+//! a well-formed edit that left the whole binary green, and the strict
+//! comparison simply stopped (measured at 46/46 in the #698 review). Asserting
+//! the literal classification would freeze a list that grows one target per
+//! slice. So membership is DERIVED from capability instead: a target whose
+//! every reject-vs-reject pair carried a rule token on BOTH sides can be
+//! compared, and must be, unless it is [`Comparison::Blocked`] with the
+//! reason it cannot.
 //!
 //! The opposite direction, a compared target that rejects without a token, was
 //! already a harness failure in [`super::agreement::judge`].
@@ -25,7 +26,7 @@ use secretary_core::crypto::secret::SecretBytes;
 use super::python_bridge::PyOutcome;
 use super::rust_decoder::RustRejection;
 use super::seed_binding::both_reject_naming;
-use super::targets::{TOKEN_COMPARED_TARGETS, TOKEN_COMPARISON_BLOCKED};
+use super::targets::{Comparison, Target};
 use super::tolerance::grants_tolerance;
 
 /// Reject-vs-reject pairs seen for one target, and how many of them carried a
@@ -63,7 +64,7 @@ pub fn observe(
 /// token: the input is still replayed and the pair is still scored as
 /// agreement, so only a count of these can red.
 pub fn is_strict_comparison(
-    target: &str,
+    target: Target,
     rust: &Result<SecretBytes, RustRejection>,
     python: &PyOutcome,
 ) -> bool {
@@ -80,7 +81,7 @@ pub fn is_strict_comparison(
     else {
         return false;
     };
-    TOKEN_COMPARED_TARGETS.contains(&target) && tokens_are_strict(target, rust_token, py_token)
+    target.is_token_compared() && tokens_are_strict(target, rust_token, py_token)
 }
 
 /// Neither token carries the tolerance licence on `target`
@@ -96,7 +97,7 @@ pub fn is_strict_comparison(
 /// `a_strict_pair_is_never_excused_by_the_tolerance` pins the property the
 /// floor depends on: no unequal pair counted here is one `tokens_agree`
 /// would accept.
-pub fn tokens_are_strict(target: &str, rust: &str, python: &str) -> bool {
+pub fn tokens_are_strict(target: Target, rust: &str, python: &str) -> bool {
     use secretary_core::vault::manifest::RuleToken;
     let grants = |s: &str| {
         RuleToken::ALL
@@ -106,8 +107,8 @@ pub fn tokens_are_strict(target: &str, rust: &str, python: &str) -> bool {
     !grants(rust) && !grants(python)
 }
 
-/// Does this input count toward [`super::targets::MIN_STRICT_COMPARISONS`]?
-/// Committed inputs only, for the reason `MIN_CORPUS_INPUTS` gives: a
+/// Does this input count toward [`Target::min_strict_comparisons`]?
+/// Committed inputs only, for the reason [`Target::min_corpus_inputs`] gives: a
 /// populated, gitignored `fuzz/corpus/` must not be able to pad the count.
 ///
 /// A label-bound seed (`expected = Some`, #721) is compared on equality with
@@ -115,7 +116,7 @@ pub fn tokens_are_strict(target: &str, rust: &str, python: &str) -> bool {
 /// both sides named that token, even a re-encode-visible one.
 pub fn counts_toward_strict_floor(
     committed: bool,
-    target: &str,
+    target: Target,
     expected: Option<&str>,
     rust: &Result<SecretBytes, RustRejection>,
     python: &PyOutcome,
@@ -129,17 +130,19 @@ pub fn counts_toward_strict_floor(
 
 /// `Some(explanation)` when `target` could be token-compared on this evidence
 /// but is classified as not compared and not blocked.
-pub fn misclassification(target: &str, coverage: TokenCoverage) -> Option<String> {
+pub fn misclassification(target: Target, coverage: TokenCoverage) -> Option<String> {
     let capable = coverage.rejected_pairs > 0 && coverage.tokened_pairs == coverage.rejected_pairs;
-    let excused = TOKEN_COMPARED_TARGETS.contains(&target)
-        || TOKEN_COMPARISON_BLOCKED.iter().any(|(t, _)| *t == target);
+    let excused =
+        target.is_token_compared() || matches!(target.comparison(), Comparison::Blocked(_));
     (capable && !excused).then(|| {
         format!(
             "target {target:?}: all {} reject-vs-reject pair(s) carried a rule token on \
              both sides, so the two decoders can be compared on WHICH rule they name, \
-             but {target:?} is not in TOKEN_COMPARED_TARGETS. Move it there, or list it \
-             in TOKEN_COMPARISON_BLOCKED with the reason it cannot be compared (#700).",
-            coverage.rejected_pairs
+             but {target:?} is not token-compared. Make its Target::comparison arm \
+             Comparison::Strict, or Comparison::Blocked with the issue that says why it \
+             cannot be compared (#700).",
+            coverage.rejected_pairs,
+            target = target.as_str(),
         )
     })
 }
@@ -147,15 +150,12 @@ pub fn misclassification(target: &str, coverage: TokenCoverage) -> Option<String
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::differential_replay_helpers::targets::{
-        NOT_TOKEN_COMPARED_TARGETS, PHASE_DEPENDENT_TOLERANCE_TARGETS,
-    };
 
     /// Not compared and not blocked: the shape #700 is about. `vault_toml`
     /// is the last such target since `bundle_file` became compared (#641).
-    const LOOSE: &str = "vault_toml";
-    const COMPARED: &str = "contact_card";
-    const BLOCKED: &str = "manifest_file";
+    const LOOSE: Target = Target::VaultToml;
+    const COMPARED: Target = Target::ContactCard;
+    const BLOCKED: Target = Target::ManifestFile;
 
     fn coverage(rejected_pairs: usize, tokened_pairs: usize) -> TokenCoverage {
         TokenCoverage {
@@ -180,16 +180,15 @@ mod tests {
 
     #[test]
     fn the_fixture_targets_sit_where_the_tests_assume() {
-        assert!(NOT_TOKEN_COMPARED_TARGETS.contains(&LOOSE));
-        assert!(!TOKEN_COMPARISON_BLOCKED.iter().any(|(t, _)| *t == LOOSE));
-        assert!(TOKEN_COMPARED_TARGETS.contains(&COMPARED));
-        assert!(TOKEN_COMPARISON_BLOCKED.iter().any(|(t, _)| *t == BLOCKED));
+        assert_eq!(LOOSE.comparison(), Comparison::Loose);
+        assert!(COMPARED.is_token_compared());
+        assert!(matches!(BLOCKED.comparison(), Comparison::Blocked(_)));
     }
 
     #[test]
     fn a_fully_tokened_target_left_out_of_the_comparison_is_flagged() {
         let msg = misclassification(LOOSE, coverage(3, 3)).expect("flagged");
-        assert!(msg.contains(LOOSE) && msg.contains("TOKEN_COMPARED_TARGETS"));
+        assert!(msg.contains(LOOSE.as_str()) && msg.contains("Comparison::Strict"));
     }
 
     #[test]
@@ -209,13 +208,12 @@ mod tests {
     }
 
     /// The one target the phase-dependent tolerance applies on.
-    const TOLERANT: &str = "manifest_body";
+    const TOLERANT: Target = Target::ManifestBody;
 
     #[test]
     fn the_strict_fixture_targets_sit_where_the_tests_assume() {
-        assert!(PHASE_DEPENDENT_TOLERANCE_TARGETS.contains(&TOLERANT));
-        assert!(TOKEN_COMPARED_TARGETS.contains(&TOLERANT));
-        assert!(!PHASE_DEPENDENT_TOLERANCE_TARGETS.contains(&COMPARED));
+        assert!(TOLERANT.has_phase_dependent_tolerance());
+        assert!(!COMPARED.has_phase_dependent_tolerance());
     }
 
     #[test]
@@ -368,11 +366,10 @@ mod tests {
     /// leaving the floor counting pairs that are no longer compared.
     #[test]
     fn a_strict_pair_is_never_excused_by_the_tolerance() {
-        use crate::differential_replay_helpers::targets::TARGETS;
         use crate::differential_replay_helpers::tolerance::tokens_agree;
         use secretary_core::vault::manifest::RuleToken;
         let mut strict_unequal = 0usize;
-        for target in TARGETS {
+        for &target in Target::ALL {
             for r in RuleToken::ALL.iter().map(|t| t.as_str()) {
                 for p in RuleToken::ALL.iter().map(|t| t.as_str()) {
                     if r != p && tokens_are_strict(target, r, p) {

@@ -20,7 +20,7 @@ machine-checked are easy to break silently.
 ## What "differential replay" is
 
 The fuzz harness drives eight Rust decoders (`core/fuzz/fuzz_targets/`) and
-differential replay drives seven (`TARGETS` in
+differential replay drives seven (`Target::ALL` in
 `differential_replay_helpers/targets.rs`). **The two sets are not the same set**: they
 overlap in seven, and `device_file` is fuzz-only and is not replayed.
 (`manifest_body` was replay-only, with no fuzz target, until #596.) The point
@@ -33,9 +33,9 @@ on:
 2. **What the canonical re-encoded bytes look like, when both accept.**
    Disagreement here means one side has a re-encoding bug that the other
    side's tests didn't catch.
-3. **Which rule each names when both reject** — for targets listed in
-   `TOKEN_COMPARED_TARGETS` (`differential_replay_helpers/targets.rs`). See §3
-   below.
+3. **Which rule each names when both reject** — for the targets
+   `Target::comparison` (`differential_replay_helpers/targets.rs`) classifies
+   as token-compared. See §3 below.
 
 The Python decoders live in `core/tests/python/conformance_lib/codec/`
 (#593; `conformance.py` is now a thin entrypoint over that package) and
@@ -170,8 +170,8 @@ and a reject) and one harness failure (`error`, #595):
   a canonical re-encode contract — it builds an in-memory `VaultIndex`
   struct and discards the lexical input. Python emits an empty
   `reencoded_b64` and the Rust side
-  (`differential_replay_helpers/agreement.rs::judge`, via its
-  `CRASH_ONLY_TARGET`) short-circuits the byte comparison for this target. A line-anchor citation here was tried before and went stale
+  (`differential_replay_helpers/agreement.rs::judge`, via
+  `Target::is_crash_only`) short-circuits the byte comparison for this target. A line-anchor citation here was tried before and went stale
   across an unrelated edit to the same file (twice, in fact — once before
   #634 and worse afterwards, when splitting the file's helpers into
   `differential_replay_helpers/` shifted the line numbers further); a symbol
@@ -190,8 +190,9 @@ and a reject) and one harness failure (`error`, #595):
   informational and neither is compared — but both are REQUIRED, as strings: a
   reject missing either is a harness failure, as an accept missing
   `reencoded_b64` already was (#662 review).
-- **`rule` is compared** (#634), for the targets in
-  `differential_replay_helpers/targets.rs::TOKEN_COMPARED_TARGETS` — today `manifest_body`,
+- **`rule` is compared** (#634), for the targets
+  `differential_replay_helpers/targets.rs::Target::comparison` classifies as
+  token-compared — today `manifest_body`,
   `block_file`, `record` (#641), `contact_card` (#691) and `bundle_file` (#641). It is one of the tokens in
   `core/tests/data/rule_token_vocabulary.json`, which the Rust enum
   `secretary_core::vault::manifest::RuleToken` and Section RTV both check
@@ -204,7 +205,7 @@ and a reject) and one harness failure (`error`, #595):
 - A token mismatch is a disagreement **unless `docs/vault-format.md` §4.2
   frees that pair**, in which case both readers are conformant. Since #641
   that tolerance applies on manifest_body only
-  (`PHASE_DEPENDENT_TOLERANCE_TARGETS`); `block_file`, `record`,
+  (`Comparison::PhaseDependentTolerance`); `block_file`, `record`,
   `contact_card` (#691 — there is no §6 analogue of §4.2's two-reader-design
   licence for a contact card, so every compared pair on that target must be
   strictly equal) and `bundle_file` (#641) compare strictly. Since #646 the
@@ -228,9 +229,11 @@ and a reject) and one harness failure (`error`, #595):
   DISAGREEMENT, not as a harness failure. Both red the test, so nothing is
   lost; "unrecognised or missing is a harness failure" is simply wrong about
   the first half.
-- A target must be classified: one in neither `TOKEN_COMPARED_TARGETS` nor
-  `NOT_TOKEN_COMPARED_TARGETS` is a harness failure in `agreement::judge`,
-  never the loose comparison by default (#662 review).
+- A target must be classified, and since #664 that is the compiler's job: a
+  target is an `enum Target` whose classification, input floors,
+  crash-only-ness and Rust decoder are exhaustive `match`es, so an
+  unclassified target does not compile. (From the #662 review until then, a
+  target in neither name list was a harness failure in `agreement::judge`.)
 - **`manifest_file` is deliberately NOT token-compared** (#640): Rust's
   header raises `UnsupportedFormatVersion` where Python raises the same
   `ParseError` it raises for every envelope fault, and no mapping reconciles
@@ -325,11 +328,13 @@ directories on every run.
    is derived from the table, so Section DRS picks the new target up and
    requires a committed input for it.
 3. Mirror the change on the Rust side in
-   `core/tests/differential_replay_helpers/rust_decoder.rs::rust_decode` and
-   `core/tests/differential_replay_helpers/targets.rs::TARGETS` (moved out of
-   the entry file in #649), plus a `MIN_CORPUS_INPUTS` row and a
-   `MIN_STRICT_COMPARISONS` row (0 until the target is token-compared, #658)
-   in that same file.
+   `core/tests/differential_replay_helpers/targets.rs` (moved out of the
+   entry file in #649): one row in the `targets!` macro, which declares the
+   `Target` variant and its name. The compiler then refuses to build until
+   that variant has an arm in `Target::comparison`,
+   `Target::min_corpus_inputs`, `Target::min_strict_comparisons` (0 until the
+   target is token-compared, #658), `Target::is_crash_only` and
+   `rust_decoder.rs::rust_decode` (#664).
 4. Add a fuzz target under `core/fuzz/fuzz_targets/<target>.rs` if one
    doesn't exist yet. The differential replay only meaningfully runs
    against inputs the fuzzer has actually mutated — without a
@@ -338,8 +343,9 @@ directories on every run.
    `core/tests/data/fuzz_regressions/<target>/.gitkeep` and
    `core/tests/data/diff_regressions/<target>/.gitkeep`.
 6. Run the replay end-to-end at least once before pushing — the Rust side
-   iterates over `TARGETS`, so a typo in the new target name there will
-   silently skip your work:
+   finds the corpus by the name in the new `targets!` row, so a typo there
+   replays nothing, which only the target's `Target::min_corpus_inputs`
+   floor reports:
 
    ```bash
    cargo test --release --locked -p secretary-core \

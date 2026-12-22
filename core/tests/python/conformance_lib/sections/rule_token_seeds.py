@@ -152,8 +152,8 @@ _TARGETS: dict[str, tuple[int, frozenset[str]]] = {
     # docstring. 17 is the LABELLED count this section's table plants; the
     # directory also holds the two `valuetype__` seeds above plus the two
     # accepting bases (`with_sigs.cbor`, `pre_sig.cbor` -- the latter rejects
-    # but is not `__`-labelled), for 21 files on disk (`MIN_CORPUS_INPUTS`'s
-    # floor).
+    # but is not `__`-labelled), for 21 files on disk
+    # (`Target::min_corpus_inputs`'s floor).
     "contact_card": (
         19,
         frozenset(

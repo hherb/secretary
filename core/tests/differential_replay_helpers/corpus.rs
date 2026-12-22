@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 /// One corpus directory, and whether git tracks what is in it.
 ///
-/// The split exists for `MIN_CORPUS_INPUTS`, not for the replay: every
+/// The split exists for `Target::min_corpus_inputs`, not for the replay: every
 /// directory here is replayed, but only the COMMITTED ones may be counted
 /// toward the floor. Counting the runtime corpus made the floor fail open on
 /// exactly the machine it was meant to protect — with `fuzz/corpus/` holding

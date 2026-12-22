@@ -197,7 +197,7 @@ per input and a 74,924-input corpus took ~3.3 h while printing nothing; it now
 asks one `conformance.py --diff-replay-serve` worker, and measured 74,973 inputs
 in 27.5 s. Each target prints start, progress (at most every 10 s) and finish
 lines to stderr, which show without `--nocapture`.
-`MIN_CORPUS_INPUTS` floors the COMMITTED inputs per target, so deleting a
+`Target::min_corpus_inputs` floors the COMMITTED inputs per target, so deleting a
 seed reds even on a machine whose runtime corpus is large.
 
 A disagreement is one of: Rust bug -> fix Rust; Python bug -> fix Python;

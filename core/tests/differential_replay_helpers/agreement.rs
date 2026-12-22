@@ -11,12 +11,8 @@ use secretary_core::crypto::secret::SecretBytes;
 use super::python_bridge::PyOutcome;
 use super::rust_decoder::RustRejection;
 use super::seed_binding::both_reject_naming;
-use super::targets::{NOT_TOKEN_COMPARED_TARGETS, TOKEN_COMPARED_TARGETS};
+use super::targets::Target;
 use super::tolerance::tokens_agree;
-
-/// The target whose accept compares no bytes: it is decoded, never
-/// re-encoded, on both sides.
-const CRASH_ONLY_TARGET: &str = "vault_toml";
 
 /// The outcome of comparing one input's two verdicts.
 #[derive(Debug, PartialEq)]
@@ -31,7 +27,11 @@ pub enum Judgement {
 
 /// Compare `rust` and `python` for one input of `target`. Private: the
 /// replay calls [`judge_bound`], so it cannot drop the label binding (#721).
-fn judge(target: &str, rust: &Result<SecretBytes, RustRejection>, python: &PyOutcome) -> Judgement {
+fn judge(
+    target: Target,
+    rust: &Result<SecretBytes, RustRejection>,
+    python: &PyOutcome,
+) -> Judgement {
     // A harness failure is not a verdict, so it never reaches the agreement
     // match below: that match reads a Rust `Err` beside a `PyOutcome::Reject`
     // as "both implementations rejected", and a Python crash or timeout
@@ -40,21 +40,10 @@ fn judge(target: &str, rust: &Result<SecretBytes, RustRejection>, python: &PyOut
         return Judgement::Harness(msg.clone());
     }
 
-    let token_compared = TOKEN_COMPARED_TARGETS.contains(&target);
-
-    // Default-deny on the classification itself. `token_compared` alone read
-    // "not in the compared list" as "loose", so a target in NEITHER list was
-    // scored on the fact of rejection alone — the fail-open default
-    // `NOT_TOKEN_COMPARED_TARGETS` exists to forbid, enforced until now only by
-    // `every_target_is_classified` and never by the code that decides (#662
-    // review). A target #641 adds to `TARGETS` without classifying it now
-    // fails here as well as there.
-    if !token_compared && !NOT_TOKEN_COMPARED_TARGETS.contains(&target) {
-        return Judgement::Harness(format!(
-            "target {target:?} is in neither TOKEN_COMPARED_TARGETS nor \
-             NOT_TOKEN_COMPARED_TARGETS, so how to compare its verdicts is undecided"
-        ));
-    }
+    // An UNCLASSIFIED target used to be a harness failure here (#662 review),
+    // since a target in neither list was otherwise scored loose. It no longer
+    // compiles: `Target::comparison` is an exhaustive match (#664).
+    let token_compared = target.is_token_compared();
 
     // A missing token on a token-compared target is a harness failure, never
     // an ordinary disagreement: it means the harness cannot tell whether the
@@ -97,7 +86,7 @@ fn judge(target: &str, rust: &Result<SecretBytes, RustRejection>, python: &PyOut
         // wrapper; it does not materialise a second copy the way `.to_vec()`
         // would.
         (Ok(r_bytes), PyOutcome::Accept(p_bytes)) => {
-            target == CRASH_ONLY_TARGET || r_bytes.expose() == p_bytes.as_slice()
+            target.is_crash_only() || r_bytes.expose() == p_bytes.as_slice()
         }
         // Mismatch: one accepted, one rejected.
         _ => false,
@@ -124,7 +113,7 @@ fn judge(target: &str, rust: &Result<SecretBytes, RustRejection>, python: &PyOut
 /// [`tokens_agree`] would tolerate is a disagreement here, since a seed that
 /// breaks one rule leaves no order to be free. `expected = None` is `judge`.
 pub fn judge_bound(
-    target: &str,
+    target: Target,
     expected: Option<&str>,
     rust: &Result<SecretBytes, RustRejection>,
     python: &PyOutcome,
@@ -148,11 +137,11 @@ pub fn judge_bound(
 mod tests {
     use super::*;
 
-    const COMPARED: &str = "manifest_body";
-    // `contact_card` (#641/#691) and `bundle_file` (#641) moved into
-    // `TOKEN_COMPARED_TARGETS`; any target that stays loose and is not the
-    // crash-only target works here, and `manifest_file` is the last one.
-    const UNCOMPARED: &str = "manifest_file";
+    const COMPARED: Target = Target::ManifestBody;
+    // `contact_card` (#641/#691) and `bundle_file` (#641) became
+    // token-compared; any target that stays loose and is not the crash-only
+    // target works here, and `manifest_file` is the last one.
+    const UNCOMPARED: Target = Target::ManifestFile;
 
     fn rust_ok(bytes: &[u8]) -> Result<SecretBytes, RustRejection> {
         Ok(SecretBytes::new(bytes.to_vec()))
@@ -174,21 +163,9 @@ mod tests {
 
     #[test]
     fn the_two_fixture_targets_sit_on_either_side_of_the_classification() {
-        assert!(TOKEN_COMPARED_TARGETS.contains(&COMPARED));
-        assert!(!TOKEN_COMPARED_TARGETS.contains(&UNCOMPARED));
-    }
-
-    #[test]
-    fn an_unclassified_target_is_a_harness_failure_not_the_loose_comparison() {
-        // Both reject, different tokens: the loose comparison would say Agree.
-        assert!(matches!(
-            judge(
-                "a_target_nobody_classified",
-                &rust_err(Some("missing_field")),
-                &py_reject(Some("duplicate_map_key"))
-            ),
-            Judgement::Harness(_)
-        ));
+        assert!(COMPARED.is_token_compared());
+        assert!(!UNCOMPARED.is_token_compared());
+        assert!(!UNCOMPARED.is_crash_only());
     }
 
     #[test]
@@ -329,8 +306,8 @@ mod tests {
     /// whatever the per-target licence does.
     #[test]
     fn a_phase_dependent_pair_on_an_unlicensed_compared_target_disagrees() {
-        const UNLICENSED: &str = "block_file";
-        assert!(TOKEN_COMPARED_TARGETS.contains(&UNLICENSED));
+        const UNLICENSED: Target = Target::BlockFile;
+        assert!(UNLICENSED.is_token_compared());
         let rust = rust_err(Some("array_sort_order"));
         let py = py_reject(Some("repeated_array_value"));
         assert_eq!(judge(COMPARED, &rust, &py), Judgement::Agree);
@@ -345,8 +322,8 @@ mod tests {
     /// needed, or tolerated.
     #[test]
     fn record_is_compared_strictly() {
-        const RECORD: &str = "record";
-        assert!(TOKEN_COMPARED_TARGETS.contains(&RECORD));
+        const RECORD: Target = Target::Record;
+        assert!(RECORD.is_token_compared());
         assert!(matches!(
             judge(
                 RECORD,
@@ -379,9 +356,10 @@ mod tests {
 
     #[test]
     fn the_crash_only_target_compares_no_bytes() {
+        assert!(Target::VaultToml.is_crash_only());
         assert_eq!(
             judge(
-                CRASH_ONLY_TARGET,
+                Target::VaultToml,
                 &rust_ok(b""),
                 &PyOutcome::Accept(b"anything".to_vec())
             ),

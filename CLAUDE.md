@@ -1566,7 +1566,7 @@ survived it. Six things:
   no `trailing_bytes` token. That is coarsening, not a lie; the `detail` text
   stays specific.
 - **`tokens_agree` is a two-argument relation derived from §4.2 (#646), on
-  `manifest_body` only** (`PHASE_DEPENDENT_TOLERANCE_TARGETS`, since #641:
+  `manifest_body` only** (`Comparison::PhaseDependentTolerance`, since #641:
   §4.2's two reader designs are the manifest body's, so `record`,
   `block_file`, `contact_card` and `bundle_file` tolerate 0 pairs). A pair is
   tolerated iff one member is RE-ENCODE-VISIBLE (`RuleToken::is_phase_dependent`:
@@ -1675,13 +1675,16 @@ survived it. Six things:
   `ParseError`. All four of `record`/`block_file`/`contact_card`/`bundle_file` have committed single-fault
   seeds, generated and label-bound by
   `core/tests/rule_token_seeds.rs` and Section RTS, so CI makes a strict comparison per seed;
-  the orders they rely on are PARITY, not spec (§6.1/§6.3 fix none; #668). The classification
-  table must PARTITION `TARGETS`, so a new target cannot default into the loose
-  behaviour. Partitioning alone let a compared target be moved OUT with the
+  the orders they rely on are PARITY, not spec (§6.1/§6.3 fix none; #668). A target
+  is an `enum Target` (`differential_replay_helpers/targets.rs`, #664) whose
+  classification (`Target::comparison`), two floors, crash-only-ness and Rust
+  decoder are exhaustive matches, so a new target cannot COMPILE unclassified,
+  where until #664 a test, a runtime panic and a harness arm caught it after
+  the fact. That still let a compared target be moved OUT with the
   binary green, so since #700 membership is DERIVED as well:
   `differential_replay_full_corpus` reds when every reject-vs-reject pair of a
-  target carries a token on both sides but the target is neither compared nor in
-  `TOKEN_COMPARISON_BLOCKED` (`manifest_file`, #640 — reached only by a fuzzed
+  target carries a token on both sides but the target is neither compared nor
+  `Comparison::Blocked` (`manifest_file`, #640 — reached only by a fuzzed
   checkout's runtime corpus; the committed corpus holds no `manifest_file`
   rejection, so CI cannot see that entry's necessity).
 - **The tolerance has committed WITNESSES**, because every other corpus row breaks
@@ -1700,7 +1703,7 @@ survived it. Six things:
   every file in a per-target directory to both decoders and skips only
   `.gitkeep`. A README inside the target directory becomes corpus input; that is
   how it was found. The walker's floor is now PER-TARGET
-  (`MIN_CORPUS_INPUTS`), because `seen > 0` was satisfied for `manifest_body`
+  (`Target::min_corpus_inputs`), because `seen > 0` was satisfied for `manifest_body`
   by that one always-present committed file: an emptied `fuzz/seeds/` left the
   only token-compared target replaying one input, itself a tolerated pair, and
   the test passed having compared nothing.
@@ -1780,7 +1783,7 @@ survived it. Six things:
   `core/fuzz/corpus/` is **gitignored**, so agreement on fuzz-DISCOVERED
   inputs is still proven only by whoever runs the fuzzer, and "the differential
   replay is in CI" must not be read as "the fuzz corpus is differentially
-  replayed in CI". `MIN_CORPUS_INPUTS` enforces a per-target floor so a corpus
+  replayed in CI". `Target::min_corpus_inputs` enforces a per-target floor so a corpus
   that shrinks fails rather than passing vacuously — over COMMITTED inputs
   only, since counting the gitignored runtime corpus toward it was fail-open on
   the one machine the floor protects: with `fuzz/corpus/` populated, a deleted
@@ -1788,7 +1791,7 @@ survived it. Six things:
   38 committed against 41 total now reds). It does NOT floor how many inputs
   reach a STRICT token comparison, which was **15 of 48** on `manifest_body`
   because every `NonCanonicalEncoding` cause is phase-dependent; since #658
-  `MIN_STRICT_COMPARISONS` does, per target and over committed inputs
+  `Target::min_strict_comparisons` does, per target and over committed inputs
   (`token_coverage::is_strict_comparison`: both sides reject with a token
   and, on `manifest_body`, neither token is phase-dependent; or, for a
   label-bound seed (#721), both sides name its bound token), and each
