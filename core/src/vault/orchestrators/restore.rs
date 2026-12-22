@@ -178,7 +178,8 @@ pub fn restore_block(
 
     // Determine the restore SOURCE. Normally the authentic file lives in trash/
     // (suffix == the signed tombstoned_at_ms). But a prior restore_block that
-    // renamed the file into blocks/ (step 6) then crashed before the manifest
+    // renamed the file into blocks/ (step 6 did, until #783 made it a copy)
+    // then crashed before the manifest
     // write (step 11) leaves the manifest still listing the signed TrashEntry
     // while trash/ has no matching file — a state that used to fail
     // `BlockNotInTrash` on retry (#351). Detect that and RESUME from the live
@@ -309,7 +310,7 @@ pub fn restore_block(
     // once the restored block is edited. From here on, all errors are
     // best-effort recovery: the block is on disk live, and the manifest
     // update is the last step. On the #351 resume path the file is already
-    // in blocks/ (a prior run moved it), so we skip this and go straight to
+    // in blocks/ (a pre-#783 run moved it), so we skip this and go straight to
     // the manifest update the earlier run never reached.
     if !resume_from_blocks {
         std::fs::create_dir_all(&blocks_dir).map_err(|e| VaultError::Io {
