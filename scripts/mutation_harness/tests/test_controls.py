@@ -69,8 +69,9 @@ def test_the_declared_labels_are_exactly_these():
     purpose."""
     assert selftest.declared_labels() == (
         "C1", "C2", "C4", "C5", "C6", "C8", "C9", "C14", "C10", "C11", "C12", "C13",
+        "C15",
         "C3", "N3", "no-bytecode", "RESTORE_FAILED", "outcome coverage",
-        "N1", "N2", "N4",
+        "N1", "N2", "N4", "N5",
     )
 
 
