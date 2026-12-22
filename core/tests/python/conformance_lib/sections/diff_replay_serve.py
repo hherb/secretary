@@ -267,7 +267,7 @@ def section_diff_replay_serve() -> tuple[bool, list[str]]:
     if os.environ.get(NESTED_ENV):
         return False, [
             f"FAIL refusing to spawn: {NESTED_ENV} is set, so this verifier was itself "
-            "started by Section DRS -- the mode it asked for was not recognised"
+            "started by Section DRS and fell through to the full run"
         ]
     lines: list[str] = []
     protocol = _protocol_issues()

@@ -26,7 +26,7 @@ core/src/vault/manifest/                   — DIRECTORY module (#564), not mani
                                              every term:
                                              `find core/src/vault/manifest -name '*.rs' | wc -l`
 core/tests/          — integration tests; tests/data/ holds KATs and fuzz regressions
-core/tests/python/conformance.py           — clean-room verifier ENTRYPOINT (160 lines; the PEP
+core/tests/python/conformance.py           — clean-room verifier ENTRYPOINT (162 lines; the PEP
                                              723 header is the sole dependency declaration).
                                              `conformance.py:NNN` citations predating #593 are
                                              stale — the verifier is now an 83-file package.
@@ -432,7 +432,8 @@ Eight targets: `vault_toml`, `record`, `contact_card`, `bundle_file`, `manifest_
 Practical consequence: when a Rust change alters observable byte format or merge semantics, the spec doc is the first thing to update, and `conformance.py` is the test that proves the docs and code still agree. **Don't fix divergence by changing one side silently.** A disagreement is one of: Rust bug, Python bug, or spec ambiguity — all three need to be resolved explicitly.
 
 **`conformance.py` is a thin entrypoint over `conformance_lib/` (#593).** The file
-was 6849 lines; it is now 160 (156 until #550's dependency-bound comment),
+was 6849 lines; it is now 162 (156 until #550's dependency-bound comment,
+160 until #660's strict argv parse),
 over an **83**-file package (re-measured at #553's Section DK; see the dated
 re-measurement entries below) whose largest module is
 `sections/value_type_discipline.py` at **850** lines, then

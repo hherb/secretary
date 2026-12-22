@@ -118,7 +118,8 @@ def main() -> int:
     # Strict (#660): an unrecognised flag exits 2 with a usage message. Under
     # `parse_known_args` it was ignored and fell through to the full run, so a
     # misspelt mode exited 0 with `PASS` -- and Section DRS, which spawns this
-    # file, would have spawned itself without bound. Section DRS check 3 pins it.
+    # file, would have spawned itself recursively (its env guard kept that one
+    # level deep). Section DRS check 3 pins it.
     args = parser.parse_args()
     if args.diff_replay_serve:
         # Same lazy import, for the same reason as `--diff-replay` below.
