@@ -27,41 +27,37 @@ pub struct BlockSummary {
 
 /// Internal state of [`super::OpenVaultManifest`]. Held inside
 /// `Mutex<Option<...>>` so the wrapper can provide idempotent close +
-/// non-throwing post-close accessors + thread-safe access. All four fields
-/// are kept for forward-compat with B.4b (read_block needs the IBK), B.4c
-/// (save_block needs the manifest envelope + owner card for re-signing),
-/// and B.4d (share_block needs the owner card).
+/// non-throwing post-close accessors + thread-safe access. Every field has
+/// a production reader: `read_block` takes the manifest, owner card and
+/// vault folder, and the write orchestrators (`save_block` and its
+/// siblings) take all five through `snapshot_for_save_block`.
 ///
 /// `pub(crate)` so that [`super::OpenVaultManifest::new`] (also
 /// `pub(crate)`) can name the type without triggering the
 /// `private_interfaces` lint.
 pub(crate) struct OpenVaultManifestInner {
     /// 32-byte Identity Block Key. Sensitive; zeroized on drop. Held for
-    /// B.4c's `save_block` (which derives a fresh BCK and rewraps under
-    /// each recipient using the IBK as the manifest-encryption key).
+    /// the write orchestrators (B.4c's `save_block` and its siblings),
+    /// which use it as the manifest-encryption key.
     /// `read_block` (B.4b) does NOT need the IBK directly — it goes
     /// through `core::block::decrypt_block` with the reader's secret
     /// keys from `UnlockedIdentity`.
-    #[allow(dead_code)] // B.4c will use this; intentional now for forward-compat
     pub(super) identity_block_key: Sensitive<[u8; 32]>,
     /// Decrypted manifest body — block list, vault-level vector clock,
     /// kdf_params attestation, owner UUIDs.
     pub(super) manifest: Manifest,
     /// On-disk manifest envelope (header + AEAD nonce + ct/tag + author
-    /// fingerprint + §8 hybrid signature). Held for B.4c's `save_block`
-    /// to re-sign on update without re-opening.
-    #[allow(dead_code)] // B.4c will use this; intentional now for forward-compat
+    /// fingerprint + §8 hybrid signature). Held so the write
+    /// orchestrators can re-sign on update without re-opening.
     pub(super) manifest_file: ManifestFile,
     /// Owner's self-signed contact card, already self-verified during
     /// `core::open_vault`. B.4b reads it via the bridge-internal
     /// `owner_card()` accessor in `read_block` (sender + reader for the
-    /// v1 single-author flow). B.4c/d will use it for save/share
-    /// signature operations. NOT exposed through public B.4a/B.4b
-    /// accessors (deferred to B.4d's contact-card surface).
+    /// v1 single-author flow). The write orchestrators hand it to the
+    /// temporary `core::OpenVault` they build.
     pub(super) owner_card: ContactCard,
-    /// NEW in B.4b: vault folder path the manifest was opened from.
-    /// Used by `read_block` to resolve `blocks/<uuid>.cbor.enc`.
-    /// B.4c (`save_block`) and B.4d (`share_block`) will reuse this for
-    /// atomic-write paths through `tempfile::persist`.
+    /// Vault folder path the manifest was opened from. Used by
+    /// `read_block` to resolve `blocks/<uuid>.cbor.enc`, and by the
+    /// write orchestrators as the folder `core` writes into.
     pub(super) vault_folder: std::path::PathBuf,
 }

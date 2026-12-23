@@ -422,12 +422,13 @@ impl OpenVaultManifest {
         Ok(())
     }
 
-    /// Bridge-internal atomic snapshot of the five pieces
-    /// `crate::save::save_block` needs in one shot: the manifest body,
-    /// the on-disk manifest envelope (for re-sign chaining), the
-    /// verified owner contact card, a fresh clone of the IBK
-    /// (`Sensitive::new` on a new slot), and the vault folder path.
-    /// NOT exposed through PyO3 / uniffi.
+    /// Bridge-internal atomic snapshot of the five pieces a write
+    /// orchestrator (`crate::save::save_block` and its siblings: edit,
+    /// share, revoke, trash, restore, purge, retention) needs in one
+    /// shot: the manifest body, the on-disk manifest envelope (for
+    /// re-sign chaining), the verified owner contact card, a fresh
+    /// clone of the IBK (`Sensitive::new` on a new slot), and the vault
+    /// folder path. NOT exposed through PyO3 / uniffi.
     ///
     /// Folds the five sequential `lock_or_recover` calls in `save_block`
     /// into a single critical section, closing the same theoretical
@@ -442,7 +443,6 @@ impl OpenVaultManifest {
     // typedef just to placate clippy::type_complexity would add ceremony
     // without helping callers. The five fields are documented above.
     #[allow(clippy::type_complexity)]
-    #[allow(dead_code)] // consumed by crate::save::save_block in Task 2
     pub(crate) fn snapshot_for_save_block(
         &self,
     ) -> Option<(

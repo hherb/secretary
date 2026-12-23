@@ -175,20 +175,19 @@ impl UnlockedIdentity {
 
     /// Bridge-internal: produce an owned
     /// [`IdentityBundle`](secretary_core::unlock::bundle::IdentityBundle)
-    /// copy so the save orchestrator can construct a temporary
-    /// `core::OpenVault`. Returns `None` if the handle has been wiped.
+    /// copy so a write orchestrator (`save_block` and its siblings) can
+    /// construct a temporary `core::OpenVault`. Returns `None` if the
+    /// handle has been wiped.
     ///
     /// `IdentityBundle` deliberately does NOT derive `Clone` (secret
     /// material should not be silently duplicated). This helper performs
     /// the field-by-field copy explicitly, wrapping each secret in a
     /// fresh `Sensitive` slot so the clone has its own zeroize-on-drop.
     /// Total wall-clock exposure of the duplicated secret material is
-    /// the lifetime of one `save_block` call (~5ms) before the temp
-    /// `OpenVault` drops.
+    /// the lifetime of one such call before the temp `OpenVault` drops.
     ///
-    /// NOT exposed through PyO3 / uniffi — used only by
-    /// `crate::save::save_block`.
-    #[allow(dead_code)] // consumed by crate::save::save_block in Task 2
+    /// NOT exposed through PyO3 / uniffi — used only by the bridge's
+    /// write orchestrators.
     pub(crate) fn clone_inner_bundle(
         &self,
     ) -> Option<secretary_core::unlock::bundle::IdentityBundle> {
