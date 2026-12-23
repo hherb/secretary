@@ -95,8 +95,10 @@ pub struct VaultBundle {
     pub trashed_envelopes: BTreeMap<[u8; 16], BlockEnvelope>,
     /// The first block file ingest found unusable for each `block_uuid`, in
     /// the order it reads them (the trashed file, the block's own file, its
-    /// conflict copies). Diagnostics only: `prepare_merge` names it in the
-    /// warn line it logs when it refuses with `BlockCopyUnavailable` (#792).
+    /// conflict copies). A trashed-file search that found its file records
+    /// none of the candidates it rejected before it. Diagnostics only:
+    /// `prepare_merge` names it in the warn line it logs when it refuses with
+    /// `BlockCopyUnavailable` (#792).
     #[zeroize(skip)]
     pub unusable_files: BTreeMap<[u8; 16], UnusableFile>,
 }

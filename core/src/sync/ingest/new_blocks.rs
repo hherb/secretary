@@ -216,6 +216,34 @@ mod tests {
         assert!(new(&manifest(vec![], vec![]), &copies).is_empty());
     }
 
+    /// A new block whose own file has not arrived is left out, and that file
+    /// recorded (#792).
+    #[test]
+    fn a_new_block_whose_own_file_is_missing_is_recorded() {
+        use crate::sync::bundle::UnusableCause;
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let pq = MlDsa65Public::from_bytes(&[0u8; 1952]).expect("pq pk length");
+        let (mut out, mut unusable) = (BTreeMap::new(), BTreeMap::new());
+        ingest_new_blocks(
+            tmp.path(),
+            [BLOCK].into_iter().collect(),
+            [0; 16],
+            &[0; 32],
+            &pq,
+            &mut out,
+            &mut unusable,
+        )
+        .expect("ingest");
+        assert!(out.is_empty());
+        assert_eq!(
+            unusable.get(&BLOCK),
+            Some(&UnusableFile {
+                path: canonical_block_path(tmp.path(), &BLOCK),
+                cause: UnusableCause::Read(std::io::ErrorKind::NotFound),
+            })
+        );
+    }
+
     /// Live beat the trash: carried, even though the canonical manifest
     /// trashed it.
     #[test]
