@@ -45,6 +45,7 @@ oversight -- see `_card_ordering_cases`'s own docstring.
 from __future__ import annotations
 
 import os
+from typing import NamedTuple
 
 from conformance_lib import fixtures
 from conformance_lib.codec import record_rules
@@ -82,7 +83,18 @@ _BUNDLE_BASE = "golden.bin"
 _BUNDLE_FORMAT_VERSION_AT = 4
 _BUNDLE_FILE_KIND_AT = 6
 
-_OrderingCase = tuple[str, bytes, str, "str | None"]
+
+class _OrderingCase(NamedTuple):
+    """One parity-order row. Built by keyword everywhere (#703): `label` and
+    `token` are both `str`, so a positional swap type-checks and fails with a
+    confusing message."""
+
+    label: str
+    body: bytes
+    # The token the shared order names.
+    token: str
+    # The drift the row catches; `None` marks a regression pin only.
+    drift: str | None
 
 
 def _block_file_ordering_cases() -> tuple[_OrderingCase, ...]:
@@ -106,8 +118,10 @@ def _block_file_ordering_cases() -> tuple[_OrderingCase, ...]:
     table = [bytes([lead]) + entry[1:] for lead in (_HIGH_LEAD, _LOW_LEAD, _LOW_LEAD)]
     body = base[:count_at] + len(table).to_bytes(_U16_LEN, "big") + b"".join(table) + base[after.pos:]
     return (
-        ("a vector clock out of order at its first pair and repeated at its second",
-         body, "array_sort_order", "every pair checked for a repeat before any for order"),
+        _OrderingCase(
+            label="a vector clock out of order at its first pair and repeated at its second",
+            body=body, token="array_sort_order",
+            drift="every pair checked for a repeat before any for order"),
     )
 
 
@@ -129,20 +143,23 @@ def _bundle_file_ordering_cases() -> tuple[_OrderingCase, ...]:
 
     bad_version = plant(base, _BUNDLE_FORMAT_VERSION_AT, FORMAT_VERSION + 1)
     return (
-        ("a bad magic beside a bad format_version",
-         bytes([base[0] ^ 0xFF]) + bad_version[1:], "container_malformed",
-         "format_version checked before magic"),
-        ("a bad format_version beside a bad file_kind",
-         plant(bad_version, _BUNDLE_FILE_KIND_AT, FILE_KIND_IDENTITY_BUNDLE + 1),
-         "unsupported_version", "file_kind checked before format_version"),
-        ("a bad format_version on a truncated file",
-         bad_version[:-1], "unsupported_version",
-         "format_version validated only after the whole envelope is read"),
+        _OrderingCase(
+            label="a bad magic beside a bad format_version",
+            body=bytes([base[0] ^ 0xFF]) + bad_version[1:], token="container_malformed",
+            drift="format_version checked before magic"),
+        _OrderingCase(
+            label="a bad format_version beside a bad file_kind",
+            body=plant(bad_version, _BUNDLE_FILE_KIND_AT, FILE_KIND_IDENTITY_BUNDLE + 1),
+            token="unsupported_version", drift="file_kind checked before format_version"),
+        _OrderingCase(
+            label="a bad format_version on a truncated file",
+            body=bad_version[:-1], token="unsupported_version",
+            drift="format_version validated only after the whole envelope is read"),
     )
 
 
 def _record_ordering_cases() -> tuple[_OrderingCase, ...]:
-    """`(label, body, token the shared order names, the drift it catches)`."""
+    """Nine two-fault `record` bodies in `record::decode`'s phase order."""
     import cbor2
 
     base = {
@@ -155,57 +172,86 @@ def _record_ordering_cases() -> tuple[_OrderingCase, ...]:
     no_last_mod = {k: v for k, v in base.items() if k != "last_mod_ms"}
     device_uuid = os.urandom(_UUID_LEN)
     return (
-        ("a wrong type beside a missing key",
-         cbor2.dumps({**no_last_mod, "record_uuid": "text"}, canonical=True), "wrong_type",
-         "missing required keys checked before each value"),
-        ("a repeated key whose second copy is a float",
-         _MAP_2_HEAD + cbor2.dumps("record_type") + cbor2.dumps("t")
-         + cbor2.dumps("record_type") + _FLOAT16_ZERO, "rule4_tag_or_float",
-         "no whole-body rule-4 walk before interpretation"),
-        ("a truncated key behind a non-text key",
-         _MAP_2_HEAD + cbor2.dumps(1) + cbor2.dumps(0) + _TRUNCATED_TEXT, "malformed_cbor",
-         None),
-        ("a schema fault followed by trailing bytes",
-         cbor2.dumps(no_last_mod, canonical=True) + _TRAILING_BYTE, "missing_field",
-         "trailing bytes judged before the schema"),
-        ("a non-map top-level item holding a malformed item",
-         _ARRAY_1_HEAD + _UNDEFINED, "malformed_cbor",
-         "the top-level map head read before the walk"),
-        ("a non-text key whose value is malformed",
-         _MAP_1_HEAD + _UINT_1 + _UNDEFINED, "malformed_cbor",
-         "key types read before the walk"),
-        ("a tag wrapping an otherwise valid record map",
-         _TAG_1_HEAD + cbor2.dumps(base, canonical=True), "rule4_tag_or_float",
-         "the top-level map head read before the walk"),
-        ("a field missing a key beside a wrong-typed field value",
-         cbor2.dumps({**base, "fields": {"f": {"last_mod": "text", "device_uuid": device_uuid}}},
-                     canonical=True), "wrong_type",
-         "a field's missing keys checked before its values"),
-        ("a fault inside a field before a later top-level wrong type",
-         cbor2.dumps({**base, "record_uuid": "text",
-                      "fields": {"f": {"last_mod": 0, "device_uuid": device_uuid}}}, canonical=True),
-         "missing_field", "the fields map decoded after the top-level entries"),
+        _OrderingCase(
+            label="a wrong type beside a missing key",
+            body=cbor2.dumps({**no_last_mod, "record_uuid": "text"}, canonical=True),
+            token="wrong_type", drift="missing required keys checked before each value"),
+        _OrderingCase(
+            label="a repeated key whose second copy is a float",
+            body=_MAP_2_HEAD + cbor2.dumps("record_type") + cbor2.dumps("t")
+            + cbor2.dumps("record_type") + _FLOAT16_ZERO,
+            token="rule4_tag_or_float", drift="no whole-body rule-4 walk before interpretation"),
+        _OrderingCase(
+            label="a truncated key behind a non-text key",
+            body=_MAP_2_HEAD + cbor2.dumps(1) + cbor2.dumps(0) + _TRUNCATED_TEXT,
+            token="malformed_cbor", drift=None),
+        _OrderingCase(
+            label="a schema fault followed by trailing bytes",
+            body=cbor2.dumps(no_last_mod, canonical=True) + _TRAILING_BYTE,
+            token="missing_field", drift="trailing bytes judged before the schema"),
+        _OrderingCase(
+            label="a non-map top-level item holding a malformed item",
+            body=_ARRAY_1_HEAD + _UNDEFINED,
+            token="malformed_cbor", drift="the top-level map head read before the walk"),
+        _OrderingCase(
+            label="a non-text key whose value is malformed",
+            body=_MAP_1_HEAD + _UINT_1 + _UNDEFINED,
+            token="malformed_cbor", drift="key types read before the walk"),
+        _OrderingCase(
+            label="a tag wrapping an otherwise valid record map",
+            body=_TAG_1_HEAD + cbor2.dumps(base, canonical=True),
+            token="rule4_tag_or_float", drift="the top-level map head read before the walk"),
+        _OrderingCase(
+            label="a field missing a key beside a wrong-typed field value",
+            body=cbor2.dumps(
+                {**base, "fields": {"f": {"last_mod": "text", "device_uuid": device_uuid}}},
+                canonical=True),
+            token="wrong_type", drift="a field's missing keys checked before its values"),
+        _OrderingCase(
+            label="a fault inside a field before a later top-level wrong type",
+            body=cbor2.dumps({**base, "record_uuid": "text",
+                              "fields": {"f": {"last_mod": 0, "device_uuid": device_uuid}}},
+                             canonical=True),
+            token="missing_field", drift="the fields map decoded after the top-level entries"),
     )
 
 
-# `(card_order_kat.json label, token the shared order names, the drift it
-# catches)`. Declared here, independently of the fixture's own `rule` column.
+class _CardOrderRow(NamedTuple):
+    """A `card_order_kat.json` row as declared here. Three `str` slots, so it
+    is built by keyword, as `_OrderingCase` is (#703)."""
+
+    label: str
+    # The token the shared order names.
+    token: str
+    # The drift the row catches.
+    drift: str
+
+
+# Declared here, independently of the fixture's own `rule` column.
 _CARD_ORDER_ROWS = (
-    ("wrong_type_beside_deferred_card_version", "wrong_type",
-     "card_version's value comparison runs once, after the whole entry loop"),
-    ("repeated_key_second_copy_wrong_type", "wrong_type",
-     "the second copy's own value is checked before the duplicate is reported"),
-    ("wrong_type_beside_trailing_bytes", "wrong_type",
-     "trailing bytes are judged only by the final canonical-form re-encode"),
-    ("undefined_created_at", "malformed_cbor",
-     "the well-formedness walk's ban on non-false/true/null simple values runs "
-     "before any per-field type check"),
-    ("deep_created_at", "malformed_cbor",
-     "the well-formedness walk's depth limit runs before any per-field type check"),
-    ("float_created_at", "rule4_tag_or_float",
-     "the well-formedness walk's rule-4 check runs before any per-field type check"),
-    ("narrow_bignum_created_at", "rule4_tag_or_float",
-     "the well-formedness walk's rule-4 check runs before the final canonical-form re-encode"),
+    _CardOrderRow(
+        label="wrong_type_beside_deferred_card_version", token="wrong_type",
+        drift="card_version's value comparison runs once, after the whole entry loop"),
+    _CardOrderRow(
+        label="repeated_key_second_copy_wrong_type", token="wrong_type",
+        drift="the second copy's own value is checked before the duplicate is reported"),
+    _CardOrderRow(
+        label="wrong_type_beside_trailing_bytes", token="wrong_type",
+        drift="trailing bytes are judged only by the final canonical-form re-encode"),
+    _CardOrderRow(
+        label="undefined_created_at", token="malformed_cbor",
+        drift="the well-formedness walk's ban on non-false/true/null simple values runs "
+        "before any per-field type check"),
+    _CardOrderRow(
+        label="deep_created_at", token="malformed_cbor",
+        drift="the well-formedness walk's depth limit runs before any per-field type check"),
+    _CardOrderRow(
+        label="float_created_at", token="rule4_tag_or_float",
+        drift="the well-formedness walk's rule-4 check runs before any per-field type check"),
+    _CardOrderRow(
+        label="narrow_bignum_created_at", token="rule4_tag_or_float",
+        drift="the well-formedness walk's rule-4 check runs before the final "
+        "canonical-form re-encode"),
     # #698 review, I7/I2: the order BOTH decoders implement here was pinned
     # by nothing. Row 1 covers a wrong TYPE beside a deferred `card_version`;
     # this covers a MISSING KEY beside one, which takes the other branch --
@@ -215,15 +261,14 @@ _CARD_ORDER_ROWS = (
     # position ahead of its own missing-key report. Reverse either and the
     # pair reads `unsupported_version` against `missing_field`, a live
     # divergence on a strictly compared target (measured both sides).
-    ("bad_card_version_beside_missing_key", "unsupported_version",
-     "card_version's value comparison outranks the missing-key report"),
+    _CardOrderRow(
+        label="bad_card_version_beside_missing_key", token="unsupported_version",
+        drift="card_version's value comparison outranks the missing-key report"),
 )
 
 
 def _card_ordering_cases() -> tuple[_OrderingCase, ...]:
-    """`(label, body, token the shared order names, the drift it catches)`.
-
-    Eight two-fault card bodies. The first three (task 10) mirror
+    """Eight two-fault card bodies. The first three (task 10) mirror
     `card.rs::from_canonical_cbor`'s own precedence -- the `card_version !=
     1` comparison deferred until after the whole entry loop, a repeated
     key's SECOND copy checked for its own type before the duplicate is
@@ -285,20 +330,22 @@ def _card_ordering_cases() -> tuple[_OrderingCase, ...]:
         if not isinstance(label, str) or label in by_label:
             raise ValueError(f"card_order_kat.json: a row with a missing or repeated label: {label!r}")
         by_label[label] = row
-    declared = [label for label, _, _ in _CARD_ORDER_ROWS]
+    declared = [declared_row.label for declared_row in _CARD_ORDER_ROWS]
     if sorted(by_label) != sorted(declared):
         raise ValueError(
             f"card_order_kat.json's labels {sorted(by_label)} are not _CARD_ORDER_ROWS' {sorted(declared)}"
         )
     cases = []
-    for label, want, drift in _CARD_ORDER_ROWS:
+    for declared_row in _CARD_ORDER_ROWS:
+        label, want = declared_row.label, declared_row.token
         row = by_label[label]
         if row.get("rule") != want:
             raise ValueError(f"card_order_kat.json: {label} says {row.get('rule')!r}, declared {want!r}")
         body_hex = row.get("body_hex")
         if not isinstance(body_hex, str):
             raise ValueError(f"card_order_kat.json: {label} has no string body_hex")
-        cases.append((label, bytes.fromhex(body_hex), want, drift))
+        cases.append(_OrderingCase(
+            label=label, body=bytes.fromhex(body_hex), token=want, drift=declared_row.drift))
     return tuple(cases)
 
 
@@ -328,13 +375,13 @@ def ordering_issues() -> tuple[list[str], str]:
                 f"_ORDERING_CASES[{target!r}] is {_ORDERING_CASES[target]}, the table holds {len(cases)}"
             )
         failed = 0
-        for label, body, want, drift in cases:
-            verdict = replay_bytes(target, body).verdict
-            if verdict.get("status") != "reject" or verdict.get("rule") != want:
+        for case in cases:
+            verdict = replay_bytes(target, case.body).verdict
+            if verdict.get("status") != "reject" or verdict.get("rule") != case.token:
                 failed += 1
-                caught = f" -- the drift this row catches: {drift}" if drift else ""
+                caught = f" -- the drift this row catches: {case.drift}" if case.drift else ""
                 issues.append(
-                    f"{target} order: {label} must report {want!r}, got {verdict.get('status')} "
+                    f"{target} order: {case.label} must report {case.token!r}, got {verdict.get('status')} "
                     f"{verdict.get('rule')!r} ({verdict.get('error_class')}: {verdict.get('detail')}){caught}"
                 )
         tallies.append(f"{len(cases) - failed}/{len(cases)} {target}")
