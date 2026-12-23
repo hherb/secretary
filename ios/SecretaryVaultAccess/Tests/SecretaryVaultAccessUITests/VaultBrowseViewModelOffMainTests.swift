@@ -78,4 +78,35 @@ final class VaultBrowseViewModelOffMainTests: XCTestCase {
         XCTAssertEqual(session.readOrder.last, [8],
                        "the on-screen block must be the session's last read")
     }
+
+    /// A newer read wipes the on-screen block's reveal handles before its own
+    /// records land. A reveal in that window must do nothing, not surface the
+    /// dead handle's error over the next block.
+    func testARevealOnRecordsANewerReadReplacesDoesNothing() async {
+        // The real session's handle is dead by now, so its reveal throws.
+        let field = FieldView(name: "password", kind: .text,
+                              reveal: { throw VaultAccessError.corruptVault("dead handle") })
+        let shown = RecordView(uuid: Array(repeating: 1, count: 16), type: "login",
+                               tags: [], fields: [field])
+        let session = FakeVaultSession(vaultUuidHex: "ab", blocks: [logins, cards],
+                                       recordsByBlock: [[7]: [shown], [8]: [record(2)]])
+        let started = expectation(description: "the Cards read started")
+        let release = DispatchSemaphore(value: 0)
+        session.onReadBlock = { uuid in
+            guard uuid == [8] else { return }
+            started.fulfill()
+            release.wait()
+        }
+        let vm = VaultBrowseViewModel(session: session, gate: FakeWriteReauthGate())
+        await vm.selectBlock(logins)
+
+        let second = Task { await vm.selectBlock(cards) }
+        await fulfillment(of: [started], timeout: 5)
+        vm.reveal(record: shown, field: field)
+        release.signal()
+        await second.value
+
+        XCTAssertNil(vm.revealedValue(recordUuidHex: shown.uuidHex, fieldName: "password"))
+        XCTAssertNil(vm.error)
+    }
 }

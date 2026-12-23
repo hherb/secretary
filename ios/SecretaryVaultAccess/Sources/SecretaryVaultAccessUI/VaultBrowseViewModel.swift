@@ -53,6 +53,10 @@ public final class VaultBrowseViewModel: ObservableObject {
     /// that finishes after a newer one started drops its result.
     private var blocksGeneration = 0
     private(set) var readGeneration = 0
+    /// The read that produced `records`. Once a newer read is issued, the session
+    /// may already have wiped these records' reveal handles, so `reveal` ignores
+    /// them until the new records land.
+    private var recordsGeneration = 0
 
     /// The last block read issued. Each read waits for the one before it, so the
     /// session finishes them in the order they were issued. That matters: the
@@ -131,6 +135,7 @@ public final class VaultBrowseViewModel: ObservableObject {
             guard generation == readGeneration else { return }
             revealed.removeAll()
             records = read
+            recordsGeneration = generation
         } catch let e as VaultAccessError {
             guard generation == readGeneration else { return }
             records = nil
@@ -251,6 +256,7 @@ public final class VaultBrowseViewModel: ObservableObject {
     /// `FieldView` (not just string ids) because it must call `field.reveal()` —
     /// the on-demand closure that pulls plaintext across the FFI boundary.
     public func reveal(record: RecordView, field: FieldView) {
+        guard recordsGeneration == readGeneration else { return }  // replaced records
         do {
             revealed[key(record.uuidHex, field.name)] = try field.reveal()
         } catch let e as VaultAccessError {
