@@ -3,7 +3,7 @@
 //! [`ContactCard::from_canonical_cbor`]'s phase order.
 //!
 //! **Parity, not spec.** crypto-design §6 fixes no report order between
-//! these seven precedence claims (#618's lesson, restated for the card).
+//! these eight precedence claims (#618's lesson, restated for the card).
 //! These bodies pin the order `from_canonical_cbor` shares with
 //! `py_decode_contact_card`: the byte walk, the top-level map, each entry's
 //! key type / unknown-key / value check in wire order, the deferred
@@ -116,7 +116,7 @@ fn generate_card_order_kat() {
         })
         .collect();
     let kat = serde_json::json!({
-        "_comment": "Two-fault contact_card bodies whose verdict depends on decode phase order: PARITY, not spec (crypto-design §6 fixes no report order). Read by core/src/identity/card_order_tests.rs and conformance Section RTS check 5 (#702). Not a corpus: never put these under fuzz/seeds or diff_regressions. Regenerate with `cargo test --release -p secretary-core --lib -- --ignored generate_card_order_kat`.",
+        "_comment": "Two-fault contact_card bodies whose verdict depends on decode phase order: PARITY, not spec (crypto-design §6 fixes no report order). Built and read by core/src/identity/card_order_tests/, and read by conformance Section RTS check 5 (#702). Not a corpus: never put these under fuzz/seeds or diff_regressions. Regenerate with `cargo test --release -p secretary-core --lib -- --ignored generate_card_order_kat`.",
         "rows": rows,
     });
     let pretty = serde_json::to_string_pretty(&kat).expect("serialise the fixture");

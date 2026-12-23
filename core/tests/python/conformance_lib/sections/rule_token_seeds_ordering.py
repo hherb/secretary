@@ -3,7 +3,9 @@
 round 1, task 10) once this file's own growth pushed the parent past the
 project's 500-line split threshold.
 
-CHECK 5 IS PARITY, NOT SPEC. Two-fault bodies built here, never committed:
+CHECK 5 IS PARITY, NOT SPEC. Two-fault bodies built here (bar
+`contact_card`'s, read from `card_order_kat.json` since #702), never
+committed as corpus seeds:
 vault-format §6.1 and §6.3 fix no report order for `record`/`block_file`, and
 crypto-design §6 fixes none for `contact_card` either (#618's lesson; #668).
 The `record` rows pin the phase order `py_decode_record` shares with
@@ -226,7 +228,7 @@ def _card_ordering_cases() -> tuple[_OrderingCase, ...]:
     1` comparison deferred until after the whole entry loop, a repeated
     key's SECOND copy checked for its own type before the duplicate is
     reported, and trailing bytes judged only by the final canonical-form
-    re-encode, after every entry fault. None is committed: crypto-design §6
+    re-encode, after every entry fault. None is a corpus seed: crypto-design §6
     fixes no report order between them (#618's lesson, restated for the
     card).
 
