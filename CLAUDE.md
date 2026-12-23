@@ -1635,7 +1635,10 @@ survived it. Six things:
   Mutation-proven: switching the binding off, Rust naming rule 2 for the
   arraysort seeds, and Python naming `repeated_array_value` for them each red
   `differential_replay_full_corpus` (the last two are pairs §4.2 frees). A MISSING token is a harness failure; an UNRECOGNISED
-  one is an ordinary disagreement. Both red the test.
+  one is an ordinary disagreement. Both red the test. A Rust
+  `internal_error` on any target is a harness failure too, whatever Python
+  answered (#701): it is the Rust side failing, the twin of Python's
+  `status: error`, never a verdict.
 - **`manifest_body`, `block_file`, `record`, `contact_card` and `bundle_file` are
   token-compared (#634, #641; `contact_card` closed by #641/#691, `bundle_file`
   by #641 on 2026-11-07). `manifest_file` is BLOCKED,
