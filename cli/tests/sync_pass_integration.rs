@@ -1073,7 +1073,9 @@ fn commit_decisions_silent_merge_writes_the_merge_without_consulting_the_token()
 /// manifest carrying the same blocks (so nothing diverges) but a clock entry
 /// the canonical manifest lacks. That entry must reach the WRITTEN manifest
 /// clock, via `prepare_merge`'s conflict-copy fold; otherwise the copy's
-/// history is dropped and the saved clock would not equal the disk.
+/// history is dropped from the written clock. (`saved == disk` holds with or
+/// without the fold, since the commit adopts whatever it wrote; the
+/// `contains` assertion is the one that witnesses the fold.)
 #[test]
 fn silent_merge_folds_a_conflict_copy_clock_into_the_written_manifest() {
     let (_tmp, vault_folder, identity, password, vault_uuid) = stage_and_unlock_golden();

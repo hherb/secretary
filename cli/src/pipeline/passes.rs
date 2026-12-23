@@ -129,10 +129,12 @@ pub fn run_one(
 /// **No production caller today, kept on purpose.** The FFI bridge called it
 /// until D.1.15 (#194) moved it onto [`sync_pass_inspect`] /
 /// [`sync_pass_commit_decisions`]. It stays as the pause-on-conflict policy
-/// for a caller that can never prompt. Its truth table is pinned by name, in
-/// Rust by `core/tests/sync_pass_kat.rs` and in the clean-room verifier by
-/// `conformance.py`'s sync-pass section, so deleting it would leave both
-/// fixtures describing a function that does not exist.
+/// for a caller that can never prompt. `core/tests/sync_pass_kat.rs` and
+/// `conformance.py`'s sync-pass section both replay its truth table from
+/// `core/tests/data/sync_pass_kat/cases.json`, which names this function.
+/// Neither calls it (each re-derives the table), so deleting it would red no
+/// gate, but it would leave that fixture describing a function that does not
+/// exist.
 ///
 /// # Errors
 /// Any [`SyncError`] from the underlying `sync_once` / `prepare_merge` /
