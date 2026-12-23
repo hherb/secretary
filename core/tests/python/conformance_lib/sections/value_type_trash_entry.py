@@ -73,9 +73,13 @@ def _trash_entry_issues() -> tuple[list[str], int]:
             f"{type(exc).__name__}: {exc}"
         )
 
+    # Counted per case decoded, not `len(_TRASH_ENTRY_CASES)`: a declared
+    # count let a gutted loop print `PASS 2b` unchanged (#687).
+    trash_checked = 0
     for key, bad, why in _TRASH_ENTRY_CASES:
         entry = dict(base)
         entry[key] = bad
+        trash_checked += 1
         try:
             py_decode_trash_entry(cbor2.dumps(entry, canonical=True))
         except _REJECTION_EXCEPTIONS:
@@ -95,7 +99,7 @@ def _trash_entry_issues() -> tuple[list[str], int]:
             f"trash_entry {key} := {bad!r}: must be REJECTED ({why}); "
             f"Rust's parse_trash_entry rejects it"
         )
-    return issues, len(_TRASH_ENTRY_CASES)
+    return issues, trash_checked
 
 
 def _shareable_tag_body() -> bytes:

@@ -452,8 +452,8 @@ lines under the threshold), then `sections/nesting_depth.py` at 492 and
 MCC docstring line took `manifest_canonicality_cause.py` 491 -> 492) —
 **none** past the 500-line split threshold since #683 split
 `sections/value_type_discipline.py` 850 -> 450 (out to
-`value_type_cases.py` 241 and `value_type_trash_entry.py` 202; 456 since
-#687 gave check 2 an execution count) and
+`value_type_cases.py` 241 and `value_type_trash_entry.py` 202; 456 and
+206 since #687 gave checks 2 and 2b execution counts) and
 `sections/value_type_structure.py` 550 -> 420 (check 4b out to
 `value_type_dispatch.py` 143). That count was three at the #689 merge-base,
 two after #641/#691 shrank `sections/nesting_depth.py` 30 net lines (522 ->
