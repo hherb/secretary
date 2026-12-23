@@ -51,8 +51,9 @@ pub fn set_platform_state_dir(dir: &Path) -> Result<(), FfiVaultError> {
     }
 }
 
-/// The override if one was set, else the `dirs` default. `None` only on a
-/// platform with neither, where the open check is skipped (see
+/// The override if one was set, else the `dirs` default (a temp dir in lib
+/// tests). `None` only on a platform with neither, where the open check is
+/// skipped (see
 /// [`crate::vault`]'s rollback-resistance docs).
 pub(crate) fn platform_state_dir() -> Option<PathBuf> {
     RESOLVED.get_or_init(default_dir).clone()
@@ -66,7 +67,8 @@ fn default_dir() -> Option<PathBuf> {
 /// Lib tests get one fresh temp dir per process instead (#735): the real
 /// default may hold this machine's baseline for golden_vault_001's
 /// vault_uuid, which would fail every golden-vault open as a rollback.
-/// `keep()` because `RESOLVED` is never dropped; the dir outlives the run.
+/// `keep()` because only the path is stored, and dropping the `TempDir`
+/// would delete the dir at once; one empty dir is left per test process.
 #[cfg(test)]
 fn default_dir() -> Option<PathBuf> {
     Some(
