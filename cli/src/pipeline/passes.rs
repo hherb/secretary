@@ -126,6 +126,14 @@ pub fn run_one(
 /// State-mutation contract matches [`run_one`] on the shared arms; on the
 /// `ConflictsPending` arm `state` is byte-identical and the vault unwritten.
 ///
+/// **No production caller today, kept on purpose.** The FFI bridge called it
+/// until D.1.15 (#194) moved it onto [`sync_pass_inspect`] /
+/// [`sync_pass_commit_decisions`]. It stays as the pause-on-conflict policy
+/// for a caller that can never prompt. Its truth table is pinned by name, in
+/// Rust by `core/tests/sync_pass_kat.rs` and in the clean-room verifier by
+/// `conformance.py`'s sync-pass section, so deleting it would leave both
+/// fixtures describing a function that does not exist.
+///
 /// # Errors
 /// Any [`SyncError`] from the underlying `sync_once` / `prepare_merge` /
 /// `commit_with_decisions` bubbles up verbatim.

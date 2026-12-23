@@ -33,7 +33,7 @@ use secretary_core::crypto::secret::{SecretBytes, SecretString, Sensitive};
 use secretary_core::crypto::sig::{Ed25519Secret, MlDsa65Secret};
 use secretary_core::identity::fingerprint::fingerprint;
 use secretary_core::sync::{
-    prepare_merge, sync_once, SyncError, SyncOutcome, SyncState, VetoDecision,
+    prepare_merge, sync_once, ManifestHash, SyncError, SyncOutcome, SyncState, VetoDecision,
 };
 use secretary_core::unlock::{open_with_password, vault_toml, UnlockedIdentity};
 use secretary_core::vault::block::VectorClockEntry;
@@ -1014,6 +1014,110 @@ fn commit_decisions_real_concurrent_manifest_rewrite_is_rejected() {
         state, state_before,
         "state must not advance when the freshness gate rejects"
     );
+}
+
+// --- SilentMerge-arm tests (#747) --------------------------------------
+
+/// Read the canonical manifest clock straight off disk.
+fn disk_clock(vault_folder: &Path, password: &SecretBytes) -> Vec<VectorClockEntry> {
+    open_vault(vault_folder, Unlocker::Password(password), None)
+        .expect("open")
+        .manifest
+        .vector_clock
+}
+
+/// `sync_pass_commit_decisions` on a concurrent, NON-diverging disk takes the
+/// `SilentMerge` arm, which runs BEFORE the freshness gate: a token matching
+/// nothing on disk is not consulted, the decisions are dropped, and the
+/// manifest-only merge is still written (#730). Pins the "auto-advance arms
+/// discard the decisions" contract in the function's doc comment.
+#[test]
+fn commit_decisions_silent_merge_writes_the_merge_without_consulting_the_token() {
+    let (_tmp, vault_folder, identity, password, vault_uuid) = stage_and_unlock_golden();
+    let mut state = concurrent_state(vault_uuid);
+    let local_entries = state.highest_vector_clock_seen.clone();
+
+    let mut token = [0u8; 32];
+    rand::rng().fill_bytes(&mut token);
+    let decisions = vec![VetoDecision::KeepLocal {
+        record_id: CONFLICT_RECORD_UUID,
+    }];
+
+    let outcome = sync_pass_commit_decisions(
+        &vault_folder,
+        &identity,
+        &mut state,
+        ManifestHash(token),
+        decisions,
+        TEST_MERGING_DEVICE,
+        1,
+    )
+    .expect("SilentMerge arm must not consult the token or the decisions");
+    assert_eq!(outcome, SyncPassOutcome::SilentMerge);
+
+    let disk = disk_clock(&vault_folder, &password);
+    for e in &local_entries {
+        assert!(disk.contains(e), "disk clock {disk:?} lacks local {e:?}");
+    }
+    assert!(
+        disk.contains(&VectorClockEntry {
+            device_uuid: TEST_MERGING_DEVICE,
+            counter: 1,
+        }),
+        "disk clock {disk:?} lacks the merging device's tick"
+    );
+    assert_eq!(state.highest_vector_clock_seen, disk, "saved == disk");
+}
+
+/// A SilentMerge with a conflict copy present: an authenticated sibling
+/// manifest carrying the same blocks (so nothing diverges) but a clock entry
+/// the canonical manifest lacks. That entry must reach the WRITTEN manifest
+/// clock, via `prepare_merge`'s conflict-copy fold; otherwise the copy's
+/// history is dropped and the saved clock would not equal the disk.
+#[test]
+fn silent_merge_folds_a_conflict_copy_clock_into_the_written_manifest() {
+    let (_tmp, vault_folder, identity, password, vault_uuid) = stage_and_unlock_golden();
+    let copy_only = VectorClockEntry {
+        device_uuid: SIBLING_DEVICE_UUID,
+        counter: 7,
+    };
+
+    let open = open_vault(&vault_folder, Unlocker::Password(&password), None).expect("open");
+    let entry = open.manifest.blocks.first().cloned().expect("a block");
+    let mut copy_clock = open.manifest.vector_clock.clone();
+    assert!(
+        copy_clock
+            .iter()
+            .all(|e| e.device_uuid != copy_only.device_uuid),
+        "fixture: the copy-only device must be absent from the canonical clock"
+    );
+    copy_clock.push(copy_only.clone());
+    copy_clock.sort_by_key(|e| e.device_uuid);
+    write_manifest_with_block_entry(
+        &vault_folder,
+        &open,
+        SIBLING_MANIFEST_FILENAME,
+        entry.block_uuid,
+        entry.fingerprint,
+        entry.vector_clock_summary.clone(),
+        copy_clock,
+        entry.last_mod_ms,
+        &rand_nonce(),
+    );
+    drop(open);
+
+    let mut state = concurrent_state(vault_uuid);
+    let outcome =
+        sync_pass_pause_on_conflict(&vault_folder, &identity, &mut state, TEST_MERGING_DEVICE, 0)
+            .expect("sync pass");
+    assert_eq!(outcome, SyncPassOutcome::SilentMerge);
+
+    let disk = disk_clock(&vault_folder, &password);
+    assert!(
+        disk.contains(&copy_only),
+        "written clock {disk:?} lacks the conflict copy's entry"
+    );
+    assert_eq!(state.highest_vector_clock_seen, disk, "saved == disk");
 }
 
 // --- Manual-smoke staging helper (#161) --------------------------------
