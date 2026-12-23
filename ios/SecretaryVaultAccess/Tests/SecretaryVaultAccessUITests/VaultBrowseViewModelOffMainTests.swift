@@ -44,9 +44,11 @@ final class VaultBrowseViewModelOffMainTests: XCTestCase {
         XCTAssertEqual(session.mainThreadCalls, 0, "a session call ran on the main thread")
     }
 
-    /// Reads can now interleave: a read that finishes after a newer one must not
-    /// overwrite it with the older block's records.
-    func testAStaleReadDoesNotOverwriteANewerSelection() async {
+    /// Reads can now overlap. A read still running when a newer one is issued must
+    /// not overwrite the newer records, and must not be the session's LAST read:
+    /// the session keeps only the last block it read alive for `reveal`, so the
+    /// newer read has to finish after it.
+    func testAStaleReadNeitherWinsNorFinishesLast() async {
         let session = makeSession()
         let started = expectation(description: "the Logins read started")
         let release = DispatchSemaphore(value: 0)
@@ -59,11 +61,21 @@ final class VaultBrowseViewModelOffMainTests: XCTestCase {
 
         let first = Task { await vm.selectBlock(logins) }
         await fulfillment(of: [started], timeout: 5)
-        await vm.selectBlock(cards)
+        let second = Task { await vm.selectBlock(cards) }
+        for _ in 0..<1000 where vm.readGeneration < 2 { await Task.yield() }
+        XCTAssertEqual(vm.readGeneration, 2, "the Cards read was never issued")
+        // Give an unserialized Cards read time to finish ahead of Logins. Reads
+        // are serialized, so it waits for Logins and this times out.
+        for _ in 0..<20 where !session.readOrder.contains([8]) {
+            try? await Task.sleep(nanoseconds: 10_000_000)
+        }
         release.signal()
         await first.value
+        await second.value
 
         XCTAssertEqual(vm.records?.map(\.uuid), [record(2).uuid, record(3).uuid],
                        "the newer selection's records must win")
+        XCTAssertEqual(session.readOrder.last, [8],
+                       "the on-screen block must be the session's last read")
     }
 }

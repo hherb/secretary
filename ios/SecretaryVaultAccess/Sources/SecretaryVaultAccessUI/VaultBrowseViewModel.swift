@@ -28,9 +28,9 @@ public final class VaultBrowseViewModel: ObservableObject {
         }
     }
 
-    /// The re-read a `showDeleted` toggle started (a `didSet` cannot await), so a
-    /// test can wait for it.
-    private(set) var pendingReload: Task<Void, Never>?
+    /// The re-read the last `showDeleted` toggle started. A `didSet` cannot
+    /// await, so a caller that needs the re-read finished awaits this.
+    public private(set) var pendingReload: Task<Void, Never>?
 
     /// True while a write (including its re-auth prompt) is in flight. The write
     /// runs off the main actor, so the VM can re-enter meanwhile: this flag is the
@@ -52,7 +52,14 @@ public final class VaultBrowseViewModel: ObservableObject {
     /// Bumped by every read. Reads can interleave now that they suspend, so one
     /// that finishes after a newer one started drops its result.
     private var blocksGeneration = 0
-    private var readGeneration = 0
+    private(set) var readGeneration = 0
+
+    /// The last block read issued. Each read waits for the one before it, so the
+    /// session finishes them in the order they were issued. That matters: the
+    /// session keeps only the block it read LAST alive for the `reveal` closures,
+    /// so a stale read finishing last would wipe the handles of the records on
+    /// screen.
+    private var readTail: Task<Void, Never>?
 
     private let session: VaultSession
     private let gate: WriteReauthGate
@@ -97,14 +104,26 @@ public final class VaultBrowseViewModel: ObservableObject {
     /// never carry a stale reveal across the new read (block switch, refresh, or
     /// post-mutation re-read) — and again when the records land, since a reveal
     /// can happen while the read is suspended. A read superseded by a newer one
-    /// changes nothing.
+    /// changes nothing, and is skipped if it has not started yet.
     private func reload(blockUuid: [UInt8]) async {
         error = nil
         revealed.removeAll()
         readGeneration &+= 1
         let generation = readGeneration
-        let session = self.session
         let includeDeleted = showDeleted
+        let previous = readTail
+        let read = Task {
+            await previous?.value
+            await self.read(blockUuid: blockUuid, includeDeleted: includeDeleted,
+                            generation: generation)
+        }
+        readTail = read
+        await read.value
+    }
+
+    private func read(blockUuid: [UInt8], includeDeleted: Bool, generation: Int) async {
+        guard generation == readGeneration else { return }
+        let session = self.session
         do {
             let read = try await runOffMainActor {
                 try session.readBlock(blockUuid: blockUuid, includeDeleted: includeDeleted)
@@ -133,12 +152,14 @@ public final class VaultBrowseViewModel: ObservableObject {
     /// authoritative (parity with desktop #273 / mobile #429).
     public var hasMoveTargets: Bool { MovePolicy.hasMoveTargets(blockCount: blocks.count) }
 
-    /// Soft-delete a record, then re-read so `visibleRecords` reflects it.
+    /// Soft-delete a record, then re-read so `visibleRecords` reflects it. The
+    /// re-read follows the CURRENT selection: the UI stays live during the write,
+    /// so the user may have picked another block by the time it lands.
     public func delete(record: RecordView) async {
         guard let blockUuid = selectedBlockUuid else { return }
         let session = self.session, recordUuid = record.uuid
         _ = await reauthedWrite(reason: "Confirm deleting this entry",
-                                onSuccess: { await self.reload(blockUuid: blockUuid) }) {
+                                onSuccess: { await self.refresh() }) {
             try session.tombstoneRecord(blockUuid: blockUuid, recordUuid: recordUuid)
         }
     }
@@ -148,7 +169,7 @@ public final class VaultBrowseViewModel: ObservableObject {
         guard let blockUuid = selectedBlockUuid else { return }
         let session = self.session, recordUuid = record.uuid
         _ = await reauthedWrite(reason: "Confirm restoring this entry",
-                                onSuccess: { await self.reload(blockUuid: blockUuid) }) {
+                                onSuccess: { await self.refresh() }) {
             try session.resurrectRecord(blockUuid: blockUuid, recordUuid: recordUuid)
         }
     }

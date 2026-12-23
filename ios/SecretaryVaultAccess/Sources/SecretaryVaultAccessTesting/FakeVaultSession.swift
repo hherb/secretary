@@ -35,6 +35,10 @@ public final class FakeVaultSession: VaultSession, @unchecked Sendable {
     /// read, on whatever thread the call runs on. Lets a test hold one read
     /// open while another completes.
     public var onReadBlock: (@Sendable ([UInt8]) -> Void)?
+    /// Spy (#736): block uuids in the order their reads finished. The real
+    /// session keeps only the LAST block read alive for `reveal`, so the last
+    /// entry must be the block on screen.
+    public private(set) var readOrder: [[UInt8]] = []
 
     public init(vaultUuidHex: String,
                 blocks: [BlockSummary],
@@ -50,6 +54,7 @@ public final class FakeVaultSession: VaultSession, @unchecked Sendable {
         noteThread()
         onReadBlock?(blockUuid)
         readCount += 1
+        readOrder.append(blockUuid)
         lastIncludeDeleted = includeDeleted
         guard let records = recordsByBlock[blockUuid] else {
             throw VaultAccessError.blockNotFound(hex(blockUuid))

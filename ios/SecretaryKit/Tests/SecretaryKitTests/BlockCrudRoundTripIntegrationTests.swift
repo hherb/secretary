@@ -105,8 +105,7 @@ final class BlockCrudRoundTripIntegrationTests: XCTestCase {
         XCTAssertEqual(vm.visibleRecords.count, 0,
                        "source record must be tombstoned and hidden from the live view")
         vm.showDeleted = true
-        // The toggle's own re-read is a Task; this awaited one supersedes it.
-        await vm.refresh()
+        await vm.pendingReload?.value   // the toggle re-reads in a Task
         XCTAssertEqual(vm.visibleRecords.count, 1,
                        "tombstoned source record must appear when showDeleted is true")
         XCTAssertTrue(

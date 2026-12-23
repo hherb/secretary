@@ -181,6 +181,29 @@ final class VaultBrowseViewModelBlockCrudTests: XCTestCase {
         XCTAssertNil(vm.blockNameDialog)
     }
 
+    /// #736: the UI stays live during a write, so the user can pick another block
+    /// before it lands. The post-write re-read must follow that selection, not
+    /// re-read the block the write started in.
+    func testDeleteRereadsTheCurrentSelectionNotTheOneItStartedIn() async throws {
+        let (s, logins, rec) = make()
+        let cardsUuid = try s.createBlock(blockName: "Cards")
+        let gate = SuspendingReauthGate()
+        let vm = VaultBrowseViewModel(session: s, gate: gate)
+        await vm.loadBlocks()
+        await vm.selectBlock(logins)
+
+        let deleting = Task { await vm.delete(record: rec) }
+        await gate.waitUntilEntered()
+        let cards = try XCTUnwrap(vm.blocks.first { $0.uuid == cardsUuid })
+        await vm.selectBlock(cards)
+        await gate.resumeAuth()
+        await deleting.value
+
+        XCTAssertNil(vm.error)
+        XCTAssertEqual(s.readOrder.last, cardsUuid, "the re-read must be of the selected block")
+        XCTAssertEqual(vm.visibleRecords.count, 0, "Cards is empty; Logins' records must not show")
+    }
+
     /// Regression: a second write action arriving while the biometric gate is suspended
     /// must be rejected without triggering a second prompt or write. Prior to the fix
     /// the `isWriting` guard lived inside `guardedWrite`, which ran AFTER the gate await,
