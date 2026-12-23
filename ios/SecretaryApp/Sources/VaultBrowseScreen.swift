@@ -156,7 +156,7 @@ struct VaultBrowseScreen: View {
             ForEach(viewModel.blocks, id: \.uuidHex) { block in
                 Button(block.name) {
                     selectedBlock = block
-                    viewModel.selectBlock(block)
+                    Task { await viewModel.selectBlock(block) }
                 }
                 .swipeActions(edge: .trailing) {
                     Button {
@@ -214,7 +214,7 @@ struct VaultBrowseScreen: View {
             .navigationTitle("Browse")
             .secretaryScreenChrome()
             .toolbar { browseToolbar }
-            .onAppear { viewModel.loadBlocks() }
+            .task { await viewModel.loadBlocks() }
             .navigationDestination(item: $settingsRoute) { route in
                 // On `.forgotten`, SettingsScreen calls onForgotten → RootView sets
                 // route = .select, unmounting this whole NavigationStack (and this
@@ -240,7 +240,7 @@ struct VaultBrowseScreen: View {
                         editSession = nil
                         // Refresh the record list using the VM's own selection,
                         // avoiding the screen's cached selectedBlock as a source of truth.
-                        viewModel.refresh()
+                        Task { await viewModel.refresh() }
                     }
                 )
             }

@@ -39,11 +39,13 @@ struct MacReloadNotice: View {
                     failure = "Could not locate the sync state folder."
                     return
                 }
-                if browseViewModel.reloadFromDisk(stateDir: stateDir) {
-                    onReloaded()
-                } else {
-                    failure = "Reload failed: "
-                        + (browseViewModel.error?.localizedDescription ?? "unknown error")
+                Task {
+                    if await browseViewModel.reloadFromDisk(stateDir: stateDir) {
+                        onReloaded()
+                    } else {
+                        failure = "Reload failed: "
+                            + (browseViewModel.error?.localizedDescription ?? "unknown error")
+                    }
                 }
             }
         }

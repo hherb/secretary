@@ -133,9 +133,9 @@ final class UniffiVaultSessionSyncTests: XCTestCase {
         let b = try openSession()
         defer { a.wipe(); b.wipe() }
         let browse = VaultBrowseViewModel(session: a, gate: FakeWriteReauthGate())
-        browse.loadBlocks()
+        await browse.loadBlocks()
         let block = try XCTUnwrap(browse.blocks.first)
-        browse.selectBlock(block)
+        await browse.selectBlock(block)
         _ = try b.createBlock(blockName: "FromB-\(UUID().uuidString)")
 
         let refused = try XCTUnwrap(browse.makeEditViewModel(mode: .add))
@@ -144,7 +144,7 @@ final class UniffiVaultSessionSyncTests: XCTestCase {
         XCTAssertEqual(refused.error, .vaultChangedOnDisk)
         XCTAssertFalse(refused.committed)
 
-        browse.reloadFromDisk(stateDir: stateDir.path)
+        await browse.reloadFromDisk(stateDir: stateDir.path)
         XCTAssertNil(browse.error)
 
         let retry = try XCTUnwrap(browse.makeEditViewModel(mode: .add))

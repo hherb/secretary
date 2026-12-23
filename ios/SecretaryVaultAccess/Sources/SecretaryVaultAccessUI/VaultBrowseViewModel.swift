@@ -5,6 +5,10 @@ import SecretaryVaultAccess
 /// Drives the read-only browse screen. Owns the `VaultSession` and is the single
 /// place that decides WHEN secret material is materialized (reveal) and WHEN it
 /// is released (hide/lock). Host-testable with `FakeVaultSession`.
+///
+/// Every session call runs through `runOffMainActor` (#736): the real session
+/// holds its lock, and the bridge's identity lock, for a whole sync pass, so a
+/// call made inline on the main actor froze the UI until the pass finished.
 @MainActor
 public final class VaultBrowseViewModel: ObservableObject {
     @Published public private(set) var blocks: [BlockSummary] = []
@@ -20,14 +24,18 @@ public final class VaultBrowseViewModel: ObservableObject {
     @Published public var showDeleted = false {
         didSet {
             guard showDeleted != oldValue, let blockUuid = selectedBlockUuid else { return }
-            reload(blockUuid: blockUuid)
+            pendingReload = Task { await reload(blockUuid: blockUuid) }
         }
     }
 
-    /// True for the brief window while a delete or restore is being committed to
-    /// disk. Synchronous on @MainActor so it cannot truly re-enter; this flag is
-    /// UX parity (disables swipe/dialog buttons during the write) rather than a
-    /// correctness guard.
+    /// The re-read a `showDeleted` toggle started (a `didSet` cannot await), so a
+    /// test can wait for it.
+    private(set) var pendingReload: Task<Void, Never>?
+
+    /// True while a write (including its re-auth prompt) is in flight. The write
+    /// runs off the main actor, so the VM can re-enter meanwhile: this flag is the
+    /// guard that rejects a second write (see `reauthedWrite`), and it also
+    /// disables the swipe/dialog buttons.
     @Published public private(set) var isWriting = false
 
     /// Drives the block-name prompt. nil = closed. `.create` = new block;
@@ -40,6 +48,11 @@ public final class VaultBrowseViewModel: ObservableObject {
 
     /// The currently-selected block uuid, so delete/restore can re-read it.
     private var selectedBlockUuid: [UInt8]?
+
+    /// Bumped by every read. Reads can interleave now that they suspend, so one
+    /// that finishes after a newer one started drops its result.
+    private var blocksGeneration = 0
+    private var readGeneration = 0
 
     private let session: VaultSession
     private let gate: WriteReauthGate
@@ -55,38 +68,56 @@ public final class VaultBrowseViewModel: ObservableObject {
 
     public var vaultUuidHex: String { session.vaultUuidHex }
 
-    public func loadBlocks() {
-        blocks = session.blockSummaries()
+    public func loadBlocks() async {
+        blocksGeneration &+= 1
+        let generation = blocksGeneration
+        let session = self.session
+        let summaries = await runOffMainActor { session.blockSummaries() }
+        guard generation == blocksGeneration else { return }
+        blocks = summaries
     }
 
     /// The session's manifest was refreshed from disk (a sync pass changed it, or
     /// Reload). Only a real refresh lifts a refused-write message (#101): a plain
     /// `loadBlocks` re-reads the same stale handle, and the next write would still
     /// be refused. Other errors stay. Then reload the block list and the open block.
-    public func sessionRefreshed() {
+    public func sessionRefreshed() async {
         if error == .vaultChangedOnDisk { error = nil }
-        loadBlocks()
-        refresh()
+        await loadBlocks()
+        await refresh()
     }
 
-    public func selectBlock(_ block: BlockSummary) {
+    public func selectBlock(_ block: BlockSummary) async {
         selectedBlockUuid = block.uuid
-        reload(blockUuid: block.uuid)
+        await reload(blockUuid: block.uuid)
     }
 
     /// Read `blockUuid` into `records`, mapping any failure to `error` and
     /// clearing `records`. Always drops revealed plaintext first — a reload must
     /// never carry a stale reveal across the new read (block switch, refresh, or
-    /// post-mutation re-read).
-    private func reload(blockUuid: [UInt8]) {
+    /// post-mutation re-read) — and again when the records land, since a reveal
+    /// can happen while the read is suspended. A read superseded by a newer one
+    /// changes nothing.
+    private func reload(blockUuid: [UInt8]) async {
         error = nil
         revealed.removeAll()
+        readGeneration &+= 1
+        let generation = readGeneration
+        let session = self.session
+        let includeDeleted = showDeleted
         do {
-            records = try session.readBlock(blockUuid: blockUuid, includeDeleted: showDeleted)
+            let read = try await runOffMainActor {
+                try session.readBlock(blockUuid: blockUuid, includeDeleted: includeDeleted)
+            }
+            guard generation == readGeneration else { return }
+            revealed.removeAll()
+            records = read
         } catch let e as VaultAccessError {
+            guard generation == readGeneration else { return }
             records = nil
             error = e
         } catch {
+            guard generation == readGeneration else { return }
             records = nil
             self.error = .other(foldDiagnostic(error))
         }
@@ -105,27 +136,29 @@ public final class VaultBrowseViewModel: ObservableObject {
     /// Soft-delete a record, then re-read so `visibleRecords` reflects it.
     public func delete(record: RecordView) async {
         guard let blockUuid = selectedBlockUuid else { return }
+        let session = self.session, recordUuid = record.uuid
         _ = await reauthedWrite(reason: "Confirm deleting this entry",
-                                onSuccess: { self.reload(blockUuid: blockUuid) }) {
-            try self.session.tombstoneRecord(blockUuid: blockUuid, recordUuid: record.uuid)
+                                onSuccess: { await self.reload(blockUuid: blockUuid) }) {
+            try session.tombstoneRecord(blockUuid: blockUuid, recordUuid: recordUuid)
         }
     }
 
     /// Restore a soft-deleted record, then re-read.
     public func restore(record: RecordView) async {
         guard let blockUuid = selectedBlockUuid else { return }
+        let session = self.session, recordUuid = record.uuid
         _ = await reauthedWrite(reason: "Confirm restoring this entry",
-                                onSuccess: { self.reload(blockUuid: blockUuid) }) {
-            try self.session.resurrectRecord(blockUuid: blockUuid, recordUuid: record.uuid)
+                                onSuccess: { await self.reload(blockUuid: blockUuid) }) {
+            try session.resurrectRecord(blockUuid: blockUuid, recordUuid: recordUuid)
         }
     }
 
     /// Re-read the currently-selected block (e.g. after the edit sheet writes),
     /// using the VM's own selection rather than a caller-held BlockSummary.
     /// No-op if no block is selected.
-    public func refresh() {
+    public func refresh() async {
         guard let blockUuid = selectedBlockUuid else { return }
-        reload(blockUuid: blockUuid)
+        await reload(blockUuid: blockUuid)
     }
 
     /// Re-read the manifest from disk into the session (#101), then reload the
@@ -134,9 +167,10 @@ public final class VaultBrowseViewModel: ObservableObject {
     /// Returns whether the refresh landed, so a caller dismisses a sheet only
     /// on success.
     @discardableResult
-    public func reloadFromDisk(stateDir: String) -> Bool {
+    public func reloadFromDisk(stateDir: String) async -> Bool {
+        let session = self.session
         do {
-            try session.refreshFromDisk(stateDir: stateDir)
+            try await runOffMainActor { try session.refreshFromDisk(stateDir: stateDir) }
         } catch let e as VaultAccessError {
             error = e
             return false
@@ -145,19 +179,19 @@ public final class VaultBrowseViewModel: ObservableObject {
             return false
         }
         error = nil
-        sessionRefreshed()
+        await sessionRefreshed()
         return true
     }
 
-    /// Re-auth, then run a guarded write. The `isWriting` guard is set BEFORE
-    /// the gate await, so a second action arriving while the biometric prompt is
-    /// suspended is rejected here (no second prompt, no second write) rather than
-    /// racing into the write body. Returns false if already writing, if re-auth is
-    /// refused, or if the write itself fails — leaving any open dialog/sheet
-    /// untouched. Returns true on success.
+    /// Re-auth, then run a guarded write off the main actor. The `isWriting`
+    /// guard is set BEFORE the gate await, so a second action arriving while the
+    /// biometric prompt or the write is suspended is rejected here (no second
+    /// prompt, no second write) rather than racing into the write body. Returns
+    /// false if already writing, if re-auth is refused, or if the write itself
+    /// fails — leaving any open dialog/sheet untouched. Returns true on success.
     private func reauthedWrite(reason: String,
-                               onSuccess: () -> Void,
-                               op: () throws -> Void) async -> Bool {
+                               onSuccess: () async -> Void,
+                               op: @Sendable () throws -> Void) async -> Bool {
         guard !isWriting else { return false }
         isWriting = true
         defer { isWriting = false }
@@ -171,7 +205,7 @@ public final class VaultBrowseViewModel: ObservableObject {
             return false
         }
         do {
-            try op()
+            try await runOffMainActor(op)
         } catch let e as VaultAccessError {
             error = e
             return false
@@ -179,7 +213,7 @@ public final class VaultBrowseViewModel: ObservableObject {
             self.error = .other(foldDiagnostic(error))
             return false
         }
-        onSuccess()
+        await onSuccess()
         return true
     }
 
@@ -218,11 +252,16 @@ public final class VaultBrowseViewModel: ObservableObject {
 
     /// Lock the vault: drop all plaintext AND release the session's handles.
     /// After `lock`, this VM should be discarded (route back to unlock).
-    public func lock() {
+    /// The revealed plaintext and the sheets are cleared before this returns;
+    /// the session `wipe` runs off the main actor (it waits for the session lock,
+    /// which a sync pass can hold) and finishes when the returned task does.
+    @discardableResult
+    public func lock() -> Task<Void, Never> {
         revealed.removeAll()
         blockNameDialog = nil
         movingRecord = nil
-        session.wipe()
+        let session = self.session
+        return Task { await runOffMainActor { session.wipe() } }
     }
 
     /// Open the name prompt for a NEW block. Clears any prior `error` first: the
@@ -251,11 +290,12 @@ public final class VaultBrowseViewModel: ObservableObject {
             error = .invalidArgument("source and target block must differ")
             return
         }
+        let session = self.session, targetUuid = target.uuid, recordUuid = record.uuid
         let ok = await reauthedWrite(reason: "Confirm moving this entry",
-                                     onSuccess: { self.refresh() }) {
-            try self.session.moveRecord(sourceBlockUuid: source,
-                                        targetBlockUuid: target.uuid,
-                                        sourceRecordUuid: record.uuid)
+                                     onSuccess: { await self.refresh() }) {
+            try session.moveRecord(sourceBlockUuid: source,
+                                   targetBlockUuid: targetUuid,
+                                   sourceRecordUuid: recordUuid)
         }
         if ok { movingRecord = nil }
     }
@@ -272,13 +312,19 @@ public final class VaultBrowseViewModel: ObservableObject {
             return
         }
         guard let dialog = blockNameDialog else { return }
+        // Only the rename target's uuid crosses into the off-main write.
+        let session = self.session
+        let renameUuid: [UInt8]?
+        switch dialog {
+        case .create: renameUuid = nil
+        case .rename(let block): renameUuid = block.uuid
+        }
         let ok = await reauthedWrite(reason: "Confirm saving this block",
-                                     onSuccess: { self.loadBlocks() }) {
-            switch dialog {
-            case .create:
-                try self.session.createBlock(blockName: trimmed)
-            case .rename(let block):
-                try self.session.renameBlock(blockUuid: block.uuid, newName: trimmed)
+                                     onSuccess: { await self.loadBlocks() }) {
+            if let renameUuid {
+                try session.renameBlock(blockUuid: renameUuid, newName: trimmed)
+            } else {
+                try session.createBlock(blockName: trimmed)
             }
         }
         if ok { blockNameDialog = nil }

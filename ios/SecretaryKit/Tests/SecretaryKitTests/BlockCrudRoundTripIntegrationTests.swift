@@ -60,7 +60,7 @@ final class BlockCrudRoundTripIntegrationTests: XCTestCase {
             authorizer: EnclaveBiometricAuthorizer(enclave: InMemoryDeviceSecretEnclave()),
             clock: MonotonicInstant.now)
         let vm = VaultBrowseViewModel(session: session, gate: gate)
-        vm.loadBlocks()
+        await vm.loadBlocks()
 
         // 2. Create a fresh target block.
         vm.startCreateBlock()
@@ -74,7 +74,7 @@ final class BlockCrudRoundTripIntegrationTests: XCTestCase {
         let source = try XCTUnwrap(
             vm.blocks.first { $0.name == "Personal logins" },
             "'Personal logins' block not found — golden_vault_001 fixture may be missing")
-        vm.selectBlock(source)
+        await vm.selectBlock(source)
         XCTAssertNil(vm.error, "readBlock on source should not error")
         let record = try XCTUnwrap(
             vm.visibleRecords.first,
@@ -87,7 +87,7 @@ final class BlockCrudRoundTripIntegrationTests: XCTestCase {
         XCTAssertNil(vm.movingRecord, "movingRecord should be cleared after a successful move")
 
         // 5. Read back the TARGET: one live record whose KAT field value survived.
-        vm.selectBlock(target)
+        await vm.selectBlock(target)
         XCTAssertNil(vm.error, "readBlock on target should not error")
         let moved = try XCTUnwrap(
             vm.visibleRecords.first,
@@ -100,11 +100,13 @@ final class BlockCrudRoundTripIntegrationTests: XCTestCase {
             "field value must match the KAT value from golden_vault_001_inputs.json")
 
         // 6. Source now shows the record tombstoned (withheld unless showDeleted).
-        vm.selectBlock(source)
+        await vm.selectBlock(source)
         XCTAssertNil(vm.error, "re-reading source block should not error")
         XCTAssertEqual(vm.visibleRecords.count, 0,
                        "source record must be tombstoned and hidden from the live view")
         vm.showDeleted = true
+        // The toggle's own re-read is a Task; this awaited one supersedes it.
+        await vm.refresh()
         XCTAssertEqual(vm.visibleRecords.count, 1,
                        "tombstoned source record must appear when showDeleted is true")
         XCTAssertTrue(
