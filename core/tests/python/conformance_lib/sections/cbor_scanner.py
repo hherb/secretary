@@ -80,9 +80,9 @@ def section_cbor_scanner_units() -> tuple[bool, list[str]]:
     # `NonCanonicalItem`'s base class is a cross-cutting contract, and
     # nothing tested it: `conformance_lib.rejection`'s allowlist and
     # `diff_replay.py`'s reject-vs-error split both key on `ValueError`.
-    # Dropping the base aborts the whole run at this section with a raw
-    # traceback and no `FAIL:` line, taking all 14 later sections with it --
-    # MCK, MCC, MUQ, RC, DET and REG among them (#614 review).
+    # Dropping the base aborted the whole run at this section with a raw
+    # traceback and no `FAIL:` line, taking every later section with it
+    # (#614 review); since #682 it is a bare `raised ...` FAIL per section.
     # Swept over every rejection type reachable from this module's decoders,
     # not just the one that had the test: the argument for asserting one
     # type's base applies verbatim to its siblings, and the reviewer who
@@ -114,8 +114,8 @@ def section_cbor_scanner_units() -> tuple[bool, list[str]]:
             issues.append(f"NonCanonicalItem({bad!r}, ..) raised {type(e).__name__}, want TypeError")
     if [int(r) for r in Rule62] != [1, 2, 3, 4, 5, 6]:
         issues.append(f"Rule62 must mirror §4.2's six table rows, got {[int(r) for r in Rule62]}")
-    # Guarded: a broken `__reduce__` RAISES on load, and `main()` has no
-    # per-section guard, so unguarded it aborts the run with no FAIL line.
+    # Guarded: a broken `__reduce__` RAISES on load; unguarded, that ends the
+    # section at `FAIL: ... (raised ...)` (#682) and loses its other checks.
     probe = NonCanonicalItem(Rule62.SHORTEST_FORM, "probe")
     try:
         clone = pickle.loads(pickle.dumps(probe))

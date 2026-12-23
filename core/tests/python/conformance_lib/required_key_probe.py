@@ -62,7 +62,7 @@ from typing import Any, Callable
 
 # THE CROSS-PROCESS CONTRACT, declared once. Section DET imports these rather
 # than spelling the keys again at its end, so the two cannot drift into a
-# `KeyError` that takes the whole verifier down with a traceback.
+# `KeyError` that ends Section DET at a bare `raised KeyError` FAIL (#682).
 PACKAGE_KEY = "package"
 ROWS_KEY = "rows"
 ROW_KEYS = frozenset({"label", "base", "restored"})

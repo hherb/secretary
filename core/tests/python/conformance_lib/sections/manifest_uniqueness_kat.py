@@ -298,8 +298,8 @@ def section_manifest_uniqueness_kat() -> tuple[bool, list[str]]:
             IndexError,
             # Deeply nested body; `wire/golden_vault_verify.py` catches this
             # explicitly for the same reason. Unreachable from a
-            # generator-produced fixture, but an uncaught one aborts the
-            # whole run rather than failing this section.
+            # generator-produced fixture, but an uncaught one ends the section
+            # at a bare `raised RecursionError` FAIL naming no row (#682).
             RecursionError,
         ) as e:
             issues.append(

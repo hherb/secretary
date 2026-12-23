@@ -16,6 +16,8 @@ one -- its output appeared at the top of the run with no header at all.
 
 from __future__ import annotations
 
+import sys
+import traceback
 from dataclasses import dataclass
 from typing import Callable
 
@@ -82,6 +84,7 @@ from conformance_lib.sections.sync_pass import section_sync_kat, section_sync_pa
 from conformance_lib.sections.value_type_discipline import (
     section_value_type_discipline,
 )
+from conformance_lib.sections.section_guard import section_section_exception_guard
 from conformance_lib.sections.unknown_map import (
     section5_unknown_map_case_insensitivity,
 )
@@ -114,6 +117,35 @@ class Section:
     @property
     def failure(self) -> str:
         return f"FAIL: {self.title}"
+
+
+def run_sections(sections: tuple[Section, ...]) -> list[str]:
+    """Run `sections` in order, printing each banner and its lines; return the
+    `FAIL:` lines of the ones that failed, in table order.
+
+    A section that RAISES fails with its exception class named, its traceback
+    goes to stderr, and the run goes on (#682). Unguarded, one raise lost
+    every `FAIL:` line recorded so far and skipped every later section, REG
+    included. `Exception` only: `KeyboardInterrupt` / `SystemExit` still stop
+    the run. Section SX pins all of it.
+    """
+    failed: list[str] = []
+    for index, section in enumerate(sections):
+        if index:
+            print()
+        print(section.banner)
+        try:
+            ok, lines = section.run()
+        except Exception as exc:
+            sys.stdout.flush()
+            traceback.print_exc()
+            failed.append(f"{section.failure} (raised {type(exc).__name__})")
+            continue
+        for line in lines:
+            print(line)
+        if not ok:
+            failed.append(section.failure)
+    return failed
 
 
 SECTIONS: tuple[Section, ...] = (
@@ -190,6 +222,8 @@ SECTIONS: tuple[Section, ...] = (
             " (crypto-design §6.2 rule 6, #667)", section_nesting_depth),
     Section("RDO", "record optional keys: a default is written by omission",
             " (vault-format §6.3, #670)", section_record_default_omission),
+    Section("SX", "a section that raises is reported and the run goes on",
+            " (#682)", section_section_exception_guard),
     # Last on purpose: it reports on the table above, so it reads as a summary
     # of the run rather than as a precondition for it.
     Section("REG", "section registry completeness", " (#593)",

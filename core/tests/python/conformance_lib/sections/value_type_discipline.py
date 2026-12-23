@@ -79,9 +79,9 @@ _CARD_BASE = "with_sigs.cbor"
 _TOML_BASE = "golden.toml"
 _MANIFEST_BASE = "uniq__control__all_distinct.bin"
 
-#: What a body-builder can raise: ANY exception. `main()` has NO per-section
-#: catch, so an escape here is a traceback with no `FAIL:` line that also skips
-#: every LATER section, REG included. The guard used to be
+#: What a body-builder can raise: ANY exception. An escape here ends VT at a
+#: bare `FAIL: ... (raised ...)` (#682; it used to skip every later section)
+#: and loses every later case's verdict. The guard used to be
 #: `(OSError, ValueError)` while `_manifest_base` indexes `root["trash"][0]`
 #: and `_cbor_sub` walks a path -- `KeyError`/`IndexError`/`TypeError` all
 #: escaped, and so did `cbor2.CBORDecodeEOF`, which is an `EOFError` rather
@@ -642,9 +642,9 @@ def _rejection_issues() -> list[str]:
         try:
             body = case.plant()
         except _BODY_BUILD_ERRORS as exc:
-            # An issue, not a raise: `main()` has no per-section catch, so a
-            # raise here would skip every later section, REG included, with
-            # no `FAIL:` line.
+            # An issue, not a raise: a raise here would end the section at
+            # `FAIL: ... (raised ...)` (#682) and lose every later case's
+            # verdict.
             issues.append(f"{case.label()}: cannot build the body: {type(exc).__name__}: {exc}")
             continue
         verdict = replay_bytes(case.target, body).verdict
@@ -800,7 +800,7 @@ def section_value_type_discipline() -> tuple[bool, list[str]]:
     if len(_CHECKS) != EXPECTED_CHECK_COUNT:
         # Return at once rather than falling through: the PASS lines below
         # index `counts` by label, so a missing row would raise a `KeyError`
-        # out of `main()` with no `FAIL:` line at all (#682's shape).
+        # that names no row (a bare `raised KeyError` FAIL since #682).
         return False, [
             f"  ISSUE: EXPECTED_CHECK_COUNT is {EXPECTED_CHECK_COUNT}, "
             f"_CHECKS holds {len(_CHECKS)}"

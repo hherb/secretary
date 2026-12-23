@@ -59,9 +59,9 @@ followed -- `Path.rglob` does not follow symlinked directories, the same gap
 #510 records for `scripts/payload_guard`, and nothing tracks it for this
 census; `_MIN_DISCOVERED_DECODERS` floors the result.
 
-GUARD AGAINST AN ESCAPING TRACEBACK.  `conformance.py`'s `main()` has no
-per-section try/except (#682), so an exception out of a section driver aborts
-the run before later sections, REG included, execute.  Two steps here can
+GUARD AGAINST AN ESCAPING TRACEBACK.  Since #682 `run_sections` catches it,
+but as one bare `FAIL: ... (raised ...)` that names no case and drops this
+section's other checks (until then it aborted the run).  Two steps here can
 fail other than by assertion: `d.base()` reads a fixture off disk, and the
 census parses every `codec/` file with `ast.parse`.  Both are guarded PER
 CASE, so a failure becomes an ISSUE line naming the step and
@@ -484,8 +484,8 @@ def _run_checks() -> tuple[bool, list[str]]:
 def section_nesting_depth() -> tuple[bool, list[str]]:
     """Entry point the registry calls.  Wrapped in one last catch-all so that
     even a failure none of the per-case guards above anticipated still
-    reports as a failing section rather than aborting `main()` before later
-    sections -- including Section REG -- ever run (#682)."""
+    reports its own issue line; `run_sections` (#682) is the backstop that
+    keeps the run going, and names only the exception class."""
     try:
         return _run_checks()
     except Exception as exc:  # noqa: BLE001 -- guard: report, never propagate

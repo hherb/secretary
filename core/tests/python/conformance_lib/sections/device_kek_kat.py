@@ -28,9 +28,9 @@ def section_device_kek_kat() -> tuple[bool, list[str]]:
     lines: list[str] = []
     compared: set[bytes] = set()
     for i, v in enumerate(vectors):
-        # A malformed row is a named FAIL here, never a traceback out of
-        # main(), which has no per-section guard and would skip every later
-        # section, REG included.
+        # A malformed row is a named FAIL here, never a raise, which would end
+        # the section at `FAIL: ... (raised ...)` (#682) without naming the
+        # row or checking the rest.
         try:
             name = v["name"]
             secret = bytes.fromhex(v["device_secret"])

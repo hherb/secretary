@@ -279,8 +279,8 @@ def verify_block_and_manifest(
         # `RecursionError` is included deliberately: `_scan_item` and
         # `_check_canonical_item` recurse once per CBOR nesting level, so a
         # deeply nested unknown subtree exhausts the stack. Without it that
-        # crashes the whole conformance run with a traceback instead of
-        # reporting a clean FAIL for this vault (#595).
+        # escapes as a bare `raised RecursionError` FAIL (#682; it crashed
+        # the run before) instead of naming this vault's decode (#595).
         issues.append(f"manifest plaintext CBOR decode: {type(e).__name__}: {e}")
         return False, issues
 

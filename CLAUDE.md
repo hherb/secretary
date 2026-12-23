@@ -26,10 +26,10 @@ core/src/vault/manifest/                   — DIRECTORY module (#564), not mani
                                              every term:
                                              `find core/src/vault/manifest -name '*.rs' | wc -l`
 core/tests/          — integration tests; tests/data/ holds KATs and fuzz regressions
-core/tests/python/conformance.py           — clean-room verifier ENTRYPOINT (162 lines; the PEP
+core/tests/python/conformance.py           — clean-room verifier ENTRYPOINT (156 lines; the PEP
                                              723 header is the sole dependency declaration).
                                              `conformance.py:NNN` citations predating #593 are
-                                             stale — the verifier is now an 83-file package.
+                                             stale — the verifier is now an 84-file package.
                                              RE-MEASURE: `find core/tests/python/conformance_lib
                                              -name '*.py' | wc -l` — this line said 62 while the
                                              paragraph below said 65 for a whole slice, and said
@@ -40,7 +40,8 @@ core/tests/python/conformance.py           — clean-room verifier ENTRYPOINT (1
                                              `sections/rule_token_seed_classes.py`, 80 -> 81;
                                              #725 split out `codec/manifest_shape.py`,
                                              81 -> 82; #553 added
-                                             `sections/device_kek_kat.py`, 82 -> 83).
+                                             `sections/device_kek_kat.py`, 82 -> 83; #682
+                                             added `sections/section_guard.py`, 83 -> 84).
 core/tests/python/conformance_lib/         — DIRECTORY module (#593), the verifier itself: no
                                              dependency on `secretary-core`; proves the spec is
                                              implementable from `docs/` alone. `wire/` parses to
@@ -438,9 +439,10 @@ Eight targets: `vault_toml`, `record`, `contact_card`, `bundle_file`, `manifest_
 Practical consequence: when a Rust change alters observable byte format or merge semantics, the spec doc is the first thing to update, and `conformance.py` is the test that proves the docs and code still agree. **Don't fix divergence by changing one side silently.** A disagreement is one of: Rust bug, Python bug, or spec ambiguity — all three need to be resolved explicitly.
 
 **`conformance.py` is a thin entrypoint over `conformance_lib/` (#593).** The file
-was 6849 lines; it is now 162 (156 until #550's dependency-bound comment,
-160 until #660's strict argv parse),
-over an **83**-file package (re-measured at #553's Section DK; see the dated
+was 6849 lines; it is now 156 again (156 until #550's dependency-bound comment,
+160 until #660's strict argv parse, 162 until #682 moved the section loop
+into `sections/registry.py`'s `run_sections`),
+over an **84**-file package (re-measured at #682's Section SX; see the dated
 re-measurement entries below) whose largest module is
 `sections/value_type_discipline.py` at **850** lines, then
 `sections/value_type_structure.py` at 550, `codec/scanner.py` at 497 (479
@@ -1009,14 +1011,20 @@ now says **a default value is written by omission**. Load-bearing:
   still asserts the writer half on its own (check 3). The class is confined
   to `record`: that was established by reading every encoder, and for the
   manifest's two optional `TrashEntry` keys also by execution.
-- **Removing the Python depth check does not red a section. It crashes the
-  run (mutation N4, #682).** Section RTV decodes the committed
-  `manifest_body/nesting__2048_unknown.bin` through the recursive
-  `_scan_item`, and the `RecursionError` escapes `main()`, which has no
-  per-section guard. The failure is fail-closed (exit 1) but unnamed: no
-  `FAIL:` line is printed for any section, since `main()` prints them only
-  after its loop, and every section after RTV, REG included, never runs. The
-  N4 row therefore declares `expect_red = []`.
+- **Removing the Python depth check makes Section RTV RAISE, and since #682
+  that is a named failure rather than a crash (mutation N4).** RTV decodes
+  the committed `manifest_body/nesting__2048_unknown.bin` through the
+  recursive `_scan_item`, which hits `RecursionError`. Until #682 that
+  escaped `main()`: no `FAIL:` line for any section (they printed only after
+  the loop) and every section after RTV, REG included, never ran, so the N4
+  row declared `expect_red = []`. `sections/registry.py`'s `run_sections`
+  now guards each section (`except Exception`: traceback to stderr,
+  `FAIL: <title> (raised <Class>)`, run continues; `KeyboardInterrupt` /
+  `SystemExit` still propagate), pinned by Section **SX**. Re-run through
+  the harness, N4 is `RED_AS_EXPECTED` naming RTV `(raised RecursionError)`,
+  WF (before RTV, whose line used to be lost) and NDL (after it, which used
+  to be skipped). The per-section guards (MPR, DET, RDO, NDL) stay: they
+  give per-case granularity the one runner guard cannot.
 - **Coverage.** Section **NDL** (`sections/nesting_depth.py`, six checks,
   including a default-deny census of every top-level `py_decode_*` in
   `codec/**/*.py`, recursive since the review fix wave) and Section **RDO** (`sections/record_defaults.py`, three
@@ -1028,7 +1036,7 @@ now says **a default value is written by omission**. Load-bearing:
   (Rust's `SEED_PREFIX`, shared by two test binaries via `#[path]`, and
   Python's `NESTING_SEED_PREFIX`).
 
-**It runs in CI as the `clean-room conformance` job, and until #546 it did not.** This paragraph used to say the property was "enforced every CI run", which was false: no workflow invoked the script, and its only in-tree invocation — `core/tests/differential_replay.rs` — is `#![cfg(feature = "differential-replay")]`, off by default and, at the time, never enabled in `test.yml` (a step enables it there since #647, which does not change this paragraph's history: that step postdates #546, and it invokes `conformance.py`'s replay mode (one `--diff-replay-serve` worker since #655, one process per corpus input before) rather than running its section suite, so it would not have caught the `pqcrypto` break either — nothing on the `--diff-replay` path calls `ml_dsa_65_verify` — state it as the IMPORT CLOSURE it is, `diff_replay.py` importing only `codec/*` plus `rejection` and no `codec/` module reaching `derivations.hybrid_verify`, rather than as "reachable only from `sections/`", which is false: the function lives in `derivations.py` and both `wire/card.py` and `wire/golden_vault_verify.py` import it, neither under `sections/` (#656 review)). The cost of that gap is on the record: `conformance.py` pinned `pqcrypto>=0.3` unbounded, 1.0.0 changed `ml_dsa_65.verify` from returning a bool to **raising** on failure, and every ML-DSA-65 check reported "rejected" — including the golden vault's genuinely valid contact card — on `main`, undetected, until someone ran the script by hand. Fail-closed, so nothing was wrongly accepted, but the gate was non-functional. **The job now BLOCKS**, which this paragraph denied until the #599 review measured it: `clean-room conformance` is one of the 25 required contexts in `main`'s `protect_main` ruleset (`gh api repos/hherb/secretary/rules/branches/main`). The sentence "the job is not in `main`'s `protect_main` ruleset until added there by name, so it runs without blocking" outlived its fact — and a stale claim in this direction is not harmless, because it gets a real gate discounted when someone weighs whether a Python-side-only pin is enough. Since #550 every PEP 723 dep is upper-bounded at the next major past what uv resolved then (`cryptography<52`, `pynacl<2`, `argon2-cffi<26`, `blake3<2`, `cbor2<7`, beside `pqcrypto<1`), so a convention-changing major arrives only through a deliberate edit. `ed25519_verify` has the same "no exception means success" shape `ml_dsa_65_verify` had, with the failure direction INVERTED: if `Ed25519PublicKey.verify` ever returned a bool it would be fail-**open**. Section **3b** pins it as Section 3 pins ML-DSA (valid accepted, flipped signature and flipped message rejected; mutating the helper to return `True` reds 3b). Section 2 cannot stand in: its tamper cases do reach the Ed25519 check, but the ML-DSA half of the hybrid AND and the AEAD still reject the file, masking a silent Ed25519 accept. Neither helper folds an input-format error into `False` any more (`ml_dsa_65_verify`'s `TypeError`/`ValueError`, `ed25519_verify`'s wrong-length-key `ValueError`): those mean a clean-room decoder passed a malformed value, a Python bug, so they are re-raised as `RuntimeError` rather than reported as a Rust-side rejection, and Sections 3 and 3b each pin it with a wrong-length key. Every current caller checks lengths first, so the raise is reachable only through a decoder bug; `main()` has no per-section guard, so it surfaces as a traceback (fail-closed, unnamed), like mutation N4. #544 tracks the `pqcrypto` 1.x migration.
+**It runs in CI as the `clean-room conformance` job, and until #546 it did not.** This paragraph used to say the property was "enforced every CI run", which was false: no workflow invoked the script, and its only in-tree invocation — `core/tests/differential_replay.rs` — is `#![cfg(feature = "differential-replay")]`, off by default and, at the time, never enabled in `test.yml` (a step enables it there since #647, which does not change this paragraph's history: that step postdates #546, and it invokes `conformance.py`'s replay mode (one `--diff-replay-serve` worker since #655, one process per corpus input before) rather than running its section suite, so it would not have caught the `pqcrypto` break either — nothing on the `--diff-replay` path calls `ml_dsa_65_verify` — state it as the IMPORT CLOSURE it is, `diff_replay.py` importing only `codec/*` plus `rejection` and no `codec/` module reaching `derivations.hybrid_verify`, rather than as "reachable only from `sections/`", which is false: the function lives in `derivations.py` and both `wire/card.py` and `wire/golden_vault_verify.py` import it, neither under `sections/` (#656 review)). The cost of that gap is on the record: `conformance.py` pinned `pqcrypto>=0.3` unbounded, 1.0.0 changed `ml_dsa_65.verify` from returning a bool to **raising** on failure, and every ML-DSA-65 check reported "rejected" — including the golden vault's genuinely valid contact card — on `main`, undetected, until someone ran the script by hand. Fail-closed, so nothing was wrongly accepted, but the gate was non-functional. **The job now BLOCKS**, which this paragraph denied until the #599 review measured it: `clean-room conformance` is one of the 25 required contexts in `main`'s `protect_main` ruleset (`gh api repos/hherb/secretary/rules/branches/main`). The sentence "the job is not in `main`'s `protect_main` ruleset until added there by name, so it runs without blocking" outlived its fact — and a stale claim in this direction is not harmless, because it gets a real gate discounted when someone weighs whether a Python-side-only pin is enough. Since #550 every PEP 723 dep is upper-bounded at the next major past what uv resolved then (`cryptography<52`, `pynacl<2`, `argon2-cffi<26`, `blake3<2`, `cbor2<7`, beside `pqcrypto<1`), so a convention-changing major arrives only through a deliberate edit. `ed25519_verify` has the same "no exception means success" shape `ml_dsa_65_verify` had, with the failure direction INVERTED: if `Ed25519PublicKey.verify` ever returned a bool it would be fail-**open**. Section **3b** pins it as Section 3 pins ML-DSA (valid accepted, flipped signature and flipped message rejected; mutating the helper to return `True` reds 3b). Section 2 cannot stand in: its tamper cases do reach the Ed25519 check, but the ML-DSA half of the hybrid AND and the AEAD still reject the file, masking a silent Ed25519 accept. Neither helper folds an input-format error into `False` any more (`ml_dsa_65_verify`'s `TypeError`/`ValueError`, `ed25519_verify`'s wrong-length-key `ValueError`): those mean a clean-room decoder passed a malformed value, a Python bug, so they are re-raised as `RuntimeError` rather than reported as a Rust-side rejection, and Sections 3 and 3b each pin it with a wrong-length key. Every current caller checks lengths first, so the raise is reachable only through a decoder bug; since #682 `run_sections` reports it as `FAIL: <section title> (raised RuntimeError)` with the traceback on stderr, and the later sections still run, like mutation N4. #544 tracks the `pqcrypto` 1.x migration.
 
 ### Crypto layering
 
@@ -1416,8 +1424,8 @@ out — it has been wrong twice:
   MPR; 29/29 after #634's Section RTV; 30/30 after #655's Section DRS; 32/32
   after #641 added Sections RTS and WF; 33/33 after #669 added Section VT;
   35/35 after #667 and #670 added Sections NDL and RDO; 36/36 after #76
-  added Section SK; 37/37 after #550 added Section 3b; **38/38** since #553
-  added Section DK).
+  added Section SK; 37/37 after #550 added Section 3b; 38/38 after #553
+  added Section DK; **39/39** since #682 added Section SX).
 
 **WHICH rule a rejecting reader names is now normative, and getting there
 found a live divergence (#618).** A body can break several rules at once;

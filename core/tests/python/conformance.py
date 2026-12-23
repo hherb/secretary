@@ -82,7 +82,9 @@ Exit codes:
 
   0  every section passed.
   1  any section failed; one `FAIL: <reason>` line per failed section is
-     written to stderr.
+     written to stderr. A section that RAISES fails too, as
+     `FAIL: <reason> (raised <Class>)` with its traceback on stderr, and the
+     later sections still run (#682).
   2  a fixture file was missing or malformed; one-line `MISSING: <which>`
      written to stderr. Also argparse's usage error: an unrecognised flag
      exits 2 before any section runs (#660).
@@ -137,17 +139,9 @@ def main() -> int:
         return run_diff_replay(target, input_path)
 
     from conformance_lib.sections import SECTIONS
+    from conformance_lib.sections.registry import run_sections
 
-    failed: list[str] = []
-    for index, section in enumerate(SECTIONS):
-        if index:
-            print()
-        print(section.banner)
-        ok, lines = section.run()
-        for line in lines:
-            print(line)
-        if not ok:
-            failed.append(section.failure)
+    failed = run_sections(SECTIONS)
 
     print()
     if not failed:

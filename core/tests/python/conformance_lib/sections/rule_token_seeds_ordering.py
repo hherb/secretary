@@ -349,9 +349,9 @@ def ordering_issues() -> tuple[list[str], str]:
             tallies.append(f"0/{_ORDERING_CASES[target]} {target}")
             continue
         if len(cases) != _ORDERING_CASES[target]:
-            # An issue, not a raise: `main()` has no per-section catch, so a
-            # raise here would skip every later section, REG included, with no
-            # `FAIL:` line (PR #673 review).
+            # An issue, not a raise: a raise here would end this section at
+            # `FAIL: ... (raised ...)` and lose every other target's tally
+            # (PR #673 review; the run itself goes on since #682).
             issues.append(
                 f"_ORDERING_CASES[{target!r}] is {_ORDERING_CASES[target]}, the table holds {len(cases)}"
             )

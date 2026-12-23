@@ -139,8 +139,8 @@ def _protocol_issues() -> list[str]:
     except Exception as e:  # noqa: BLE001 - a FAIL line, not a traceback out of main()
         # Raised rather than answered: the loop died on a request it should
         # have survived, or wrote a line that is not JSON. Escaping here would
-        # abort the verifier with no `FAIL:` line and skip every section after
-        # this one, REG included.
+        # end DRS at a bare `FAIL: ... (raised ...)` (#682) that names neither
+        # the request nor the loop.
         return [f"the serve loop raised instead of answering: {type(e).__name__}: {e}"]
 
     if len(responses) != len(lines):
