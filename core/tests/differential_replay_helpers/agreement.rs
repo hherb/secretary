@@ -42,8 +42,8 @@ fn judge(
     }
     // The Rust twin (#701): `internal_error` is this implementation failing
     // (a `CborEncode` / size-bound fault), not a rule the input broke, so it
-    // is no more a verdict than Python's `status: error` is. Every target's
-    // error type maps those arms to it, so this one check covers them all.
+    // is no more a verdict than Python's `status: error` is. Every tokened
+    // target's error type maps those arms to it, so this one check covers them all.
     if let Err(r) = rust {
         if r.token == Some(RuleToken::InternalError.as_str()) {
             return Judgement::Harness(format!(
