@@ -353,7 +353,7 @@ fn share_block_on_wiped_identity_returns_corrupt_vault() {
 // rejected before share_block is called.
 //
 // The variant is pinned at:
-// 1. Bridge unit level: src/error/vault.rs's
+// 1. Bridge unit level: src/error/vault/block_tests.rs's
 //    `vault_error_not_author_from_core_preserves_fingerprints_as_hex`
 //    (covers the From<core::VaultError> mapping).
 // 2. Core integration level:

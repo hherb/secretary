@@ -392,10 +392,11 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
     - Shape (a) on the BRIDGE has THREE production sites, CORRECTED in
       final review from a "two" this branch itself made stale:
       `error/conversions.rs:25` and `:27` (`FfiUnlockError::X { detail } =>
-      FfiVaultError::X { detail }`), plus `error/detail.rs:285`
+      FfiVaultError::X { detail }`), plus `error/detail.rs:343`
       (`VaultError::RepairRejected { detail, .. } => Detail(detail
       .clone())`). That third site is SHIPPED code — `detail.rs`'s
-      `#[cfg(test)]` begins at line 387 — and #500's own fix round
+      `#[cfg(test)]` begins at line 448 (both re-measured at #729, from a
+      stale 285 and 387) — and #500's own fix round
       introduced it, in the commit that REPLACED the `error/vault/mod.rs:
       558` site this paragraph used to name with a `detail::
       repair_rejection(e)` call. The bind moved INTO the sanctioned module;
@@ -405,8 +406,9 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
       where building a `Detail` is the file's entire job. Every OTHER
       bridge match of the census grep is test code, an `#[error(...)]`
       attribute, a COMMENT of either form — four plain `//` LINE comments
-      (`repair/orchestration.rs:133`, `error/vault/mod.rs:493`, `:501`,
-      `:511`) plus one `///` DOC comment (`error/unlock.rs:57`), all five
+      (`repair/orchestration.rs:133`, `error/vault/from_core.rs:115`,
+      `:123`, `:133`, moved out of `error/vault/mod.rs` by #729) plus one
+      `///` DOC comment (`error/unlock.rs:57`), all five
       shipped rather than test code — or a `{detail}` interpolation in an
       assertion message. None of which is a pattern bind. ("a doc comment"
       alone was wrong for four of the five, and is corrected here rather
