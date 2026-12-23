@@ -200,5 +200,7 @@ def test_stale_handle_write_raises_changed_on_disk_until_refreshed(
             # Now handle A is the stale one: B's write reverted nothing of A's.
             with pytest.raises(secretary_ffi_py.VaultChangedOnDisk):
                 _save(ia, ma, bytes([0xA1] * 16), "from-a-again", NOW_MS + 4)
-            names = {s.block_name for s in mb.block_summaries()}
-            assert {"from-a", "from-b"} <= names
+    with secretary_ffi_py.open_vault_with_password(str(vault), VAULT_001_PASSWORD) as fresh:
+        with fresh.manifest as m:
+            names = {s.block_name for s in m.block_summaries()}
+    assert {"from-a", "from-b"} <= names
