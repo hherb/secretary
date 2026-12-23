@@ -52,128 +52,76 @@
 //! Bodies are built from the committed `with_sigs.cbor` seed by value
 //! surgery, or from minimal hand-built maps; none needs key material of its
 //! own — [`ContactCard::from_canonical_cbor`] never verifies a signature.
+//!
+//! **Both languages read the SAME two-fault bytes (#702).** Each two-fault
+//! body has one builder in [`CASES`], and `core/tests/data/card_order_kat.json`
+//! holds what those builders produce: Section RTS check 5 replays the file's
+//! bytes, and every `#[test]` below decodes the file's bytes too.
+//! [`every_kat_row_is_the_body_its_builder_builds`] binds each row to its
+//! builder, so a builder edited without regenerating the file reds here, and
+//! a row whose `rule` disagrees with this decoder reds here as well. Before
+//! #702 each side hand-built its own bodies, so the two could drift apart
+//! with both still green. The single-fault CONTROLS stay Rust-only: the
+//! file is not a CI-replayed corpus, since §6 fixes no order to replay.
+//! Regenerate it with
+//! `cargo test --release -p secretary-core --lib -- --ignored generate_card_order_kat`.
+
+mod cases;
 
 use ciborium::Value;
 
-use crate::identity::card::{CardError, ContactCard};
+use crate::identity::card::CardError;
 
-/// A canonical card every surgery starts from.
-const WITH_SIGS: &[u8] = include_bytes!("../../fuzz/seeds/contact_card/with_sigs.cbor");
+use cases::{
+    bad_version_entries, decode, encode, kat_body, kat_rows, raw_entries, raw_map, raw_with_value,
+    text, with_key_repeated, with_sigs_entries, with_value, without_key, CASES, KAT_PATH,
+    KEY_CREATED_AT, KEY_DISPLAY_NAME, KEY_X25519_PK, TRAILING_BYTE, WITH_SIGS,
+};
 
-/// A byte appended past the last committed byte of a canonical body.
-const TRAILING_BYTE: u8 = 0x00;
-
-const KEY_CARD_VERSION: &str = "card_version";
-const KEY_DISPLAY_NAME: &str = "display_name";
-const KEY_CREATED_AT: &str = "created_at";
-const KEY_X25519_PK: &str = "x25519_pk";
-
-fn encode(value: &Value) -> Vec<u8> {
-    let mut out = Vec::new();
-    ciborium::ser::into_writer(value, &mut out).expect("encode a test value");
-    out
-}
-
-fn text(s: &str) -> Value {
-    Value::Text(s.to_owned())
-}
-
-fn with_sigs_entries() -> Vec<(Value, Value)> {
-    match ciborium::de::from_reader(WITH_SIGS).expect("with_sigs.cbor parses") {
-        Value::Map(entries) => entries,
-        other => panic!("with_sigs.cbor is not a map: {other:?}"),
-    }
-}
-
-fn is_key(entry: &(Value, Value), key: &str) -> bool {
-    matches!(&entry.0, Value::Text(k) if k == key)
-}
-
-fn with_value(entries: Vec<(Value, Value)>, key: &str, value: Value) -> Vec<(Value, Value)> {
-    entries
-        .into_iter()
-        .map(|(k, v)| {
-            let replace = matches!(&k, Value::Text(t) if t == key);
-            (k, if replace { value.clone() } else { v })
-        })
-        .collect()
-}
-
-/// The entry for `key`, immediately followed by a second copy whose value is
-/// `second_value` — the only way to plant a repeat, since a `Vec<(Value,
-/// Value)>` built from a map has no repeats to begin with.
-fn with_key_repeated(
-    entries: Vec<(Value, Value)>,
-    key: &str,
-    second_value: Value,
-) -> Vec<(Value, Value)> {
-    let at = entries
-        .iter()
-        .position(|e| is_key(e, key))
-        .unwrap_or_else(|| panic!("no entry for key {key}"));
-    let mut out = entries;
-    let repeat = (out[at].0.clone(), second_value);
-    out.insert(at + 1, repeat);
-    out
-}
-
-fn decode(bytes: &[u8]) -> Result<ContactCard, CardError> {
-    ContactCard::from_canonical_cbor(bytes)
-}
-
-// ---------------------------------------------------------------------------
-// Raw-byte splicing, needed only below: `ciborium::Value` has no constructor
-// for RFC 8949's simple value 23 (`undefined`) or for a non-shortest-form
-// integer head — its serializer always emits shortest form. Mirrors
-// `rule_token_seeds_helpers::contact_card`'s own raw splice helpers.
-// ---------------------------------------------------------------------------
-
-type RawEntry = (Vec<u8>, Vec<u8>);
-
-fn raw_entries(bytes: &[u8]) -> Vec<RawEntry> {
-    match ciborium::de::from_reader(bytes).expect("a seed map parses") {
-        Value::Map(pairs) => pairs.iter().map(|(k, v)| (encode(k), encode(v))).collect(),
-        other => panic!("not a map: {other:?}"),
-    }
-}
-
-fn raw_map(entries: &[RawEntry]) -> Vec<u8> {
-    assert!(
-        entries.len() < 24,
-        "stays under a one-byte map head's 24-entry limit"
+#[test]
+fn every_kat_row_is_the_body_its_builder_builds() {
+    let rows = kat_rows();
+    let labels: Vec<&str> = rows.iter().map(|(l, _, _)| l.as_str()).collect();
+    let declared: Vec<&str> = CASES.iter().map(|(l, _)| *l).collect();
+    assert_eq!(
+        labels, declared,
+        "card_order_kat.json's rows are not CASES; regenerate it"
     );
-    let mut out = vec![0xa0 | u8::try_from(entries.len()).expect("checked above")];
-    for (k, v) in entries {
-        out.extend_from_slice(k);
-        out.extend_from_slice(v);
+    for ((label, rule, body), (_, build)) in rows.iter().zip(CASES) {
+        assert!(
+            *body == build(),
+            "{label}: the fixture's body is not what its builder builds; regenerate it"
+        );
+        let err = decode(body).expect_err("every two-fault body is rejected");
+        assert_eq!(
+            rule,
+            err.rule_token().as_str(),
+            "{label}: the fixture's rule is not what this decoder reports"
+        );
     }
-    out
 }
 
-fn raw_with_value(entries: &[RawEntry], key: &str, value: Vec<u8>) -> Vec<RawEntry> {
-    let wanted = encode(&text(key));
-    entries
+#[test]
+#[ignore = "regenerates core/tests/data/card_order_kat.json"]
+fn generate_card_order_kat() {
+    let rows: Vec<serde_json::Value> = CASES
         .iter()
-        .map(|(k, v)| {
-            (
-                k.clone(),
-                if *k == wanted {
-                    value.clone()
-                } else {
-                    v.clone()
-                },
-            )
+        .map(|(label, build)| {
+            let body = build();
+            let rule = decode(&body)
+                .expect_err("every two-fault body is rejected")
+                .rule_token()
+                .as_str();
+            serde_json::json!({ "label": label, "rule": rule, "body_hex": hex::encode(&body) })
         })
-        .collect()
-}
-
-/// `levels` nested one-element arrays wrapping the integer `0`.
-fn nested_array(levels: usize) -> Value {
-    let mut v = Value::Integer(0.into());
-    for _ in 0..levels {
-        v = Value::Array(vec![v]);
-    }
-    v
+        .collect();
+    let kat = serde_json::json!({
+        "_comment": "Two-fault contact_card bodies whose verdict depends on decode phase order: PARITY, not spec (crypto-design §6 fixes no report order). Read by core/src/identity/card_order_tests.rs and conformance Section RTS check 5 (#702). Not a corpus: never put these under fuzz/seeds or diff_regressions. Regenerate with `cargo test --release -p secretary-core --lib -- --ignored generate_card_order_kat`.",
+        "rows": rows,
+    });
+    let pretty = serde_json::to_string_pretty(&kat).expect("serialise the fixture");
+    std::fs::write(KAT_PATH, format!("{pretty}\n"))
+        .unwrap_or_else(|e| panic!("write {KAT_PATH}: {e}"));
 }
 
 #[test]
@@ -188,27 +136,17 @@ fn a_wrong_type_beside_a_card_version_the_value_check_has_not_run_reports_the_wr
         KEY_DISPLAY_NAME,
         Value::Integer(5.into()),
     );
-    let bad_version = with_value(
-        with_sigs_entries(),
-        KEY_CARD_VERSION,
-        Value::Integer(2.into()),
-    );
-    let both = with_value(
-        bad_version.clone(),
-        KEY_DISPLAY_NAME,
-        Value::Integer(5.into()),
-    );
 
     assert!(matches!(
         decode(&encode(&Value::Map(wrong_display_name))),
         Err(CardError::Malformed(_))
     ));
     assert!(matches!(
-        decode(&encode(&Value::Map(bad_version))),
+        decode(&encode(&Value::Map(bad_version_entries()))),
         Err(CardError::InvalidVersion)
     ));
     assert!(matches!(
-        decode(&encode(&Value::Map(both))),
+        decode(&kat_body("wrong_type_beside_deferred_card_version")),
         Err(CardError::Malformed(_))
     ));
 }
@@ -223,20 +161,7 @@ fn a_wrong_card_version_beside_a_missing_required_key_reports_the_version() {
     // reads `unsupported_version` against `missing_field` — a live
     // divergence on a strictly compared target, and until #698 the order
     // was implemented in both languages and pinned in neither.
-    let missing_only: Vec<(Value, Value)> = with_sigs_entries()
-        .into_iter()
-        .filter(|e| !is_key(e, KEY_X25519_PK))
-        .collect();
-    let bad_version_only = with_value(
-        with_sigs_entries(),
-        KEY_CARD_VERSION,
-        Value::Integer(2.into()),
-    );
-    let both: Vec<(Value, Value)> = bad_version_only
-        .clone()
-        .into_iter()
-        .filter(|e| !is_key(e, KEY_X25519_PK))
-        .collect();
+    let missing_only = without_key(with_sigs_entries(), KEY_X25519_PK);
 
     // Each control demonstrates its own verdict alone ...
     assert!(matches!(
@@ -244,12 +169,12 @@ fn a_wrong_card_version_beside_a_missing_required_key_reports_the_version() {
         Err(CardError::MissingField { .. })
     ));
     assert!(matches!(
-        decode(&encode(&Value::Map(bad_version_only))),
+        decode(&encode(&Value::Map(bad_version_entries()))),
         Err(CardError::InvalidVersion)
     ));
     // ... and the two-fault body reports the version, not the missing key.
     assert!(matches!(
-        decode(&encode(&Value::Map(both))),
+        decode(&kat_body("bad_card_version_beside_missing_key")),
         Err(CardError::InvalidVersion)
     ));
 }
@@ -261,7 +186,6 @@ fn a_repeated_key_whose_second_copy_is_wrong_typed_reports_the_wrong_type() {
         KEY_CREATED_AT,
         Value::Integer(0.into()),
     );
-    let second_wrong_type = with_key_repeated(with_sigs_entries(), KEY_CREATED_AT, text("bad"));
     // Fix round 1 (MINOR 5): reuse the same clean, single-fault wrong-type
     // control the next test builds, rather than a one-entry map that ALSO
     // carries nine missing required fields.
@@ -278,7 +202,7 @@ fn a_repeated_key_whose_second_copy_is_wrong_typed_reports_the_wrong_type() {
         Err(CardError::Malformed(_))
     ));
     assert!(matches!(
-        decode(&encode(&Value::Map(second_wrong_type))),
+        decode(&kat_body("repeated_key_second_copy_wrong_type")),
         Err(CardError::Malformed(_))
     ));
 }
@@ -287,8 +211,7 @@ fn a_repeated_key_whose_second_copy_is_wrong_typed_reports_the_wrong_type() {
 fn a_wrong_typed_field_beside_trailing_bytes_reports_the_wrong_type() {
     let wrong_created_at = with_value(with_sigs_entries(), KEY_CREATED_AT, text("bad"));
     let wrong_alone = encode(&Value::Map(wrong_created_at));
-    let mut both = wrong_alone.clone();
-    both.push(TRAILING_BYTE);
+    let both = kat_body("wrong_type_beside_trailing_bytes");
     let mut trailing_alone = WITH_SIGS.to_vec();
     trailing_alone.push(TRAILING_BYTE);
 
@@ -308,11 +231,7 @@ fn a_wrong_typed_field_beside_trailing_bytes_reports_the_wrong_type() {
 /// standalone control here.
 #[test]
 fn an_undefined_created_at_reports_malformed_cbor() {
-    let both = raw_map(&raw_with_value(
-        &raw_entries(WITH_SIGS),
-        KEY_CREATED_AT,
-        vec![0xF7],
-    ));
+    let both = kat_body("undefined_created_at");
     // `null` (well-formed; one of the walk's three sanctioned simple
     // values) is still not an integer.
     let wrong_type_alone = encode(&Value::Map(with_value(
@@ -340,11 +259,7 @@ fn an_undefined_created_at_reports_malformed_cbor() {
 /// least 257 levels)"; that measurement was never taken and is false.
 #[test]
 fn an_excessively_deep_created_at_reports_malformed_cbor() {
-    let both = encode(&Value::Map(with_value(
-        with_sigs_entries(),
-        KEY_CREATED_AT,
-        nested_array(256),
-    )));
+    let both = kat_body("deep_created_at");
     // An empty array is well within the depth limit and still not an
     // integer.
     let wrong_type_alone = encode(&Value::Map(with_value(
@@ -367,11 +282,7 @@ fn an_excessively_deep_created_at_reports_malformed_cbor() {
 /// as `wrong_type`.
 #[test]
 fn a_float_created_at_reports_rule_four() {
-    let both = encode(&Value::Map(with_value(
-        with_sigs_entries(),
-        KEY_CREATED_AT,
-        Value::Float(0.0),
-    )));
+    let both = kat_body("float_created_at");
     let wrong_type_alone = encode(&Value::Map(with_value(
         with_sigs_entries(),
         KEY_CREATED_AT,
@@ -396,11 +307,7 @@ fn a_float_created_at_reports_rule_four() {
 /// is.
 #[test]
 fn a_narrow_bignum_created_at_reports_rule_four() {
-    let both = encode(&Value::Map(with_value(
-        with_sigs_entries(),
-        KEY_CREATED_AT,
-        Value::Tag(2, Box::new(Value::Bytes(vec![1]))),
-    )));
+    let both = kat_body("narrow_bignum_created_at");
     // Non-shortest form: still parses to the plain integer 5, passing every
     // type check, and caught only by the final re-encode comparison.
     // `ciborium::Value`'s serializer always emits shortest form, so this
