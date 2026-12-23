@@ -5,10 +5,7 @@ use crate::cbor::CborErrorKind;
 use crate::crypto::sig::SigError;
 use crate::identity::card::CardError;
 use crate::vault::manifest::RuleToken;
-
-/// `CardError`'s variant count. A new variant is a compile error in the
-/// exhaustive match below first, and a failure of this count second.
-const CARD_ERROR_VARIANTS: usize = 15;
+use crate::vault::test_support::exhaustive_variant_count;
 
 fn every_variant_and_its_token() -> Vec<(CardError, RuleToken)> {
     vec![
@@ -100,10 +97,11 @@ fn every_card_error_variant_carries_its_declared_token() {
         assert_eq!(err.rule_token(), *want, "variant {err:?}");
     }
 
-    // Exhaustive: a sixteenth variant is a COMPILE error here.
-    for (err, _) in &rows {
-        match err {
-            CardError::CborEncode(_)
+    // Exhaustive: a sixteenth variant is a COMPILE error here, and adding
+    // its pattern raises the count the table must cover (#704).
+    let variants = exhaustive_variant_count!(
+        CardError;
+        CardError::CborEncode(_)
             | CardError::CborDecode(_)
             | CardError::Malformed(_)
             | CardError::MissingField { .. }
@@ -117,9 +115,8 @@ fn every_card_error_variant_carries_its_declared_token() {
             | CardError::TagRejected
             | CardError::SigVerifyFailed(_)
             | CardError::CanonicalDuplicateKey { .. }
-            | CardError::CanonicalSizeBoundExceeded { .. } => (),
-        }
-    }
+            | CardError::CanonicalSizeBoundExceeded { .. }
+    );
 
     let distinct: std::collections::HashSet<_> = rows
         .iter()
@@ -127,8 +124,8 @@ fn every_card_error_variant_carries_its_declared_token() {
         .collect();
     assert_eq!(
         distinct.len(),
-        CARD_ERROR_VARIANTS,
-        "the table covers {} of the {CARD_ERROR_VARIANTS} CardError variants",
+        variants,
+        "the table covers {} of the {variants} CardError variants",
         distinct.len()
     );
 }

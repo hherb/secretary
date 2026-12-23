@@ -10,10 +10,7 @@ use crate::identity::fingerprint::Fingerprint;
 use crate::vault::block::{BlockError, BLOCK_UUID_LEN};
 use crate::vault::manifest::RuleToken;
 use crate::vault::record::RecordError;
-
-/// `BlockError`'s variant count. A new variant is a compile error in the
-/// exhaustive match below first, and a failure of this count second.
-const BLOCK_ERROR_VARIANTS: usize = 39;
+use crate::vault::test_support::exhaustive_variant_count;
 
 /// A random 16-byte id. Error payloads never reach the token, but literal
 /// byte arrays read as hard-coded key material to CodeQL.
@@ -201,10 +198,11 @@ fn every_block_error_variant_carries_its_declared_token() {
         assert_eq!(err.rule_token(), *want, "variant {err:?}");
     }
 
-    // Exhaustive: a fortieth variant is a COMPILE error here.
-    for (err, _) in &rows {
-        match err {
-            BlockError::Record(_)
+    // Exhaustive: a fortieth variant is a COMPILE error here, and adding its
+    // pattern raises the count the table must cover (#704).
+    let variants = exhaustive_variant_count!(
+        BlockError;
+        BlockError::Record(_)
             | BlockError::CborEncode(_)
             | BlockError::CborDecode(_)
             | BlockError::BadMagic { .. }
@@ -242,9 +240,8 @@ fn every_block_error_variant_carries_its_declared_token() {
             | BlockError::AuthorFingerprintMismatch { .. }
             | BlockError::TrailingBytes { .. }
             | BlockError::CanonicalSizeBoundExceeded { .. }
-            | BlockError::CanonicalDuplicateKey { .. } => (),
-        }
-    }
+            | BlockError::CanonicalDuplicateKey { .. }
+    );
 
     // The two `Record(_)` rows collapse to one discriminant.
     let distinct: std::collections::HashSet<_> = rows
@@ -253,8 +250,8 @@ fn every_block_error_variant_carries_its_declared_token() {
         .collect();
     assert_eq!(
         distinct.len(),
-        BLOCK_ERROR_VARIANTS,
-        "the table covers {} of the {BLOCK_ERROR_VARIANTS} BlockError variants",
+        variants,
+        "the table covers {} of the {variants} BlockError variants",
         distinct.len()
     );
 }
