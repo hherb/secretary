@@ -497,11 +497,24 @@ jobs:
     # must be provisioned or configuration fails with "SDK location not found".
     # JDK 21 matches the module's jvmToolchain(21). Guards the app-layer host
     # logic (e.g. the #421 neutral settings copy) uncovered by kotlin-conformance.
+    #
+    # Since #862 it also runs every AGP module's JVM unit tests (unqualified
+    # `testDebugUnitTest`: :sync-ui, :browse-ui, :kit, :app). Until then no
+    # workflow did: CodeQL compiles their MAIN sources only, so a red or
+    # uncompilable `src/test/` was invisible to every required check. The job
+    # `name:` still says `:vault-access:test` because that exact string is a
+    # required context in `protect_main`; renaming it needs a ruleset edit
+    # first, or every PR waits forever on a check that never reports.
+    #
+    # `:kit:testDebugUnitTest` cargo-builds the host cdylib for the uniffi
+    # bindings. No Rust setup step: the runner's preinstalled rustup installs
+    # the `rust-toolchain.toml` pin on first use, as CodeQL's traced
+    # `compileDebugKotlin` already relies on.
+    #
+    # `-p android` instead of a `working-directory:`: ci-wiring denies any
+    # `working-directory` override on a required step (RUN_OVERRIDE).
     runs-on: ubuntu-latest
-    timeout-minutes: 30   # runaway cap (vs the 6h default); slowest job ~5min — provisional, re-tune vs live CI
-    defaults:
-      run:
-        working-directory: android
+    timeout-minutes: 30   # runaway cap (vs the 6h default); provisional, re-tune vs live CI now that it builds the cdylib
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install JDK
@@ -518,5 +531,5 @@ jobs:
         # android-actions/setup-android#537). Nothing here uses `tools`.
         with:
           packages: platform-tools
-      - name: ':vault-access:test'
-        run: ./gradlew :vault-access:test
+      - name: ':vault-access:test + AGP testDebugUnitTest'
+        run: android/gradlew -p android :vault-access:test testDebugUnitTest

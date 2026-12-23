@@ -42,7 +42,7 @@ native-library builds other than `arm64-v8a`, Play Store packaging.
 
 ```bash
 cd android
-./gradlew :vault-access:test        # pure host tests (what CI runs; no NDK or cargo-ndk needed)
+./gradlew :vault-access:test testDebugUnitTest   # every module's host tests (what CI runs; needs cargo, no NDK or cargo-ndk)
 ./gradlew :app:assembleDebug        # needs the Android SDK + NDK, cargo-ndk and the aarch64-linux-android Rust target
 bash scripts/check-log-hygiene.sh --self-test && bash scripts/check-log-hygiene.sh   # #472 logcat guard
 ```
