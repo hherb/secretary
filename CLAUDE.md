@@ -13,16 +13,18 @@ The cryptographic design and on-disk format are **frozen for v1** because vaults
 ```
 core/                Rust crate `secretary-core` — the security-critical source of truth
 core/src/{crypto,identity,unlock,vault}/   — module per spec section
-core/src/vault/manifest/                   — DIRECTORY module (#564), not manifest.rs; 43 files:
-                                             16 production + 11 sibling `tests.rs` + the 14 in
-                                             the three test DIRECTORIES (`token/tests/` 3,
-                                             `decode/tests/` 6, `encode/tests/` 5; #645, #686,
-                                             #630) + the 2 non-`tests.rs` files under
-                                             `test_support/` (`mod.rs`, `surgery.rs`).
-                                             `ls test_support` shows THREE — its own
-                                             `surgery/tests.rs` is counted in the 11, not here.
-                                             Said 30 while the tree held 32, then 34 while it
-                                             held 39 (#686 never re-measured). RE-MEASURE,
+core/src/vault/manifest/                   — DIRECTORY module (#564), not manifest.rs; 47 files:
+                                             16 production + 9 sibling `tests.rs` + the 20 in
+                                             the five test DIRECTORIES (`token/tests/` 3,
+                                             `decode/tests/` 6, `encode/tests/` 5,
+                                             `decode/entries/tests/` 4, `decode/classify/tests/`
+                                             2; #645, #686, #630, #813) + the 2 non-`tests.rs`
+                                             files under `test_support/` (`mod.rs`,
+                                             `surgery.rs`). `ls test_support` shows THREE — its
+                                             own `surgery/tests.rs` is counted in the 9, not
+                                             here. Said 30 while the tree held 32, then 34 while
+                                             it held 39 (#686 never re-measured), then 43 until
+                                             #813 split two sibling `tests.rs`. RE-MEASURE,
                                              every term:
                                              `find core/src/vault/manifest -name '*.rs' | wc -l`
 core/tests/          — integration tests; tests/data/ holds KATs and fuzz regressions

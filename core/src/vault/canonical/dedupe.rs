@@ -375,7 +375,8 @@ mod tests {
     }
 
     /// The nested ordinal is scoped to its own map AND is a real position —
-    /// the mirror of `value::tests::the_nested_ordinal_is_scoped_to_its_own_map`,
+    /// the mirror of
+    /// `value::tests::duplicate_keys::the_nested_ordinal_is_scoped_to_its_own_map`,
     /// which #586 wrote for the same reason and which this module had no
     /// counterpart to.
     ///
