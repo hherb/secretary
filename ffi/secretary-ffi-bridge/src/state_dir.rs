@@ -51,13 +51,33 @@ pub fn set_platform_state_dir(dir: &Path) -> Result<(), FfiVaultError> {
     }
 }
 
-/// The override if one was set, else the `dirs` default. `None` only on a
-/// platform with neither, where the open check is skipped (see
+/// The override if one was set, else the `dirs` default (a temp dir in lib
+/// tests). `None` only on a platform with neither, where the open check is
+/// skipped (see
 /// [`crate::vault`]'s rollback-resistance docs).
 pub(crate) fn platform_state_dir() -> Option<PathBuf> {
-    RESOLVED
-        .get_or_init(secretary_cli::state::default_state_dir)
-        .clone()
+    RESOLVED.get_or_init(default_dir).clone()
+}
+
+#[cfg(not(test))]
+fn default_dir() -> Option<PathBuf> {
+    secretary_cli::state::default_state_dir()
+}
+
+/// Lib tests get one fresh temp dir per process instead (#735): the real
+/// default may hold this machine's baseline for golden_vault_001's
+/// vault_uuid, which would fail every golden-vault open as a rollback.
+/// `keep()` because only the path is stored, and dropping the `TempDir`
+/// would delete the dir at once; one empty dir is left per test process.
+#[cfg(test)]
+fn default_dir() -> Option<PathBuf> {
+    Some(
+        tempfile::Builder::new()
+            .prefix("secretary-bridge-test-state-")
+            .tempdir()
+            .expect("create the lib tests' sync-state dir")
+            .keep(),
+    )
 }
 
 #[cfg(test)]
@@ -74,6 +94,22 @@ mod tests {
             set_platform_state_dir(&elsewhere),
             Err(FfiVaultError::SyncFailed { .. })
         ));
+    }
+
+    /// #735: lib tests must never read (or write) the developer's real sync
+    /// state, where a baseline for golden_vault_001's vault_uuid would make
+    /// every golden-vault open fail as a rollback.
+    #[test]
+    fn lib_tests_resolve_a_private_temp_dir_not_the_real_default() {
+        let dir = platform_state_dir().expect("a test state dir");
+        assert_ne!(
+            Some(&dir),
+            secretary_cli::state::default_state_dir().as_ref()
+        );
+        assert!(
+            dir.starts_with(std::env::temp_dir()),
+            "{dir:?} is not under the OS temp dir"
+        );
     }
 
     #[test]
