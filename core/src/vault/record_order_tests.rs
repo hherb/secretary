@@ -12,10 +12,16 @@
 //!
 //! **Each test proves its body discriminates.** A two-fault body pins an order
 //! only if its faults, each alone, name DIFFERENT errors. Every test therefore
-//! asserts both single-fault controls beside the two-fault body. The one
-//! exception is the truncated-key row, which Section RTS keeps as a regression
-//! pin: ciborium's parse meets the truncation before any key is read, whatever
-//! the order.
+//! asserts a control for each of its two faults beside the two-fault body. The
+//! one exception is the truncated-key row, which Section RTS keeps as a
+//! regression pin: ciborium's parse meets the truncation before any key is
+//! read, whatever the order.
+//!
+//! Most controls are single-fault bodies, built on `login.cbor` or from named
+//! RFC 8949 bytes. Two are not single-fault: `repeat_alone` and
+//! `non_text_key_alone` are bare maps that also lack every required record
+//! key. They still name the error their test needs, because a
+//! repeated key and a non-text key are reported before any missing key.
 //!
 //! Bodies are built from the committed `login.cbor` seed by value surgery, or
 //! from named RFC 8949 bytes; none needs key material of its own.
@@ -24,21 +30,16 @@ use ciborium::Value;
 
 use crate::cbor::{CborErrorKind, CborFault};
 use crate::vault::record::{decode, RecordError};
+use crate::vault::record_test_bytes::{LOGIN_RECORD, MAP_1, UINT_0, UNDEFINED};
 
-/// A canonical record every surgery starts from.
-const LOGIN_RECORD: &[u8] = include_bytes!("../../fuzz/seeds/record/login.cbor");
-
-// RFC 8949 initial bytes, named for the shape each plants.
-const UINT_0: u8 = 0x00;
+// RFC 8949 initial bytes, named for the shape each plants (more in
+// `record_test_bytes`).
 const UINT_1: u8 = 0x01;
 const TEXT_3: u8 = 0x63;
 const ARRAY_1: u8 = 0x81;
-const MAP_1: u8 = 0xa1;
 const MAP_2: u8 = 0xa2;
 const TAG_1: u8 = 0xc1;
 const NULL: u8 = 0xf6;
-/// Simple value 23: well-formed nowhere in this format.
-const UNDEFINED: u8 = 0xf7;
 const FLOAT16: u8 = 0xf9;
 /// A text payload byte standing after a head that declared three.
 const LONE_PAYLOAD_BYTE: u8 = 0xff;
@@ -276,10 +277,18 @@ fn a_non_map_top_level_item_holding_a_malformed_item_reports_malformed_cbor() {
 fn a_non_text_key_whose_value_is_malformed_reports_malformed_cbor() {
     let both = [MAP_1, UINT_1, UNDEFINED];
     let non_text_key_alone = [MAP_1, UINT_1, UINT_0];
+    let undefined_alone = login_with_raw_unknown_value(&[UNDEFINED]);
 
     assert!(matches!(
         decode(&non_text_key_alone),
         Err(RecordError::NonTextKey)
+    ));
+    assert!(matches!(
+        decode(&undefined_alone),
+        Err(RecordError::CborDecode(CborFault {
+            kind: CborErrorKind::Syntax,
+            ..
+        }))
     ));
     assert!(matches!(
         decode(&both),

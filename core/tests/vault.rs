@@ -1089,10 +1089,23 @@ fn decode_rejects_sig_pq_wrong_length() {
 
 #[test]
 fn decode_rejects_vector_clock_unsorted() {
-    // Build a header by hand with two vector_clock entries in DESCENDING
-    // device_uuid order. We cannot use `encode_header` (it sorts before
-    // emission), so we hand-assemble the 60 + 2 + 2*24 bytes directly.
-    let mut header_bytes: Vec<u8> = Vec::with_capacity(60 + 48);
+    // Two vector_clock entries in DESCENDING device_uuid order. We cannot use
+    // `encode_header` (it sorts before emission), so the header is built by
+    // hand.
+    let header_bytes = header_with_vector_clock_leads(&[0xFF, 0x10]);
+    let err =
+        decode_block_file(&header_bytes).expect_err("descending vector clock must be rejected");
+    assert!(
+        matches!(err, BlockError::VectorClockNotSorted),
+        "got {err:?}"
+    );
+}
+
+/// A hand-built block header whose vector clock holds one entry per lead
+/// byte, in the order given; the rest of the file is omitted because
+/// `decode_header` judges the table before recipient-table parsing.
+fn header_with_vector_clock_leads(leads: &[u8]) -> Vec<u8> {
+    let mut header_bytes = Vec::new();
     header_bytes.extend_from_slice(&MAGIC.to_be_bytes());
     header_bytes.extend_from_slice(&FORMAT_VERSION.to_be_bytes());
     header_bytes.extend_from_slice(&SUITE_ID.to_be_bytes());
@@ -1101,20 +1114,44 @@ fn decode_rejects_vector_clock_unsorted() {
     header_bytes.extend_from_slice(&[0x42; 16]); // block_uuid
     header_bytes.extend_from_slice(&1_714_060_800_000u64.to_be_bytes());
     header_bytes.extend_from_slice(&1_714_060_800_500u64.to_be_bytes());
-    // 2 entries, descending: device_uuid 0xFF.. (counter 7) then 0x10..
-    // (counter 1). decode_header reads them in order then sees out-of-order.
-    header_bytes.extend_from_slice(&2u16.to_be_bytes());
-    header_bytes.extend_from_slice(&[0xFF; 16]);
-    header_bytes.extend_from_slice(&7u64.to_be_bytes());
-    header_bytes.extend_from_slice(&[0x10; 16]);
-    header_bytes.extend_from_slice(&1u64.to_be_bytes());
-    // decode_header is the gate; we don't need to append the rest of the
-    // file because this fails before recipient_table parsing.
-    let err =
-        decode_block_file(&header_bytes).expect_err("descending vector clock must be rejected");
+    let count = u16::try_from(leads.len()).expect("a short table");
+    header_bytes.extend_from_slice(&count.to_be_bytes());
+    for &lead in leads {
+        header_bytes.extend_from_slice(&[lead; 16]); // device_uuid
+        header_bytes.extend_from_slice(&1u64.to_be_bytes()); // counter
+    }
+    header_bytes
+}
+
+/// Rust twin of Section RTS check 5's one `block_file` case: a vector clock
+/// `[high, low, low]` reports the FIRST adjacent pair that is not strictly
+/// ascending, so the disorder wins over the later repeat. Parity, not spec:
+/// §6.1 fixes no report order (#668). The two single-fault controls prove
+/// the body discriminates.
+#[test]
+fn a_vector_clock_disordered_before_a_later_repeat_reports_the_disorder() {
+    const LOW: u8 = 0x10;
+    const MID: u8 = 0x80;
+    const HIGH: u8 = 0xF0;
+    let decode = |leads: &[u8]| {
+        decode_block_file(&header_with_vector_clock_leads(leads))
+            .expect_err("a faulted vector clock must be rejected")
+    };
+
+    let disorder_alone = decode(&[HIGH, LOW, MID]);
     assert!(
-        matches!(err, BlockError::VectorClockNotSorted),
-        "got {err:?}"
+        matches!(disorder_alone, BlockError::VectorClockNotSorted),
+        "got {disorder_alone:?}"
+    );
+    let repeat_alone = decode(&[LOW, HIGH, HIGH]);
+    assert!(
+        matches!(repeat_alone, BlockError::VectorClockDuplicateDevice),
+        "got {repeat_alone:?}"
+    );
+    let both = decode(&[HIGH, LOW, LOW]);
+    assert!(
+        matches!(both, BlockError::VectorClockNotSorted),
+        "got {both:?}"
     );
 }
 

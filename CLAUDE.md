@@ -1669,7 +1669,9 @@ survived it. Six things:
   ordinary simple values, turns a bignum that fits 64 bits into an integer and accepts nested
   indefinite chunks — rejected anyway, but under a later rule; `cbor/well_formed.rs`'s module
   doc names the rule each breaks), in Python in front of `py_decode_record`'s map-head and key
-  reads, which never parse the body through `cbor2`. `block_file` needed no decoder
+  reads. That path does call `cbor2.loads`, on key and known-value slices (#671); what
+  keeps cbor2's leniencies (it reads `undefined` and folds bignum tags into integers) out of
+  the verdict is that `walk_body` has already rejected those bytes. `block_file` needed no decoder
   reordering, only Python-side typing: its merged sort/repeat check split, and its
   `format_version`/`suite_id` raises typed `unsupported_version` where they had been plain
   `ParseError`. All four of `record`/`block_file`/`contact_card`/`bundle_file` have committed single-fault

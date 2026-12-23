@@ -99,7 +99,10 @@ pub enum RuleToken {
     /// A §4.1 manifest or §6.1 block file envelope is malformed: magic, file
     /// kind, header or section truncation, a declared length that does not
     /// match, trailing bytes after the file, a wrong signature length, or
-    /// (for a block file) an empty recipient table.
+    /// (for a block file) an empty recipient table. `BlockError`'s
+    /// header-vs-plaintext `block_uuid` mismatch maps here too, as
+    /// diagnostics only: the `block_file` replay target never decrypts, so it
+    /// cannot reach it.
     ContainerMalformed,
     /// AEAD verification failed: §4.1's, for a manifest. `BlockError`'s AEAD,
     /// KEM and not-a-recipient arms map here too (#641), as diagnostics only

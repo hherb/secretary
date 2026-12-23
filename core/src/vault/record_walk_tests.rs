@@ -21,9 +21,8 @@ use crate::vault::record::{
     decode, decode_value, encode, Record, RecordError, RecordField, RecordFieldValue,
     RECORD_UUID_LEN,
 };
+use crate::vault::record_test_bytes::{LOGIN_RECORD, MAP_1, UINT_0, UNDEFINED};
 
-/// A canonical record every mutation starts from.
-const LOGIN_RECORD: &[u8] = include_bytes!("../../fuzz/seeds/record/login.cbor");
 /// Mutations per case: few enough that most inputs stay near a valid record,
 /// where acceptance can actually differ.
 const MAX_MUTATIONS: usize = 3;
@@ -31,9 +30,8 @@ const MAX_MUTATIONS: usize = 3;
 /// could tell the pipelines apart are rare.
 const PROPTEST_CASES: u32 = 4096;
 
-// RFC 8949 bytes for the four measured ciborium leniencies.
-const MAP_1: u8 = 0xa1;
-const UNDEFINED: u8 = 0xf7;
+// RFC 8949 bytes for the four measured ciborium leniencies (`MAP_1`,
+// `UNDEFINED` and `UINT_0` come from `record_test_bytes`).
 /// Major 7, additional-info 24: the two-byte simple form.
 const SIMPLE_TWO_BYTE: u8 = 0xf8;
 /// Simple value 20 (`false`), which RFC 8949 §3.3 allows only in one byte.
@@ -46,7 +44,6 @@ const BYTES_1: u8 = 0x41;
 const TEXT_1: u8 = 0x61;
 const TEXT_INDEFINITE: u8 = 0x7f;
 const BREAK: u8 = 0xff;
-const UINT_0: u8 = 0x00;
 const ASCII_A: u8 = b'a';
 // A UTF-8 sequence split across two indefinite-length chunks (RFC 8949
 // §3.2.3 makes each chunk a text string in its own right).
