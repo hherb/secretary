@@ -138,17 +138,16 @@ fn open_approved_folder(
                 path: folder_path.to_string(),
             });
         }
-        UnlockReservation {
-            state,
-            ticket: Some(session.begin_unlock()?),
-        }
+        UnlockReservation::begin(state, &mut session)?
     };
     validate_vault_path(&folder, folder_path)?;
 
     let opened = open(&folder);
 
     let mut session = lock_session(state)?;
-    reservation.finish(&mut session, &folder, opened)?;
+    reservation.finish(&mut session, |s, ticket| {
+        s.finish_unlock(ticket, &folder, opened)
+    })?;
     session.with_unlocked(|u| {
         Ok(ManifestDto::from_manifest_with_warnings(
             &u.manifest,
@@ -160,23 +159,37 @@ fn open_approved_folder(
 /// #144: an unlock slot reserved by [`VaultSession::begin_unlock`]. Dropping
 /// it unfinished — an early `?`, or a panic while the mutex is released —
 /// abandons the slot, so a failed attempt can never wedge later unlocks
-/// behind `AlreadyUnlocked`.
-struct UnlockReservation<'a> {
+/// behind `AlreadyUnlocked`. Shared with `repair_vault` and
+/// `preview_repair` (#852).
+pub(crate) struct UnlockReservation<'a> {
     state: &'a Mutex<VaultSession>,
     ticket: Option<UnlockTicket>,
 }
 
-impl UnlockReservation<'_> {
-    /// Hand the open's result to [`VaultSession::finish_unlock`] under the
-    /// caller's guard; disarms the abandon-on-drop.
-    fn finish(
+impl<'a> UnlockReservation<'a> {
+    /// Reserve the slot through `session`, a guard the caller holds on
+    /// `state`. Never drop the result while that guard is still held: the
+    /// abandon-on-drop re-locks `state`.
+    pub(crate) fn begin(
+        state: &'a Mutex<VaultSession>,
+        session: &mut VaultSession,
+    ) -> Result<Self, AppError> {
+        Ok(Self {
+            state,
+            ticket: Some(session.begin_unlock()?),
+        })
+    }
+
+    /// Hand the ticket to `finish` (`VaultSession::finish_unlock` or
+    /// `finish_repair`) under the caller's guard; disarms the
+    /// abandon-on-drop.
+    pub(crate) fn finish(
         mut self,
         session: &mut VaultSession,
-        folder: &Path,
-        opened: Result<OpenVaultOutput, FfiVaultError>,
+        finish: impl FnOnce(&mut VaultSession, UnlockTicket) -> Result<(), AppError>,
     ) -> Result<(), AppError> {
         match self.ticket.take() {
-            Some(ticket) => session.finish_unlock(ticket, folder, opened),
+            Some(ticket) => finish(session, ticket),
             None => Err(AppError::Internal {
                 detail: "unlock reservation already finished".to_string(),
             }),

@@ -286,22 +286,55 @@ impl VaultSession {
         folder: &Path,
         open: Result<OpenVaultOutput, FfiVaultError>,
     ) -> Result<(), AppError> {
-        if self.unlock_in_flight != Some(ticket.0) {
-            return Err(AppError::NotUnlocked);
-        }
-        self.unlock_in_flight = None;
-        let output = open?;
-        // `repair` does not take the slot, so it can have installed a session
-        // while this attempt's KDF ran.
-        if self.inner.is_some() {
-            return Err(AppError::AlreadyUnlocked);
-        }
+        let output = self.claim_slot(ticket, open)?;
         let vault_uuid_bytes = output.manifest.vault_uuid();
         let device_uuid =
             settings::load_or_create_device_uuid_in(&self.device_data_dir, &vault_uuid_bytes)?;
 
         self.populate_unlocked(output, device_uuid, folder);
         Ok(())
+    }
+
+    /// #852: stage 2 of a password repair (#350/#374), the twin of
+    /// [`Self::finish_unlock`] for a slot reserved by [`Self::begin_unlock`].
+    /// Unlike an unlock, the bridge's `repair_vault_with_password` takes
+    /// `device_uuid` as an *input* (it needs it to know which device's crash
+    /// residue to adopt), so the caller resolves it from the plaintext
+    /// `vault.toml` before the open and hands it in here, instead of it being
+    /// read off the post-open manifest.
+    pub fn finish_repair(
+        &mut self,
+        ticket: UnlockTicket,
+        folder: &Path,
+        device_uuid: [u8; 16],
+        repaired: Result<OpenVaultOutput, FfiVaultError>,
+    ) -> Result<(), AppError> {
+        let output = self.claim_slot(ticket, repaired)?;
+        self.populate_unlocked(output, device_uuid, folder);
+        Ok(())
+    }
+
+    /// Shared head of the two `finish_*` stages: release the slot `ticket`
+    /// holds, or report `NotUnlocked` if `lock()` cancelled it, then surface
+    /// the open's error. A stale ticket drops `open`'s handles (the bridge
+    /// wipes them on drop).
+    fn claim_slot(
+        &mut self,
+        ticket: UnlockTicket,
+        open: Result<OpenVaultOutput, FfiVaultError>,
+    ) -> Result<OpenVaultOutput, AppError> {
+        if self.unlock_in_flight != Some(ticket.0) {
+            return Err(AppError::NotUnlocked);
+        }
+        self.unlock_in_flight = None;
+        let output = open?;
+        // Unreachable while every installer holds the slot (begin_unlock
+        // refuses when `inner` is set); kept so a future installer that
+        // skips it cannot silently replace a live session.
+        if self.inner.is_some() {
+            return Err(AppError::AlreadyUnlocked);
+        }
+        Ok(output)
     }
 
     /// #144: release the slot `ticket` reserved, if it still holds it. A
@@ -311,78 +344,6 @@ impl VaultSession {
         if self.unlock_in_flight == Some(ticket.0) {
             self.unlock_in_flight = None;
         }
-    }
-
-    /// Attempt to repair a vault with crash residue (#350/#374), authenticating
-    /// with a password. Unlike `unlock`, the bridge's
-    /// `repair_vault_with_password` takes `device_uuid` as an *input* (it needs
-    /// it to know which device's crash residue to adopt) rather than handing
-    /// one back — so this resolves the per-vault device UUID from the
-    /// plaintext `vault.toml` (via `crate::commands::repair::read_vault_uuid_from_toml`)
-    /// BEFORE the bridge call, instead of from the post-open manifest like
-    /// `unlock` does. The post-open tail (settings load, `inner` population,
-    /// idle reset, approval clear) is identical and shared via
-    /// `Self::populate_unlocked`.
-    ///
-    /// `approvals` (#374 Task 9) is the caller's consented recipient-widening
-    /// set — each entry decoded by `commands::repair` from a
-    /// `dtos::ApprovedWideningArg` the user approved after reviewing a
-    /// `preview_repair` result. An empty slice preserves the pre-Task-9
-    /// fail-closed behavior: every widening is rejected.
-    pub fn repair(
-        &mut self,
-        folder: &Path,
-        password: &[u8],
-        approvals: &[secretary_ffi_bridge::FfiApprovedWidening],
-    ) -> Result<(), AppError> {
-        if self.inner.is_some() {
-            return Err(AppError::AlreadyUnlocked);
-        }
-
-        // The `vault_uuid` read here comes from the UNVERIFIED plaintext
-        // `vault.toml` (repair genuinely needs `device_uuid` as an *input*
-        // before the open, so we cannot source it from the post-open verified
-        // manifest like `unlock` does). This is fail-closed: that same
-        // `vault_uuid` is bound into the unlock-time AEAD as associated data
-        // (the `wrap_pw` AAD), so a tampered `vault.toml` `vault_uuid` fails
-        // the AEAD auth tag and makes repair fail before any manifest write.
-        // (The guard is the unlock AAD binding, NOT `ManifestVaultUuidMismatch`,
-        // which only cross-checks manifest body vs header.) The only cost on a
-        // tampered toml is a cosmetic spurious device-uuid file.
-        let vault_uuid = crate::commands::repair::read_vault_uuid_from_toml(folder)?;
-        let device_uuid =
-            settings::load_or_create_device_uuid_in(&self.device_data_dir, &vault_uuid)?;
-        let output = secretary_ffi_bridge::repair_vault_with_password(
-            folder,
-            password,
-            &device_uuid,
-            now_ms(),
-            approvals,
-        )?;
-
-        self.populate_unlocked(output, device_uuid, folder);
-        Ok(())
-    }
-
-    /// Preview crash residue in a vault authenticated by password, WITHOUT
-    /// unlocking it (#374 Task 9). Read-only: writes nothing to disk,
-    /// populates no session state, and — unlike `repair` — needs no
-    /// per-vault device UUID, since the bridge's
-    /// `preview_repair_with_password` takes none (a preview isn't scoped to
-    /// any one device's crash residue). Powers the "Repair now?"
-    /// informed-consent prompt: the UI shows the returned recipient
-    /// widenings BEFORE the user picks which ones to approve via `repair`.
-    pub fn preview(
-        &self,
-        folder: &Path,
-        password: &[u8],
-    ) -> Result<secretary_ffi_bridge::FfiRepairPreview, AppError> {
-        if self.inner.is_some() {
-            return Err(AppError::AlreadyUnlocked);
-        }
-        Ok(secretary_ffi_bridge::preview_repair_with_password(
-            folder, password,
-        )?)
     }
 
     /// Shared post-open tail for `unlock` and `repair`: loads settings
