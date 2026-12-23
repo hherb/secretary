@@ -1026,15 +1026,12 @@ t_teardown
 #
 # Two independent silent failures are guarded here.
 #
-# (1) PROVENANCE. Both skills' author gate admits an issue whose author is
-#     `hherb`, the operator. But a worker session runs under the operator's
-#     OWN gh credentials, so every issue a worker files is authored by
-#     `hherb` too and sails through that gate. That closes a loop with no
-#     human in it: an agent files an issue, a later agent picks it up as
-#     authoritative, works it, and merges it — green CI the only gate. So a
-#     worker that misdiagnoses something can promote its own misdiagnosis
-#     into main. `loop:agent-filed` is what breaks the loop, and a label the
-#     driver never creates cannot break anything.
+# (1) PROVENANCE. A worker session runs under the operator's OWN gh
+#     credentials, so an issue it files is authored by `hherb` like the
+#     operator's. The loop works such issues (operator ruling, 2026-12-23),
+#     so a misdiagnosis could reach main with green CI as the only gate. What
+#     stands against that is `loop:agent-filed`: the worker that picks the
+#     issue up must confirm the problem in the code first.
 #
 # (2) DRIFT. `gh issue edit --add-label X` FAILS when label X does not
 #     exist, so a skill naming a label the driver never creates kills a
@@ -1056,13 +1053,17 @@ UNCREATED="$(comm -23 <(printf '%s\n' "$SKILL_LABELS") \
 t_assert_eq "every loop:* label the skills name is created by the driver" "" \
   "$(printf '%s' "$UNCREATED" | sed 's/ *$//')"
 
-# The gate is only real if the WORKER refuses to claim such an issue — triage
-# is an LLM judgment call, the claim step is mechanical. Pin both skills'
-# prose so the rule cannot be dropped by a later edit without a red test.
-t_assert_ok "worker skill refuses to claim a loop:agent-filed issue" \
-  grep -q "loop:agent-filed" "$SKILLS_DIR/techdebt-next/SKILL.md"
-t_assert_ok "triage skill withholds eligibility from loop:agent-filed" \
-  grep -q "loop:agent-filed" "$SKILLS_DIR/techdebt-loop/SKILL.md"
+# Pin both halves of that rule in the worker skill, so a later edit cannot
+# drop one without a red test: a filed issue is marked AND classified, and a
+# marked issue is confirmed before it is planned.
+t_assert_ok "worker skill marks and classifies every issue it files" \
+  grep -q -- '--label "loop:agent-filed" --label "loop:ready"' \
+    "$SKILLS_DIR/techdebt-next/SKILL.md"
+t_assert_ok "worker skill confirms a loop:agent-filed issue before planning" \
+  grep -q '^\*\*Worker-filed issue\*\* (it carries `loop:agent-filed`)' \
+    "$SKILLS_DIR/techdebt-next/SKILL.md"
+t_assert_ok "triage skill classifies loop:agent-filed issues normally" \
+  grep -q '^\*\*Worker-filed issues\.\*\*' "$SKILLS_DIR/techdebt-loop/SKILL.md"
 
 # The harness refuses any Bash call that changes directory and then runs git,
 # and one denial stops the whole run (#840). Flag a `cd` command line or a

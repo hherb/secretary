@@ -472,14 +472,12 @@ setup_labels() {
   gh label create "loop:failed"      --force --color "B60205" \
     --description "techdebt-loop: parked after second failure; human triage"
   # Provenance, not classification — it coexists with any of the labels above.
-  # The author gate in both skills admits issues authored by the operator, but
-  # a worker session runs under the operator's OWN gh credentials, so issues a
-  # worker files pass that gate too. Without this label an agent could file an
-  # issue, a later agent could work it as authoritative and merge it, with
-  # green CI as the only gate. Cleared by a deliberate operator act (removing
-  # the label), which GitHub records in the issue's timeline.
+  # A worker session runs under the operator's OWN gh credentials, so the
+  # author field cannot tell its issues from the operator's. The loop works
+  # them all the same (operator ruling, 2026-12-23), but the worker confirms
+  # the claimed problem in the code before planning a fix.
   gh label create "loop:agent-filed" --force --color "C5DEF5" \
-    --description "techdebt-loop: filed by a worker, not the operator; needs sign-off"
+    --description "techdebt-loop: filed by a worker, not the operator; confirm before fixing"
 }
 
 # ---- argument parsing ----
