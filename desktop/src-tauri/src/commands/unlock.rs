@@ -159,7 +159,8 @@ fn open_approved_folder(
 /// #144: an unlock slot reserved by [`VaultSession::begin_unlock`]. Dropping
 /// it unfinished — an early `?`, or a panic while the mutex is released —
 /// abandons the slot, so a failed attempt can never wedge later unlocks
-/// behind `AlreadyUnlocked`. Shared with `repair_vault` (#852).
+/// behind `AlreadyUnlocked`. Shared with `repair_vault` and
+/// `preview_repair` (#852).
 pub(crate) struct UnlockReservation<'a> {
     state: &'a Mutex<VaultSession>,
     ticket: Option<UnlockTicket>,

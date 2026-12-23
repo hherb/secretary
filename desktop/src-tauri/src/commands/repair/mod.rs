@@ -1,9 +1,10 @@
 //! `repair_vault` / `preview_repair` commands (#374).
 //!
-//! Mirrors `commands/unlock.rs::unlock_with_password` / `_impl`: the
-//! `VaultFolder` approval gate runs first, then the plaintext-path
-//! validation, then the bridge call with the session mutex released (#852,
-//! as #144 did for unlock). The one shape difference from `unlock` is that
+//! Mirrors `commands/unlock.rs::unlock_with_password` / `_impl`: under the
+//! session mutex, the `VaultFolder` approval gate and then a reservation of
+//! the unlock slot (so repair, preview and unlock never overlap); with the
+//! mutex released (#852, as #144 did for unlock), the plaintext-path
+//! validation and the KDF-bearing bridge call. The one shape difference from `unlock` is that
 //! repair needs the per-vault device UUID *before* it can open the vault
 //! (the bridge's `repair_vault_with_password` takes `device_uuid` as an
 //! input, not an output) — see `repair_vault_core`, which resolves it from
@@ -283,28 +284,28 @@ pub fn preview_repair_impl(
 /// informed-consent prompt: the UI shows the returned recipient widenings
 /// BEFORE the user picks which ones to approve via `repair_vault`.
 ///
-/// The same `VaultFolder` approval gate as `repair_vault_impl`, plus the
-/// `AlreadyUnlocked` refusal, run under the session mutex; it is released
-/// before `preview`'s Argon2id KDF (#852), the `verify_password_impl` shape,
-/// since the preview installs nothing a reservation would need to guard.
+/// The same `VaultFolder` approval gate as `repair_vault_impl` runs under
+/// the session mutex, which is released before `preview`'s Argon2id KDF
+/// (#852). The preview still holds the unlock slot while it runs, so it
+/// never reads a vault an overlapping repair is writing (the shared mutex
+/// used to guarantee that); it installs nothing, so the slot is simply
+/// abandoned when the reservation drops.
 fn preview_repair_core(
     state: &Mutex<VaultSession>,
     folder_path: &str,
     preview: impl FnOnce(&Path) -> Result<FfiRepairPreview, FfiVaultError>,
 ) -> Result<RepairPreviewDto, AppError> {
     let folder = PathBuf::from(folder_path);
-    {
-        let session = lock_session(state)?;
+    let _reservation = {
+        let mut session = lock_session(state)?;
         // #353: the folder must be one the user picked via pick_vault_folder.
         if !session.is_path_approved(PathPurpose::VaultFolder, &folder, MatchMode::Exact) {
             return Err(AppError::PathNotApproved {
                 path: folder_path.to_string(),
             });
         }
-        if session.is_unlocked() {
-            return Err(AppError::AlreadyUnlocked);
-        }
-    } // ← mutex dropped here, before Argon2id
+        UnlockReservation::begin(state, &mut session)?
+    }; // ← mutex dropped here, before Argon2id
     validate_vault_path(&folder, folder_path)?;
 
     Ok(RepairPreviewDto::from(preview(&folder)?))

@@ -214,24 +214,40 @@ fn a_repair_early_exit_releases_the_unlock_slot() {
     }
 }
 
-/// #852: the preview's KDF runs with the session mutex released.
+/// #852: the preview's KDF runs with the session mutex released, a repair
+/// overlapping it is refused (it must not write what the preview reads),
+/// and the finished preview frees the slot.
 #[test]
-fn preview_runs_without_the_session_mutex() {
+fn preview_runs_without_the_session_mutex_and_excludes_a_repair() {
     let data_dir = tempfile::tempdir().unwrap();
     let state = Mutex::new(VaultSession::new(data_dir.path().to_path_buf()));
     let vault = approved_stub_vault(&state);
+    let folder = vault.path().to_str().unwrap();
     let mut reached = false;
-    let err = preview_repair_core(&state, vault.path().to_str().unwrap(), |_| {
+    let err = preview_repair_core(&state, folder, |_| {
         reached = true;
         assert!(
             state.try_lock().is_ok(),
             "session mutex must be free while the KDF runs"
+        );
+        let overlap = repair_vault_core(&state, folder, vec![], |_, _, _| {
+            panic!("an overlapping repair must not reach the bridge")
+        })
+        .expect_err("overlapping repair");
+        assert!(
+            matches!(overlap, AppError::AlreadyUnlocked),
+            "got {overlap:?}"
         );
         Err(FfiVaultError::WrongPasswordOrCorrupt)
     })
     .expect_err("preview failed");
     assert!(reached);
     assert!(matches!(err, AppError::WrongPassword), "got {err:?}");
+    state
+        .lock()
+        .unwrap()
+        .begin_unlock()
+        .expect("a finished preview must free the slot");
 }
 
 #[test]
