@@ -47,16 +47,28 @@ class BrowseMappingTest {
 
     @Test
     fun `#472 regression - the else-fold never launders an unmapped arm's raw content`() {
-        // SyncFailed is a real VaultException arm this mapper never names (it is sync-relevant,
-        // not open/browse-relevant) — proof the else-fold is gated for ANY unmapped arm, not just
-        // the no-payload RecipientNotPresent fixture the test above happens to use. Mutation-
-        // proved: reverting BrowseMapping.kt's else-fold to `e.toString()` makes this fail because
-        // `VaultException.SyncFailed.toString()` embeds the raw detail via its generated
-        // `message` override, while `diagnosticDetail` default-denies the unconformed uniffi type.
+        // SyncStateCorrupt is a real VaultException arm this mapper never names (it is
+        // sync-relevant, not open/browse-relevant) — proof the else-fold is gated for ANY unmapped
+        // arm, not just the no-payload RecipientNotPresent fixture the test above happens to use.
+        // Mutation-proved (on SyncFailed, its fixture until #755 mapped that arm): reverting
+        // BrowseMapping.kt's else-fold to `e.toString()` makes this fail because the generated
+        // `toString()` embeds the raw detail via its `message` override, while
+        // `diagnosticDetail` default-denies the unconformed uniffi type.
         val sentinel = "s3cr3t-sentinel-472"
-        val mapped = mapVaultBrowseError(VaultException.SyncFailed(sentinel))
+        val mapped = mapVaultBrowseError(VaultException.SyncStateCorrupt(sentinel))
         assertTrue(mapped is VaultBrowseError.Failed)
         val detail = (mapped as VaultBrowseError.Failed).detail
+        assertFalse(detail.contains(sentinel), detail)
+        assertTrue(detail.contains("<undisclosed "), detail)
+    }
+
+    @Test
+    fun `#755 - a sync lock or state-write refusal stays typed, with a gated payload`() {
+        assertEquals(VaultBrowseError.SyncInProgress, mapVaultBrowseError(VaultException.SyncInProgress()))
+        val sentinel = "s3cr3t-sentinel-755"
+        val mapped = mapVaultBrowseError(VaultException.SyncFailed(sentinel))
+        assertTrue(mapped is VaultBrowseError.SyncFailed, "got $mapped")
+        val detail = (mapped as VaultBrowseError.SyncFailed).detail
         assertFalse(detail.contains(sentinel), detail)
         assertTrue(detail.contains("<undisclosed "), detail)
     }

@@ -32,6 +32,22 @@ final class VaultErrorMappingDeviceTests: XCTestCase {
         XCTAssertEqual(mapVaultAccessError(.RollbackDetected), .rollbackDetected)
     }
 
+    // #755: the reset can be refused by a held sync lock or a failed state
+    // write. Both must stay typed rather than fold into the generic `.other`.
+    func testSyncInProgressMapsToSyncInProgress() {
+        XCTAssertEqual(mapVaultAccessError(.SyncInProgress), .syncInProgress)
+    }
+
+    // The payload is `diagnosticDetail`'s gated rendering, like `.other`'s, so
+    // the raw Rust detail is not carried.
+    func testSyncFailedMapsToSyncFailedWithGatedDetail() {
+        let sentinel = "s3cr3t-sentinel-755"
+        guard case .syncFailed(let detail) = mapVaultAccessError(.SyncFailed(detail: sentinel)) else {
+            return XCTFail("expected .syncFailed")
+        }
+        XCTAssertFalse(detail.contains(sentinel), detail)
+    }
+
     // #374: the open path promotes crash residue out of CorruptVault into
     // these two dedicated arms. With no repair UI on iOS they must map back to
     // `.corruptVault` (pre-#374 classification), NOT slide into `.other`.

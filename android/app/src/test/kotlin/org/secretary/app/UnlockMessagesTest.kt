@@ -51,6 +51,21 @@ class UnlockMessagesTest {
         )
     }
 
+    // #755: a "Reset and open" refused by a held sync lock or a failed state write must not read
+    // as the generic retry; each retry costs a full Argon2id open. Copy shared verbatim with iOS.
+    @Test
+    fun syncRefusalsHaveTheirOwnCopyOnBothOpenPaths() {
+        val inProgress = "This vault is busy syncing on this device. Wait for the sync to finish, then try again."
+        val failed = "Couldn't save this device's sync record for this vault, so it wasn't opened. " +
+            "Check that the device has free storage, then try again."
+        assertEquals(inProgress, unlockFailureMessage(VaultBrowseError.SyncInProgress))
+        assertEquals(failed, unlockFailureMessage(VaultBrowseError.SyncFailed("x")))
+        // The cloud path's toast has its own fallback, so it asks for the sync copy alone.
+        assertEquals(inProgress, syncRefusalMessage(VaultBrowseError.SyncInProgress))
+        assertEquals(failed, syncRefusalMessage(VaultBrowseError.SyncFailed("x")))
+        assertNull(syncRefusalMessage(VaultBrowseError.WrongPasswordOrCorrupt))
+    }
+
     @Test
     fun unknownThrowableMapsToTheGenericMessage() {
         assertEquals(

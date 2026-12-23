@@ -135,8 +135,9 @@ extension VaultAccessError: SecretFreeError {
     /// Every other case is rendered in full. `.invalidMnemonic` is safe because
     /// the core emits a word index rather than the word; `.folderInvalid` carries
     /// filesystem paths, which the threat model already treats as disclosed;
-    /// `.other` / `.reauthFailed` are built either from fixed labels or from
-    /// `diagnosticDetail` itself, so they are already gated at construction.
+    /// `.other` / `.reauthFailed` / `.syncFailed` are built either from fixed
+    /// labels or from `diagnosticDetail` itself, so they are already gated at
+    /// construction.
     public var diagnosticDescription: String {
         switch self {
         case .invalidArgument:

@@ -1,4 +1,7 @@
 import SecretaryVaultAccess
+import os
+
+private let vaultErrorMappingLog = Logger(subsystem: "com.secretary.app", category: "vault-access")
 
 /// Map the uniffi `VaultError` onto the pure `VaultAccessError`. `internal` (not
 /// public) so a vault-access mapping is never reused on a non-vault-access path
@@ -52,6 +55,15 @@ internal func mapVaultAccessError(_ e: VaultError) -> VaultAccessError {
     // not-found, and no new VaultAccessError case is warranted.
     case .BlockNotInTrash(let detail):      return .blockNotFound(detail)
     case .BlockPurged(let detail):          return .blockNotFound(detail)
-    default:                                return .other(diagnosticDetail(e))
+    // #755: the rollback reset takes the per-vault lockfile and writes the
+    // state file, so a held lock or a failed write must not read as the
+    // generic retry. The payload is the gated rendering, as for `.other`.
+    case .SyncInProgress:                   return .syncInProgress
+    case .SyncFailed:                       return .syncFailed(diagnosticDetail(e))
+    default:
+        // The only record of an unmapped arm; `diagnosticDetail` default-denies
+        // the unconformed uniffi type, so this logs its case code, not its text.
+        vaultErrorMappingLog.error("Unmapped VaultError folded to .other: \(diagnosticDetail(e), privacy: .public)")
+        return .other(diagnosticDetail(e))
     }
 }

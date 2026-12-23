@@ -39,6 +39,14 @@ public enum VaultAccessError: Error, Equatable {
     /// remedy is the user-confirmed reset behind a master-password unlock
     /// (`VaultOpenPort.resetSyncStateAndOpen`, #746). No payload.
     case rollbackDetected
+    /// Another sync of this vault holds its per-vault lock on this device, so
+    /// the operation (typically the rollback reset, #755) was refused. Retry
+    /// once that sync has finished. No payload.
+    case syncInProgress
+    /// This device's sync record for the vault could not be written (no
+    /// sync-state dir, or a failed write), so the operation was refused. Carries
+    /// `diagnosticDetail` of the underlying error, like `.other`.
+    case syncFailed(String)
     /// Biometric re-auth before a write failed or was cancelled. Carries a short
     /// human label derived from the underlying `DeviceUnlockError`. The write was
     /// NOT performed. Local to this Swift enum — NOT a Rust-bridge `FfiVaultError`.
@@ -90,6 +98,10 @@ extension VaultAccessError: LocalizedError {
             return "This vault changed on another device since you opened it. Sync, then try again."
         case .rollbackDetected:
             return "This vault looks older than this device last saw. Unlock with your master password to review it."
+        case .syncInProgress:
+            return "This vault is busy syncing on this device. Wait for the sync to finish, then try again."
+        case .syncFailed:
+            return "Couldn’t save this device’s sync record for this vault, so it wasn’t opened. Check that the device has free storage, then try again."
         case .reauthFailed:
             return "Re-authentication didn’t complete, so the change wasn’t saved."
         case .other:

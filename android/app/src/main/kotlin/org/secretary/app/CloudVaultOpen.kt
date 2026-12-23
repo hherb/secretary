@@ -299,7 +299,7 @@ internal suspend fun openCloudTarget(
             SecretaryLog.warn(TAG, "cloud open/create failed; returning to unlock with same target", e)
         }
         // The credential is already zeroized here; rollbackRefusal reads only its type (#746).
-        unsyncedCreateRoute(failure).copy(rollback = rollbackRefusal(e, credential))
+        unsyncedCreateRoute(failure).copy(rollback = rollbackRefusal(e, credential), syncRefusal = syncRefusalMessage(e))
     } finally {
         // Backstop zeroize: openCloudBrowse zeroizes too, but the coordinator's flush/materialize
         // runs BEFORE openAndSync — if it throws, openCloudBrowse (and its finally) never runs, so the

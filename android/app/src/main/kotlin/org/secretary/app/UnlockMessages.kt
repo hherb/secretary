@@ -47,7 +47,25 @@ fun unlockFailureMessage(error: Throwable): String = when (error) {
     is VaultBrowseError.WrongRecoveryOrCorrupt -> MSG_WRONG_RECOVERY
     is VaultBrowseError.InvalidRecoveryPhrase -> MSG_INVALID_PHRASE_PREFIX + error.detail
     is VaultBrowseError.RollbackDetected -> MSG_ROLLBACK_USE_PASSWORD
-    else -> MSG_GENERIC
+    else -> syncRefusalMessage(error) ?: MSG_GENERIC
+}
+
+// Shared verbatim with iOS (#755).
+private const val MSG_SYNC_IN_PROGRESS =
+    "This vault is busy syncing on this device. Wait for the sync to finish, then try again."
+private const val MSG_SYNC_FAILED =
+    "Couldn't save this device's sync record for this vault, so it wasn't opened. " +
+        "Check that the device has free storage, then try again."
+
+/**
+ * The copy for an open refused by this device's sync state (a held per-vault lock, or a state file
+ * that could not be written; #755), or null for any other error. Split out because the cloud path
+ * keeps its own fallback text: a retry there costs a full Argon2id open and ends the same way.
+ */
+internal fun syncRefusalMessage(error: Throwable): String? = when (error) {
+    is VaultBrowseError.SyncInProgress -> MSG_SYNC_IN_PROGRESS
+    is VaultBrowseError.SyncFailed -> MSG_SYNC_FAILED
+    else -> null
 }
 
 /** How the Unlock screen answers an open refused as a rollback (#746). */

@@ -34,6 +34,13 @@ describe('errors.ts — D.1.14 sync variants', () => {
     expect(msg.actionHint).toMatch(/try again/i);
   });
 
+  // #755: a running `secretary-sync` daemon holds the per-vault lock for its whole
+  // lifetime, so "wait for it to finish" alone never resolves that case.
+  it('sync_in_progress names the sync daemon as a possible lock holder', () => {
+    const msg = userMessageFor({ code: 'sync_in_progress' } as AppError);
+    expect(msg.actionHint).toMatch(/secretary-sync/);
+  });
+
   it('maps sync_decisions_incomplete to a retry message', () => {
     const msg = userMessageFor({ code: 'sync_decisions_incomplete' });
     expect(msg.title).toMatch(/couldn.t apply/i);

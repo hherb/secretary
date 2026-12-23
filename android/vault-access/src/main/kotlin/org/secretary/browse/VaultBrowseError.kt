@@ -85,6 +85,9 @@ sealed class VaultBrowseError(message: String? = null) : Exception(message), Sec
      *   no block NAME reaches them.
      * - [ReauthFailed]: built Android-side at the biometric gate from fixed
      *   labels.
+     * - [SyncFailed]: gated at construction — its one producer
+     *   (`BrowseMapping.kt`) passes `diagnosticDetail` output, never the raw
+     *   Rust `detail`.
      * - [Failed]: gated at construction — every producer passes `diagnosticDetail`
      *   output, a fixed Kotlin string literal, or both (never raw Rust/JDK content).
      *   Ten producers: four gated (`BrowseMapping.kt:50, RecordEditModel.kt:117,162,
@@ -142,6 +145,15 @@ sealed class VaultBrowseError(message: String? = null) : Exception(message), Sec
      * confirms; never automatically. Fieldless, so it carries no payload to redact.
      */
     data object RollbackDetected : VaultBrowseError()
+
+    /** Another sync of this vault holds its per-vault lock on this device, so the operation
+     *  (typically the rollback reset, #755) was refused. Retry once it has finished. Fieldless. */
+    data object SyncInProgress : VaultBrowseError()
+
+    /** This device's sync record for the vault could not be written (no sync-state dir, or a failed
+     *  write), so the operation was refused (#755). [detail] is `diagnosticDetail` output, as for
+     *  [Failed]. */
+    data class SyncFailed(val detail: String) : VaultBrowseError(detail)
 
     /** The supplied folder path is not a readable vault folder. */
     data class FolderInvalid(val detail: String) : VaultBrowseError(detail)
