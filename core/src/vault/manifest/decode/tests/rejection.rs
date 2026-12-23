@@ -246,7 +246,7 @@ fn rejects_cbor_garbage() {
 /// MALFORMED, because the vacancy check precedes the fill.
 ///
 /// The nested half of this property lives in
-/// [`entries::tests::a_duplicate_key_outranks_a_malformed_second_copy`](super::super::entries);
+/// [`entries::tests::duplicate_keys::a_duplicate_key_outranks_a_malformed_second_copy`](super::super::entries);
 /// both exist because #589 replaced 31 hand-copied `is_some()` guards with
 /// [`slot::Once`](super::super::slot), whose `set` takes a CLOSURE precisely so
 /// the fill cannot run on an occupied slot. An eager parameter would flip
@@ -277,9 +277,9 @@ fn top_level_duplicate_key_outranks_a_malformed_second_copy() {
     }
 }
 
-/// The top-level half of `entries::tests::
-/// every_nested_parser_names_the_required_key_it_is_missing`: each of the
-/// nine §4.2-required top-level keys, dropped one at a time, must be named
+/// The top-level half of
+/// `entries::tests::missing_keys::every_nested_parser_names_the_required_key_it_is_missing`:
+/// each of the nine §4.2-required top-level keys, dropped one at a time, must be named
 /// by the resulting [`ManifestError::MissingField`].
 ///
 /// Nine here plus seventeen there is all 26 `Once::require` sites. Before

@@ -375,7 +375,8 @@ mod tests {
     }
 
     /// The nested ordinal is scoped to its own map AND is a real position —
-    /// the mirror of `value::tests::the_nested_ordinal_is_scoped_to_its_own_map`,
+    /// the mirror of
+    /// `value::tests::duplicate_keys::the_nested_ordinal_is_scoped_to_its_own_map`,
     /// which #586 wrote for the same reason and which this module had no
     /// counterpart to.
     ///
@@ -438,7 +439,8 @@ mod tests {
 
     /// Maps too small to hold a duplicate are accepted rather than
     /// panicking — `windows(2)` yields nothing below length 2. The mirror
-    /// of `value::tests::maps_too_small_to_hold_a_duplicate_encode`.
+    /// of
+    /// `value::tests::duplicate_keys::maps_too_small_to_hold_a_duplicate_encode`.
     #[test]
     fn maps_too_small_to_hold_a_duplicate_are_accepted() {
         assert!(check_no_duplicate_keys(&[]).is_ok());
