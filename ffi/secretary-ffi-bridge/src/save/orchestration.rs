@@ -146,7 +146,7 @@ pub fn save_block(
             // unless a hook was explicitly installed via
             // `OpenVaultManifest::install_mid_call_hook`, which only
             // integration tests call. See issue #35 and
-            // tests::save_block::save_block_wipe_during_call_*.
+            // tests::save_block_mid_call_race::save_block_wipe_during_call_*.
             manifest.run_mid_call_hook();
             // Atomic write-back of the mutated manifest body and envelope.
             // The handle could have been wiped between Step 1 and now in a

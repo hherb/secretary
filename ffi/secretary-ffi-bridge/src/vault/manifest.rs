@@ -243,12 +243,12 @@ impl OpenVaultManifest {
     /// auto-cross the PyO3 / uniffi FFI boundary (those layers require
     /// explicit `#[pyo3]` / `#[uniffi::export]` annotations).
     ///
-    /// The closure bound is `Fn()` (re-callable). The bundled
-    /// `MidCallRace` test helper is intentionally *single-shot* — its
-    /// `sync_channel(0)` ends drop when the helper is consumed by
-    /// `release_worker`, so a second call to an orchestrator that
-    /// invokes the hook would panic inside the closure (`send`/`recv`
-    /// on a dropped peer). Tests that need multi-shot semantics must
+    /// The closure bound is `Fn()` (re-callable). The `MidCallRace` test
+    /// helper (`tests/save_block_mid_call_race.rs`) is intentionally
+    /// *single-shot* — its `sync_channel(0)` ends drop when the helper is
+    /// consumed by `release_worker`, so a second call to an orchestrator
+    /// that invokes the hook would panic inside the closure
+    /// (`send`/`recv` on a dropped peer). Tests that need multi-shot semantics must
     /// either reinstall between calls or build a helper that doesn't
     /// own one-shot channel ends. A closure panic poisons the
     /// `mid_call_hook` mutex; both call sites recover via
