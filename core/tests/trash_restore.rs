@@ -26,119 +26,22 @@ use std::collections::BTreeMap;
 use std::fs;
 
 use rand_chacha::{rand_core::SeedableRng, ChaCha20Rng};
-use rand_core::RngCore;
 
-use secretary_core::crypto::kdf::Argon2idParams;
-use secretary_core::crypto::secret::SecretBytes;
 use secretary_core::crypto::sig::{MlDsa65Secret, ED25519_SIG_LEN, ML_DSA_65_SIG_LEN};
 use secretary_core::identity::card::{ContactCard, CARD_VERSION_V1};
 use secretary_core::identity::fingerprint::fingerprint;
-use secretary_core::unlock::{
-    self, bundle::IdentityBundle, create_vault_unchecked, mnemonic::Mnemonic, vault_toml,
-};
+use secretary_core::unlock::{self, bundle::IdentityBundle};
 use secretary_core::vault::{
-    encode_manifest_file, open_vault, restore_block, save_block, sign_manifest, trash_block,
-    BlockPlaintext, KdfParamsRef, Manifest, ManifestHeader, Unlocker, VaultError,
+    open_vault, restore_block, save_block, trash_block, BlockPlaintext, Unlocker, VaultError,
 };
-use secretary_core::version::{FORMAT_VERSION, SUITE_ID};
 
 // ---------------------------------------------------------------------------
-// Fixture helpers (mirror save_block.rs / share_block.rs)
+// Fixture helpers. The vault comes from the shared `fast_vault` builder,
+// with its password drawn from the seeded RNG.
 // ---------------------------------------------------------------------------
 
-fn fast_kdf() -> Argon2idParams {
-    Argon2idParams::new(8, 1, 1)
-}
-
-fn make_fast_vault(seed: u8, display_name: &str) -> (tempfile::TempDir, Mnemonic, SecretBytes) {
-    let dir = tempfile::tempdir().unwrap();
-    let mut rng = ChaCha20Rng::from_seed([seed; 32]);
-    // Derive the vault password from the seeded RNG rather than a
-    // hard-coded literal: keeps the fixture deterministic per `seed`
-    // while avoiding CodeQL's "hard-coded value used as a password"
-    // (rust/hard-coded-cryptographic-value) — see
-    // feedback_test_crypto_random_not_hardcoded.
-    let mut pw_bytes = [0u8; 16];
-    rng.fill_bytes(&mut pw_bytes);
-    let pw = SecretBytes::new(pw_bytes.to_vec());
-    let created_at_ms = 1_714_060_800_000u64;
-    let created =
-        create_vault_unchecked(&pw, display_name, created_at_ms, fast_kdf(), &mut rng).unwrap();
-
-    let vt = vault_toml::decode(std::str::from_utf8(&created.vault_toml_bytes).unwrap()).unwrap();
-
-    let pq_sk = MlDsa65Secret::from_bytes(created.identity.ml_dsa_65_sk.expose()).unwrap();
-    let mut card = ContactCard {
-        card_version: CARD_VERSION_V1,
-        contact_uuid: created.identity.user_uuid,
-        display_name: created.identity.display_name.clone(),
-        x25519_pk: created.identity.x25519_pk,
-        ml_kem_768_pk: created.identity.ml_kem_768_pk.clone(),
-        ed25519_pk: created.identity.ed25519_pk,
-        ml_dsa_65_pk: created.identity.ml_dsa_65_pk.clone(),
-        created_at_ms: created.identity.created_at_ms,
-        self_sig_ed: [0u8; ED25519_SIG_LEN],
-        self_sig_pq: vec![0u8; ML_DSA_65_SIG_LEN],
-    };
-    card.sign(&created.identity.ed25519_sk, &pq_sk).unwrap();
-    let owner_card_bytes = card.to_canonical_cbor().unwrap();
-    let author_fp = fingerprint(&owner_card_bytes);
-
-    let manifest_body = Manifest {
-        manifest_version: 1,
-        vault_uuid: vt.vault_uuid,
-        format_version: FORMAT_VERSION,
-        suite_id: SUITE_ID,
-        owner_user_uuid: created.identity.user_uuid,
-        vector_clock: Vec::new(),
-        blocks: Vec::new(),
-        trash: Vec::new(),
-        kdf_params: KdfParamsRef {
-            memory_kib: vt.kdf.memory_kib,
-            iterations: vt.kdf.iterations,
-            parallelism: vt.kdf.parallelism,
-            salt: vt.kdf.salt,
-        },
-        unknown: BTreeMap::new(),
-    };
-    let header = ManifestHeader {
-        vault_uuid: vt.vault_uuid,
-        created_at_ms,
-        last_mod_ms: created_at_ms,
-    };
-    let mut nonce = [0u8; 24];
-    rng.fill_bytes(&mut nonce);
-
-    let mf = sign_manifest(
-        header,
-        &manifest_body,
-        &created.identity_block_key,
-        &nonce,
-        author_fp,
-        &created.identity.ed25519_sk,
-        &pq_sk,
-    )
-    .unwrap();
-    let mf_bytes = encode_manifest_file(&mf).unwrap();
-
-    let owner_uuid_hex = format_uuid_hyphenated(&created.identity.user_uuid);
-    let contacts_dir = dir.path().join("contacts");
-    fs::create_dir_all(&contacts_dir).unwrap();
-    fs::write(dir.path().join("vault.toml"), &created.vault_toml_bytes).unwrap();
-    fs::write(
-        dir.path().join("identity.bundle.enc"),
-        &created.identity_bundle_bytes,
-    )
-    .unwrap();
-    fs::write(
-        contacts_dir.join(format!("{owner_uuid_hex}.card")),
-        &owner_card_bytes,
-    )
-    .unwrap();
-    fs::write(dir.path().join("manifest.cbor.enc"), &mf_bytes).unwrap();
-
-    (dir, created.recovery_mnemonic, pw)
-}
+mod fast_vault;
+use fast_vault::make_fast_vault_seeded_password as make_fast_vault;
 
 fn format_uuid_hyphenated(uuid: &[u8; 16]) -> String {
     let mut s = String::with_capacity(36);
