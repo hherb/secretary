@@ -344,7 +344,7 @@ jobs:
     # that only denies unreviewed TYPES).
     #
     # Pure grep over android/**/*.kt — no JDK, no Android SDK, no Gradle, so it
-    # runs on ubuntu in seconds rather than in the ~5min android-host job.
+    # runs on ubuntu in seconds rather than in the minutes-long android-host job.
     runs-on: ubuntu-latest
     timeout-minutes: 10   # runaway cap (vs the 6h default); real duration ~1s
     steps:
