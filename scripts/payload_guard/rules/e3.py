@@ -150,8 +150,9 @@ SANCTIONED_CTOR_RE = re.compile(r"pub\(crate\)\s+fn\s+([a-z_][a-z0-9_]*)\s*\(")
 # out core's `RepairRejected { detail }` — a payload core's own rule E1 entry
 # reviews. Its predecessor took a bare `String`, which made that provenance a
 # comment: E3's allowlist keys on exact text per FILE, so a SECOND unreviewed
-# call in `error/vault/mod.rs` — the very `From<VaultError>` match block where
-# a new arm gets written — passed silently (verified by execution).
+# call in `error/vault/from_core.rs` (`error/vault/mod.rs` until #729) — the
+# very `From<VaultError>` match block where a new arm gets written — passed
+# silently (verified by execution).
 SAFE_PARAM_TYPES = frozenset(
     {
         "Detail",

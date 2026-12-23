@@ -405,8 +405,9 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
       where building a `Detail` is the file's entire job. Every OTHER
       bridge match of the census grep is test code, an `#[error(...)]`
       attribute, a COMMENT of either form — four plain `//` LINE comments
-      (`repair/orchestration.rs:133`, `error/vault/mod.rs:493`, `:501`,
-      `:511`) plus one `///` DOC comment (`error/unlock.rs:57`), all five
+      (`repair/orchestration.rs:133`, `error/vault/from_core.rs:115`,
+      `:123`, `:133`, moved out of `error/vault/mod.rs` by #729) plus one
+      `///` DOC comment (`error/unlock.rs:57`), all five
       shipped rather than test code — or a `{detail}` interpolation in an
       assertion message. None of which is a pattern bind. ("a doc comment"
       alone was wrong for four of the five, and is corrected here rather

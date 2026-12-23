@@ -2762,7 +2762,8 @@ claiming more coverage than the code delivers:
   minting `Detail`. Every other bridge hit of the census grep is test code,
   an `#[error(…)]` attribute, a **comment of either form** — four plain
   `//` line comments (`repair/orchestration.rs:133`,
-  `error/vault/mod.rs:493`, `:501`, `:511`) plus one `///` doc comment
+  `error/vault/from_core.rs:115`, `:123`, `:133`; #729 moved them out of
+  `error/vault/mod.rs`) plus one `///` doc comment
   (`error/unlock.rs:57`), all five shipped rather than test code — or a
   `{detail}` interpolation in an assertion message. None of them a bind.
   ("a doc comment" alone was wrong for four of the five, and is corrected
