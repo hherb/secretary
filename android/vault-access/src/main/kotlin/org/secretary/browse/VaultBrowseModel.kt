@@ -83,11 +83,14 @@ class VaultBrowseModel(
         _selectedBlock.value?.let { selectBlock(it) }
     }
 
-    /** Publish the manifest's block summaries (in-memory metadata; no decryption). */
+    /**
+     * Publish the manifest's block summaries (in-memory metadata; no decryption), minus the app's
+     * own settings block, which is app state and not a user block (#822).
+     */
     fun loadBlocks() {
         _error.value = null
         try {
-            _blocks.value = session.blockSummaries()
+            _blocks.value = session.blockSummaries().filterNot { it.isAppSettingsBlock }
         } catch (e: VaultBrowseError) {
             _error.value = e
             _blocks.value = emptyList()

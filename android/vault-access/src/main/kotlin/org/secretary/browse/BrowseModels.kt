@@ -14,7 +14,22 @@ class BlockSummaryView(
     val lastModifiedMs: ULong,
 ) {
     val uuidHex: String get() = hexOfBytes(uuid)
+
+    /**
+     * True for the app's internal settings block, which must not be listed as a user block:
+     * renaming, sharing or trashing it would damage app state. Matched by UUID, not name, so a
+     * user block that carries the reserved name stays visible.
+     */
+    val isAppSettingsBlock: Boolean get() = uuidHex == APP_SETTINGS_BLOCK_UUID_HEX
 }
+
+/**
+ * [BlockSummaryView.uuidHex] of the block the app keeps its own synced settings in: the first 16
+ * bytes of SHA-256 of the block name `__secretary_app_settings__`, as the bridge derives it. uniffi
+ * does not expose it, so it is repeated here (#822); the desktop twin is
+ * `desktop/src-tauri/src/constants.rs`.
+ */
+const val APP_SETTINGS_BLOCK_UUID_HEX = "04fcc7aa05345f631e7f1ce2db78ba9a"
 
 /**
  * View of one record. Metadata (type/tags/timestamps/tombstone) is non-secret. Each [RevealableField]

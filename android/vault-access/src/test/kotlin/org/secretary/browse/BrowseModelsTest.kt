@@ -1,6 +1,7 @@
 package org.secretary.browse
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -17,6 +18,18 @@ class BrowseModelsTest {
         val block = BlockSummaryView(uuid = uuid, name = "Logins", createdAtMs = 1u, lastModifiedMs = 2u)
         assertEquals("000102030405060708090a0b0c0d0e0f", block.uuidHex)
         assertEquals("Logins", block.name)
+    }
+
+    /** #822: uniffi does not expose the settings-block UUID, so the app carries it as a constant.
+     *  Pin it to the bridge's derivation, or a typo would silently disable the filter. */
+    @Test
+    fun `the app settings block uuid matches the bridge derivation`() {
+        val derived = java.security.MessageDigest.getInstance("SHA-256")
+            .digest("__secretary_app_settings__".toByteArray())
+            .copyOf(16)
+        assertEquals(hexOfBytes(derived), APP_SETTINGS_BLOCK_UUID_HEX)
+        assertTrue(BlockSummaryView(derived, "x", 0u, 0u).isAppSettingsBlock)
+        assertFalse(BlockSummaryView(ByteArray(16), "__secretary_app_settings__", 0u, 0u).isAppSettingsBlock)
     }
 
     @Test
