@@ -229,6 +229,61 @@ describe('notifyActivity failure handling', () => {
     expect(get(autoLockNotice)).toBeNull();
   });
 
+  it("a prior install's late rejection does not count toward the new install (#855)", async () => {
+    // Session 1 issues a notify whose promise stays pending across the
+    // stop/start, then rejects inside session 2.
+    let rejectStale: (e: unknown) => void = () => {};
+    notifyActivityMock.mockReturnValueOnce(
+      new Promise<void>((_, reject) => {
+        rejectStale = reject;
+      })
+    );
+    const stop = startActivityTracking();
+    document.dispatchEvent(new MouseEvent('mousemove'));
+    stop();
+    startActivityTracking();
+    rejectStale(new Error('stale'));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    // One genuine session-2 failure must not reach the threshold-2 toast.
+    notifyActivityMock.mockRejectedValueOnce(new Error('genuine'));
+    document.dispatchEvent(new MouseEvent('mousemove'));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(notifyActivityMock).toHaveBeenCalledTimes(2);
+    expect(get(autoLockNotice)).toBeNull();
+  });
+
+  it("a prior install's late success does not reset the new install's counter (#855)", async () => {
+    let resolveStale: () => void = () => {};
+    notifyActivityMock.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        resolveStale = resolve;
+      })
+    );
+    const stop = startActivityTracking();
+    document.dispatchEvent(new MouseEvent('mousemove'));
+    stop();
+    startActivityTracking();
+
+    // Session 2: failure, stale session-1 success lands, failure.
+    notifyActivityMock.mockRejectedValue(new Error('genuine'));
+    document.dispatchEvent(new MouseEvent('mousemove'));
+    await Promise.resolve();
+    await Promise.resolve();
+    resolveStale();
+    await Promise.resolve();
+    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(ACTIVITY_NOTIFY_MIN_INTERVAL_MS + 1);
+    document.dispatchEvent(new MouseEvent('mousemove'));
+    await Promise.resolve();
+    await Promise.resolve();
+
+    expect(get(autoLockNotice)?.reason).toBe('keep_alive_failing');
+  });
+
   it('rejections after a manual lock do not raise the toast (#159)', async () => {
     notifyActivityMock.mockRejectedValue(new Error('NotUnlocked'));
     startActivityTracking();

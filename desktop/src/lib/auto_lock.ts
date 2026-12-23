@@ -34,13 +34,22 @@ let lastNotifyMs = 0;
 let timerId: ReturnType<typeof setTimeout> | null = null;
 let cleanup: (() => void) | null = null;
 let consecutiveNotifyFailures = 0;
+// Bumped on every install so a notify issued by a prior install that
+// settles after the next one began cannot touch the new counter (#855).
+let installGeneration = 0;
 
 function recordNotifyOutcome(promise: Promise<void>): void {
+  const generation = installGeneration;
   promise.then(
     () => {
+      if (generation !== installGeneration) return;
       consecutiveNotifyFailures = 0;
     },
     (e: unknown) => {
+      if (generation !== installGeneration) {
+        console.warn('notifyActivity failed (prior install, not counted)', e);
+        return;
+      }
       consecutiveNotifyFailures += 1;
       // `warn` (not `debug`) so the breadcrumb survives default browser
       // log-level filtering — a silent drop here is exactly the failure
@@ -84,13 +93,15 @@ function maybeNotify(): void {
 /// pending timeout. Calling startActivityTracking twice is safe: the
 /// previous installation is torn down first. Each install starts with
 /// fresh counters (#158): App.svelte installs once per unlocked session,
-/// so a prior session's failure count must not pre-arm the toast.
+/// so a prior session's failure count must not pre-arm the toast, nor may
+/// a prior session's notify that settles late (#855).
 export function startActivityTracking(): () => void {
   if (cleanup) {
     cleanup();
   }
   lastNotifyMs = 0;
   consecutiveNotifyFailures = 0;
+  installGeneration += 1;
   document.addEventListener('mousemove', maybeNotify, { passive: true });
   document.addEventListener('keydown', maybeNotify, { passive: true });
   const installed = () => {
@@ -116,4 +127,5 @@ export function _resetActivityTrackingForTest(): void {
   }
   lastNotifyMs = 0;
   consecutiveNotifyFailures = 0;
+  installGeneration += 1;
 }
