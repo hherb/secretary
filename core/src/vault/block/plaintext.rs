@@ -91,9 +91,10 @@ fn plaintext_to_canonical(plaintext: &BlockPlaintext) -> CanonicalMap<'_> {
 // above) and `encode_canonical_map` (NOT called by this file any more as of
 // #547 Task 5, but still with real production callers elsewhere in the
 // crate — not enumerated here, since a cached caller list goes stale; read
-// the callers directly rather than trusting a list) both live in [`crate::vault::canonical`], so
-// every canonical-CBOR layer shares one implementation rather than each
-// hand-rolling its own sort + encode. Both return a [`CanonicalError`];
+// the callers directly rather than trusting a list) both live in
+// [`crate::vault::canonical`], so every canonical-CBOR layer shares one
+// implementation rather than each hand-rolling its own sort + encode. Both
+// return a [`CanonicalError`];
 // the `From<CanonicalError> for BlockError` impl in `error.rs` lifts it to the
 // existing block-layer variants so the public error surface stays
 // unchanged.

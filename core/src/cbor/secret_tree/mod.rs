@@ -15,9 +15,10 @@
 //! CBOR. Until #547 gave it a caller, this whole module was declared
 //! `#[cfg(test)]` at `super::secret_tree`, because it shipped with no
 //! production consumer at all — `#[cfg(test)]` means an item simply does
-//! not exist in `cargo build --release` or in `cargo clippy --workspace` without `--tests`, so there
-//! is nothing for `dead_code` to flag; under `--tests` it is compiled and
-//! fully exercised by the unit tests in `tests.rs`. An earlier version of
+//! not exist in `cargo build --release` or in `cargo clippy --workspace`
+//! without `--tests`, so there is nothing for `dead_code` to flag; under
+//! `--tests` it is compiled and fully exercised by the unit tests in
+//! `tests.rs`. An earlier version of
 //! this module made both types fully `pub` instead, with a `#[doc(hidden)]
 //! pub` re-export reachable from the crate root — at the time this
 //! paragraph was written, the same `dead_code`-avoidance pattern

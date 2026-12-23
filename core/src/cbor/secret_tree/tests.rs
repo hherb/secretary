@@ -52,9 +52,9 @@ fn nested_secret_tree() -> Value {
 }
 
 /// Collect every `Bytes`/`Text` payload in the tree, so a test can assert
-/// on what survived a wipe. Recurses into `Tag` (fix round 1, I2) for the
-/// same reason `wipe_value` does — a payload hidden inside one must be
-/// observable to a test, or the `Tag` arm above is unpinned.
+/// on what survived a wipe. Recurses into `Tag` for the same reason
+/// `wipe_value` does — a payload hidden inside one must be observable to a
+/// test, or the `Tag` arm above is unpinned.
 fn harvest(v: &Value, out: &mut Vec<Vec<u8>>) {
     match v {
         Value::Bytes(b) => out.push(b.clone()),
@@ -246,10 +246,10 @@ fn wipe_is_not_vacuous() {
 // --- SecretEntries (#547 / #548, audit C-4) ----------------------------
 //
 // `SecretEntries` is unconditionally compiled, and `new` / `is_empty` /
-// `as_slice` / `take_next` all have real production callers
-// (`unlock::bundle::from_canonical_cbor`, #548). Only `len` is
-// `#[cfg(test)]`-only (`unlock::bundle`'s production caller never needs it;
-// see that method's own doc in `mod.rs`). An item nothing calls is deleted
+// `take_next` all have real production callers
+// (`unlock::bundle::from_canonical_cbor`, #548). `len` and `as_slice` are
+// `#[cfg(test)]`-only (`as_slice` since #569 removed its production caller;
+// see each method's own doc in `mod.rs`). An item nothing calls is deleted
 // rather than `#[allow(dead_code)]`-ed. The tests below exercise the real
 // contract, not merely silence a lint.
 

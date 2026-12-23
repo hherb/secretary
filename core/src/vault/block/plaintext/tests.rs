@@ -11,10 +11,11 @@ use crate::vault::record::{self, Record, UnknownValue};
 // `crate::cbor::from_secret_reader`, which classifies internally. It
 // still has real production callers elsewhere in the crate (not
 // enumerated here, since a cached caller list goes stale — read the
-// callers directly rather than trusting a list). The production `use crate::cbor::{...}` there
-// deliberately no longer names it, so a plain `cargo build --release
-// --workspace` (no `#[cfg(test)]` code compiled) does not warn
-// `unused_imports`. Test code still needs it: the two pre-#547-Task-5
+// callers directly rather than trusting a list). The production
+// `use crate::cbor::{...}` there deliberately no longer names it, so a
+// plain `cargo build --release --workspace` (no `#[cfg(test)]` code
+// compiled) does not warn `unused_imports`. Test code still needs it: the
+// two pre-#547-Task-5
 // oracle helpers below call it directly. Mirrors the identical
 // `encode_canonical_map` treatment just below and `record.rs`'s
 // `#547` Task 4 comment.

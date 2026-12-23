@@ -40,8 +40,9 @@ use std::fmt;
 
 // This submodule was once gated behind `#[cfg(test)]` because
 // `SecretValueTree` / `SecretEntries` had no production caller yet. The
-// alternative — making both types fully `pub` plus a `#[doc(hidden)] pub
-// cbor_test_api` re-export to dodge `dead_code` — was rejected because it
+// alternative — making both types fully `pub` plus a
+// `#[doc(hidden)] pub cbor_test_api` re-export to dodge `dead_code` — was
+// rejected because it
 // put a third-party `#[non_exhaustive]` enum (`ciborium::Value`) into three
 // public function signatures of a crate whose stated purpose is
 // decades-long readability. #547 gave `SecretValueTree` its first real
