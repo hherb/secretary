@@ -1089,27 +1089,10 @@ fn decode_rejects_sig_pq_wrong_length() {
 
 #[test]
 fn decode_rejects_vector_clock_unsorted() {
-    // Build a header by hand with two vector_clock entries in DESCENDING
-    // device_uuid order. We cannot use `encode_header` (it sorts before
-    // emission), so we hand-assemble the 60 + 2 + 2*24 bytes directly.
-    let mut header_bytes: Vec<u8> = Vec::with_capacity(60 + 48);
-    header_bytes.extend_from_slice(&MAGIC.to_be_bytes());
-    header_bytes.extend_from_slice(&FORMAT_VERSION.to_be_bytes());
-    header_bytes.extend_from_slice(&SUITE_ID.to_be_bytes());
-    header_bytes.extend_from_slice(&FILE_KIND_BLOCK.to_be_bytes());
-    header_bytes.extend_from_slice(&[0x11; 16]); // vault_uuid
-    header_bytes.extend_from_slice(&[0x42; 16]); // block_uuid
-    header_bytes.extend_from_slice(&1_714_060_800_000u64.to_be_bytes());
-    header_bytes.extend_from_slice(&1_714_060_800_500u64.to_be_bytes());
-    // 2 entries, descending: device_uuid 0xFF.. (counter 7) then 0x10..
-    // (counter 1). decode_header reads them in order then sees out-of-order.
-    header_bytes.extend_from_slice(&2u16.to_be_bytes());
-    header_bytes.extend_from_slice(&[0xFF; 16]);
-    header_bytes.extend_from_slice(&7u64.to_be_bytes());
-    header_bytes.extend_from_slice(&[0x10; 16]);
-    header_bytes.extend_from_slice(&1u64.to_be_bytes());
-    // decode_header is the gate; we don't need to append the rest of the
-    // file because this fails before recipient_table parsing.
+    // Two vector_clock entries in DESCENDING device_uuid order. We cannot use
+    // `encode_header` (it sorts before emission), so the header is built by
+    // hand.
+    let header_bytes = header_with_vector_clock_leads(&[0xFF, 0x10]);
     let err =
         decode_block_file(&header_bytes).expect_err("descending vector clock must be rejected");
     assert!(
@@ -1120,7 +1103,7 @@ fn decode_rejects_vector_clock_unsorted() {
 
 /// A hand-built block header whose vector clock holds one entry per lead
 /// byte, in the order given; the rest of the file is omitted because
-/// `decode_header` judges the table before reading any further.
+/// `decode_header` judges the table before recipient-table parsing.
 fn header_with_vector_clock_leads(leads: &[u8]) -> Vec<u8> {
     let mut header_bytes = Vec::new();
     header_bytes.extend_from_slice(&MAGIC.to_be_bytes());

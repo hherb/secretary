@@ -17,9 +17,10 @@
 //! regression pin: ciborium's parse meets the truncation before any key is
 //! read, whatever the order.
 //!
-//! Most controls are single-fault bodies built on `login.cbor`. Two are not:
-//! `repeat_alone` and `non_text_key_alone` are bare maps that also lack every
-//! required record key. They still name the error their test needs, because a
+//! Most controls are single-fault bodies, built on `login.cbor` or from named
+//! RFC 8949 bytes. Two are not single-fault: `repeat_alone` and
+//! `non_text_key_alone` are bare maps that also lack every required record
+//! key. They still name the error their test needs, because a
 //! repeated key and a non-text key are reported before any missing key.
 //!
 //! Bodies are built from the committed `login.cbor` seed by value surgery, or
