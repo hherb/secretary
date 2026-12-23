@@ -27,6 +27,10 @@ const LOCAL_SEEN_DEVICE: [u8; 16] = [0x0C; 16];
 const MERGING_DEVICE: [u8; 16] = [0x0D; 16];
 const SIBLING_MANIFEST: &str = "manifest.cbor.enc.sync-conflict-from-device-bb";
 const SIBLING_BLOCK_SUFFIX: &str = ".sync-conflict-from-device-bb";
+const SIBLING_FILES: sync_helpers::SiblingFiles<'static> = sync_helpers::SiblingFiles {
+    manifest_filename: SIBLING_MANIFEST,
+    block_suffix: SIBLING_BLOCK_SUFFIX,
+};
 const COMMIT_NOW_MS: u64 = 1_000_000;
 const FIXTURE_NOW_MS: u64 = 500_000;
 /// The vetoed record: live on the canonical side, tombstoned by the copy.
@@ -131,14 +135,17 @@ fn vault_with_later_tombstones(
 
     let (folder, tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
-        live,
-        vec![vc(CANONICAL_DEVICE, 1)],
-        vec![vc(CANONICAL_DEVICE, 1)],
-        tombstoned,
-        sibling_block_clock,
-        vec![vc(SIBLING_DEVICE, 1)],
-        SIBLING_MANIFEST,
-        SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: live,
+            block_clock: vec![vc(CANONICAL_DEVICE, 1)],
+            manifest_clock: vec![vc(CANONICAL_DEVICE, 1)],
+        },
+        sync_helpers::BlockCopy {
+            records: tombstoned,
+            block_clock: sibling_block_clock,
+            manifest_clock: vec![vc(SIBLING_DEVICE, 1)],
+        },
+        SIBLING_FILES,
         FIXTURE_NOW_MS,
     );
     (folder, tmp, block_uuid)
@@ -354,24 +361,27 @@ fn a_diverging_copy_whose_block_file_is_missing_refuses_the_merge_until_it_arriv
     let canonical_clock = vec![vc(CANONICAL_DEVICE, 1)];
     let (folder, _tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
-        vec![sync_helpers::live_record(
-            [0xAA; 16],
-            CANONICAL_DEVICE,
-            100,
-            "canonical",
-        )],
-        canonical_clock.clone(),
-        canonical_clock,
-        vec![sync_helpers::live_record(
-            [0xBB; 16],
-            SIBLING_DEVICE,
-            200,
-            "sibling",
-        )],
-        vec![vc(SIBLING_DEVICE, 1)],
-        vec![vc(SIBLING_DEVICE, 1)],
-        SIBLING_MANIFEST,
-        SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                [0xAA; 16],
+                CANONICAL_DEVICE,
+                100,
+                "canonical",
+            )],
+            block_clock: canonical_clock.clone(),
+            manifest_clock: canonical_clock,
+        },
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                [0xBB; 16],
+                SIBLING_DEVICE,
+                200,
+                "sibling",
+            )],
+            block_clock: vec![vc(SIBLING_DEVICE, 1)],
+            manifest_clock: vec![vc(SIBLING_DEVICE, 1)],
+        },
+        SIBLING_FILES,
         FIXTURE_NOW_MS,
     );
     let canonical_path = sync_helpers::block_file_path(&folder, &block_uuid);

@@ -2,21 +2,40 @@
 
 use super::*;
 
+/// One copy of a block in a two-manifest fixture: its records, its
+/// `vector_clock_summary`, and the top-level `vector_clock` of the
+/// manifest that binds it (#837).
+#[allow(dead_code)]
+pub struct BlockCopy {
+    pub records: Vec<secretary_core::vault::Record>,
+    pub block_clock: Vec<VectorClockEntry>,
+    pub manifest_clock: Vec<VectorClockEntry>,
+}
+
+/// Where a sibling copy lands: the sibling manifest's filename and the
+/// suffix appended to `blocks/<uuid>.cbor.enc` for the sibling block (#837).
+#[allow(dead_code)]
+pub struct SiblingFiles<'a> {
+    pub manifest_filename: &'a str,
+    pub block_suffix: &'a str,
+}
+
 /// Per-block-divergent two-manifest fixture for C.1.1b Task 13's veto
-/// tests. Writes BOTH a canonical block file (with `canonical_records`)
+/// tests. Writes BOTH a canonical block file (with `canonical.records`)
 /// AND a sibling block file at
-/// `blocks/<uuid>.cbor.enc<sibling_block_suffix>` (with `sibling_records`),
+/// `blocks/<uuid>.cbor.enc<sibling_files.block_suffix>` (with
+/// `sibling.records`),
 /// then re-signs the canonical manifest AND writes a sibling manifest
 /// such that:
 ///
 /// 1. The canonical manifest's `BlockEntry[block_uuid]` has
 ///    `fingerprint = BLAKE3(canonical_block_bytes)` and
-///    `vector_clock_summary = canonical_block_clock`.
+///    `vector_clock_summary = canonical.block_clock`.
 /// 2. The sibling manifest's `BlockEntry[block_uuid]` has
 ///    `fingerprint = BLAKE3(sibling_block_bytes)` and
-///    `vector_clock_summary = sibling_block_clock`.
-/// 3. Both manifests' top-level `vector_clock` are set per the
-///    `*_manifest_clock` arguments.
+///    `vector_clock_summary = sibling.block_clock`.
+/// 3. Both manifests' top-level `vector_clock` are set per each copy's
+///    `manifest_clock`.
 ///
 /// This drives the C.1.1a ingest layer to emit a non-empty
 /// `bundle.diverging_blocks` (because the canonical + sibling
@@ -38,19 +57,19 @@ use super::*;
 /// fresh-built multi-block fixture).
 ///
 /// Constraints on caller:
-/// - `canonical_block_clock` and `sibling_block_clock` MUST be
+/// - `canonical.block_clock` and `sibling.block_clock` MUST be
 ///   concurrent (or sibling strictly dominate canonical) — otherwise
 ///   `ingest_block_divergence` skips this block and the bundle's
 ///   `diverging_blocks` is empty (same outcome as Task 9's smoke test).
-/// - `canonical_manifest_clock` and `sibling_manifest_clock` MUST be
+/// - `canonical.manifest_clock` and `sibling.manifest_clock` MUST be
 ///   concurrent — otherwise `sync_once` returns a non-`ConcurrentDetected`
 ///   outcome and the merge pipeline never engages.
-/// - `sibling_block_suffix` MUST start with a non-empty separator
+/// - `sibling_files.block_suffix` MUST start with a non-empty separator
 ///   (e.g. `".sync-conflict-from-device-bb"`) so the resulting filename
 ///   is recognized as a sibling by
 ///   [`crate::sync::enumerate_block_siblings`] (any filename strictly
 ///   starting with `<uuid>.cbor.enc` and not equal to it qualifies).
-/// - `sibling_manifest_filename` MUST start with `"manifest.cbor.enc"`
+/// - `sibling_files.manifest_filename` MUST start with `"manifest.cbor.enc"`
 ///   for the same reason — see Task 8's existing helpers for the
 ///   convention.
 ///
@@ -61,30 +80,19 @@ use super::*;
 ///
 /// Returns `(folder, tmp)` — caller keeps `tmp` alive for the test scope.
 #[allow(dead_code)]
-#[allow(clippy::too_many_arguments)]
 pub fn fresh_vault_two_concurrent_blocks(
     block_uuid: [u8; SYNC_HELPERS_UUID_LEN],
-    canonical_records: Vec<secretary_core::vault::Record>,
-    canonical_block_clock: Vec<VectorClockEntry>,
-    canonical_manifest_clock: Vec<VectorClockEntry>,
-    sibling_records: Vec<secretary_core::vault::Record>,
-    sibling_block_clock: Vec<VectorClockEntry>,
-    sibling_manifest_clock: Vec<VectorClockEntry>,
-    sibling_manifest_filename: &str,
-    sibling_block_suffix: &str,
+    canonical: BlockCopy,
+    sibling: BlockCopy,
+    sibling_files: SiblingFiles<'_>,
     now_ms: u64,
 ) -> (PathBuf, tempfile::TempDir) {
     fresh_vault_two_concurrent_blocks_with_versions(
         block_uuid,
-        canonical_records,
-        canonical_block_clock,
-        canonical_manifest_clock,
+        canonical,
         V1_BLOCK_VERSIONS,
-        sibling_records,
-        sibling_block_clock,
-        sibling_manifest_clock,
-        sibling_manifest_filename,
-        sibling_block_suffix,
+        sibling,
+        sibling_files,
         now_ms,
     )
 }
@@ -93,20 +101,28 @@ pub fn fresh_vault_two_concurrent_blocks(
 /// `(block_version, schema_version)` pair set by the caller (#761). The
 /// sibling block carries [`V1_BLOCK_VERSIONS`].
 #[allow(dead_code)]
-#[allow(clippy::too_many_arguments)]
 pub fn fresh_vault_two_concurrent_blocks_with_versions(
     block_uuid: [u8; SYNC_HELPERS_UUID_LEN],
-    canonical_records: Vec<secretary_core::vault::Record>,
-    canonical_block_clock: Vec<VectorClockEntry>,
-    canonical_manifest_clock: Vec<VectorClockEntry>,
+    canonical: BlockCopy,
     canonical_versions: (u32, u32),
-    sibling_records: Vec<secretary_core::vault::Record>,
-    sibling_block_clock: Vec<VectorClockEntry>,
-    sibling_manifest_clock: Vec<VectorClockEntry>,
-    sibling_manifest_filename: &str,
-    sibling_block_suffix: &str,
+    sibling: BlockCopy,
+    sibling_files: SiblingFiles<'_>,
     now_ms: u64,
 ) -> (PathBuf, tempfile::TempDir) {
+    let BlockCopy {
+        records: canonical_records,
+        block_clock: canonical_block_clock,
+        manifest_clock: canonical_manifest_clock,
+    } = canonical;
+    let BlockCopy {
+        records: sibling_records,
+        block_clock: sibling_block_clock,
+        manifest_clock: sibling_manifest_clock,
+    } = sibling;
+    let SiblingFiles {
+        manifest_filename: sibling_manifest_filename,
+        block_suffix: sibling_block_suffix,
+    } = sibling_files;
     // Step 1: fresh copy of golden_vault_001 into a temp dir. The
     // canonical manifest's top-level clock is set to a placeholder
     // (we'll overwrite it in step 5); using an empty clock here means

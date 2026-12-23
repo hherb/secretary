@@ -415,16 +415,20 @@ fn build_ingestion_fixture(scenario: &str) -> (std::path::PathBuf, tempfile::Tem
             sync_helpers::add_concurrent_block_sibling(
                 &folder,
                 block_uuid,
-                vec![sync_helpers::live_record(
-                    [0xDD; UUID_LEN],
-                    THIRD_DEVICE_UUID,
-                    300,
-                    "third",
-                )],
-                single_entry_clock(THIRD_DEVICE_UUID, 1),
-                single_entry_clock(THIRD_DEVICE_UUID, 4),
-                "manifest.cbor.enc.sync-conflict-from-device-dd",
-                ".sync-conflict-from-device-dd",
+                sync_helpers::BlockCopy {
+                    records: vec![sync_helpers::live_record(
+                        [0xDD; UUID_LEN],
+                        THIRD_DEVICE_UUID,
+                        300,
+                        "third",
+                    )],
+                    block_clock: single_entry_clock(THIRD_DEVICE_UUID, 1),
+                    manifest_clock: single_entry_clock(THIRD_DEVICE_UUID, 4),
+                },
+                sync_helpers::SiblingFiles {
+                    manifest_filename: "manifest.cbor.enc.sync-conflict-from-device-dd",
+                    block_suffix: ".sync-conflict-from-device-dd",
+                },
                 COMMIT_NOW_MS,
             );
             (folder, tmp)

@@ -4,66 +4,82 @@ use super::*;
 
 /// Add one more conflict copy of `block_uuid` to a vault built by
 /// [`fresh_vault_two_concurrent_blocks`], so a merge folds three copies
-/// (#751). Writes a sibling block at `blocks/<uuid>.cbor.enc<block_suffix>`
-/// and a sibling manifest at `manifest_filename` whose `BlockEntry` binds
-/// it, under [`BLOCK_NONCE_G`] / [`SIBLING_NONCE_C`]. The copy keeps the
-/// canonical `block_name`, has no block-level `unknown` keys and carries
+/// (#751). Writes a sibling block at
+/// `blocks/<uuid>.cbor.enc<files.block_suffix>` and a sibling manifest at
+/// `files.manifest_filename` whose `BlockEntry` binds it, under
+/// [`BLOCK_NONCE_G`] / [`SIBLING_NONCE_C`]. The copy keeps the canonical
+/// `block_name`, has no block-level `unknown` keys and carries
 /// [`V1_BLOCK_VERSIONS`]; see [`add_block_sibling_with_meta`] to set any
 /// of them.
 ///
 /// The canonical manifest and block are untouched, so the vault still
-/// opens; `manifest_filename` and `block_suffix` MUST differ from the
-/// first sibling's, or this overwrites it. Call it at most once per
-/// vault: every call encrypts under the same [`BLOCK_NONCE_G`] /
-/// [`SIBLING_NONCE_C`], so a second call would reuse a key and nonce.
+/// opens; both fields of `files` MUST differ from the first sibling's, or
+/// this overwrites that file. Call it at most once per vault: every call
+/// encrypts under the same [`BLOCK_NONCE_G`] / [`SIBLING_NONCE_C`], so a
+/// second call would reuse a key and nonce.
 #[allow(dead_code)]
-#[allow(clippy::too_many_arguments)]
 pub fn add_concurrent_block_sibling(
     folder: &Path,
     block_uuid: [u8; SYNC_HELPERS_UUID_LEN],
-    records: Vec<secretary_core::vault::Record>,
-    block_clock: Vec<VectorClockEntry>,
-    manifest_clock: Vec<VectorClockEntry>,
-    manifest_filename: &str,
-    block_suffix: &str,
+    copy: BlockCopy,
+    files: SiblingFiles<'_>,
     now_ms: u64,
 ) {
     add_block_sibling_with_meta(
         folder,
         block_uuid,
-        records,
-        None,
-        BTreeMap::new(),
-        V1_BLOCK_VERSIONS,
-        block_clock,
-        manifest_clock,
-        manifest_filename,
-        block_suffix,
+        copy,
+        SiblingMeta {
+            block_name: None,
+            unknown: BTreeMap::new(),
+            versions: V1_BLOCK_VERSIONS,
+        },
+        files,
         now_ms,
     );
 }
 
-/// [`add_concurrent_block_sibling`], with the copy's plaintext
-/// `block_name` (`None` keeps the canonical one), block-level `unknown`
-/// map (#759) and `(block_version, schema_version)` pair (#761) set by
-/// the caller. The copy's manifest `BlockEntry.block_name` is left as the
-/// canonical one, as a real writer's would not be; `prepare_merge` reads
-/// the name from the plaintext only. Same single-call nonce rule.
+/// The plaintext metadata [`add_block_sibling_with_meta`] sets on its copy
+/// (#837).
 #[allow(dead_code)]
-#[allow(clippy::too_many_arguments)]
+pub struct SiblingMeta<'a> {
+    /// `None` keeps the canonical `block_name`.
+    pub block_name: Option<&'a str>,
+    /// Block-level `unknown` map (#759).
+    pub unknown: BTreeMap<String, secretary_core::vault::record::UnknownValue>,
+    /// `(block_version, schema_version)` (#761).
+    pub versions: (u32, u32),
+}
+
+/// [`add_concurrent_block_sibling`], with the copy's plaintext
+/// `block_name`, block-level `unknown` map and version pair set by the
+/// caller through [`SiblingMeta`]. The copy's manifest
+/// `BlockEntry.block_name` is left as the canonical one, as a real
+/// writer's would not be; `prepare_merge` reads the name from the
+/// plaintext only. Same single-call nonce rule.
+#[allow(dead_code)]
 pub fn add_block_sibling_with_meta(
     folder: &Path,
     block_uuid: [u8; SYNC_HELPERS_UUID_LEN],
-    records: Vec<secretary_core::vault::Record>,
-    block_name: Option<&str>,
-    unknown: BTreeMap<String, secretary_core::vault::record::UnknownValue>,
-    versions: (u32, u32),
-    block_clock: Vec<VectorClockEntry>,
-    manifest_clock: Vec<VectorClockEntry>,
-    manifest_filename: &str,
-    block_suffix: &str,
+    copy: BlockCopy,
+    meta: SiblingMeta<'_>,
+    files: SiblingFiles<'_>,
     now_ms: u64,
 ) {
+    let BlockCopy {
+        records,
+        block_clock,
+        manifest_clock,
+    } = copy;
+    let SiblingMeta {
+        block_name,
+        unknown,
+        versions,
+    } = meta;
+    let SiblingFiles {
+        manifest_filename,
+        block_suffix,
+    } = files;
     let password = fixtures::golden_vault_001_password();
     let open = open_vault(folder, Unlocker::Password(&password), None).expect("open_vault");
     let entry = open

@@ -111,41 +111,53 @@ fn vault_with_a_renamed_extended_copy(
     let canonical_clock = vec![vc(CANONICAL_DEVICE, 1)];
     let (folder, tmp) = sync_helpers::fresh_vault_two_concurrent_blocks_with_versions(
         block_uuid,
-        vec![sync_helpers::live_record(
-            [0xAA; 16],
-            CANONICAL_DEVICE,
-            100,
-            "canonical",
-        )],
-        canonical_clock.clone(),
-        canonical_clock,
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                [0xAA; 16],
+                CANONICAL_DEVICE,
+                100,
+                "canonical",
+            )],
+            block_clock: canonical_clock.clone(),
+            manifest_clock: canonical_clock,
+        },
         canonical_versions,
-        vec![sync_helpers::live_record(
-            [0xBB; 16],
-            SIBLING_DEVICE,
-            200,
-            "sibling",
-        )],
-        vec![vc(SIBLING_DEVICE, 1)],
-        vec![vc(SIBLING_DEVICE, 1)],
-        SIBLING_MANIFEST,
-        SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                [0xBB; 16],
+                SIBLING_DEVICE,
+                200,
+                "sibling",
+            )],
+            block_clock: vec![vc(SIBLING_DEVICE, 1)],
+            manifest_clock: vec![vc(SIBLING_DEVICE, 1)],
+        },
+        sync_helpers::SiblingFiles {
+            manifest_filename: SIBLING_MANIFEST,
+            block_suffix: SIBLING_BLOCK_SUFFIX,
+        },
         FIXTURE_NOW_MS,
     );
     sync_helpers::add_block_sibling_with_meta(
         &folder,
         block_uuid,
-        vec![
-            sync_helpers::live_record([0xAA; 16], CANONICAL_DEVICE, 100, "canonical"),
-            sync_helpers::live_record([0xBB; 16], SIBLING_DEVICE, 200, "sibling"),
-        ],
-        Some(RENAMED_BLOCK),
-        extension_map(),
-        third_versions,
-        third_clock.clone(),
-        third_clock,
-        THIRD_MANIFEST,
-        THIRD_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![
+                sync_helpers::live_record([0xAA; 16], CANONICAL_DEVICE, 100, "canonical"),
+                sync_helpers::live_record([0xBB; 16], SIBLING_DEVICE, 200, "sibling"),
+            ],
+            block_clock: third_clock.clone(),
+            manifest_clock: third_clock,
+        },
+        sync_helpers::SiblingMeta {
+            block_name: Some(RENAMED_BLOCK),
+            unknown: extension_map(),
+            versions: third_versions,
+        },
+        sync_helpers::SiblingFiles {
+            manifest_filename: THIRD_MANIFEST,
+            block_suffix: THIRD_BLOCK_SUFFIX,
+        },
         FIXTURE_NOW_MS,
     );
     (folder, tmp, block_uuid)
