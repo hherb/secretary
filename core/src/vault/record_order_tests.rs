@@ -387,3 +387,30 @@ fn a_fault_inside_a_field_outranks_a_later_top_level_wrong_type() {
         Err(RecordError::MissingField { field: KEY_VALUE })
     ));
 }
+
+/// Every `#[test]` above that twins a Section RTS check 5 `record` row
+/// (#705). Deleting a twin is a compile error until its row goes too, and
+/// then [`every_python_ordering_row_has_its_rust_twin`] reds against the
+/// count the Python builder is held to. The census also RUNS every twin, so
+/// a removed `#[test]` or an added `#[ignore]` cannot leave one unrun.
+const ORDER_TWINS: &[fn()] = &[
+    a_wrong_type_beside_a_missing_key_reports_the_wrong_type,
+    a_repeated_key_whose_second_copy_is_a_float_reports_rule_four,
+    a_truncated_key_behind_a_non_text_key_reports_malformed_cbor,
+    a_schema_fault_followed_by_trailing_bytes_reports_the_schema_fault,
+    a_non_map_top_level_item_holding_a_malformed_item_reports_malformed_cbor,
+    a_non_text_key_whose_value_is_malformed_reports_malformed_cbor,
+    a_tag_wrapping_an_otherwise_valid_record_map_reports_rule_four,
+    a_field_missing_a_key_beside_a_wrong_typed_field_value_reports_the_wrong_type,
+    a_fault_inside_a_field_outranks_a_later_top_level_wrong_type,
+];
+
+#[test]
+fn every_python_ordering_row_has_its_rust_twin() {
+    ORDER_TWINS.iter().for_each(|twin| twin());
+    assert_eq!(
+        ORDER_TWINS.len(),
+        crate::vault::ordering_case_counts::ordering_case_count("record"),
+        "ordering_case_counts.json's record count is not this module's twin count"
+    );
+}

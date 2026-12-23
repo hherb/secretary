@@ -1,0 +1,9 @@
+{
+  "_comment": "How many two-fault parity-order cases each target has (#705). Conformance Section RTS check 5 requires each Python builder to build exactly this many rows, and each Rust twin site requires its ORDER_TWINS table of twin fns, which its census also runs, to hold exactly this many, so deleting a case on EITHER side reds. Hand-edited, not generated: changing a count means changing both sides.",
+  "counts": {
+    "record": 9,
+    "block_file": 1,
+    "contact_card": 8,
+    "bundle_file": 3
+  }
+}

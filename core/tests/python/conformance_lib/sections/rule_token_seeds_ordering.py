@@ -33,6 +33,13 @@ whose bodies are SHARED: both sides read `core/tests/data/card_order_kat.json`
 `core/src/unlock/bundle_file.rs`'s
 `*_outranks_*` tests for `bundle_file`.
 
+HOW MANY rows each side holds is ONE declaration,
+`core/tests/data/ordering_case_counts.json` (#705): each builder here must
+build exactly its count, and each Rust twin site lists its tests in an
+`ORDER_TWINS` table that must hold exactly its count, so deleting a row on
+EITHER side reds. Before it the count was a constant here alone, and a
+deleted Rust twin left the property half-proven with both sides green.
+
 Each row names the drift it catches. A row naming `None` is a regression pin
 only: its body was measured to report the same token under the pre-#641
 order, because the entry scan meets a truncated key before any key type is
@@ -74,9 +81,6 @@ _U16_LEN = 2
 # Leading id bytes that compare strictly, whatever the rest of the id holds.
 _LOW_LEAD = 0x00
 _HIGH_LEAD = 0xFF
-# How many parity-order cases each builder declares; asserted in
-# `ordering_issues`.
-_ORDERING_CASES = {"record": 9, "block_file": 1, "contact_card": 8, "bundle_file": 3}
 # The committed accepting base the `bundle_file` cases are planted into.
 _BUNDLE_BASE = "golden.bin"
 # §3: magic (u32), then format_version (u16), then file_kind (u16).
@@ -349,30 +353,56 @@ def _card_ordering_cases() -> tuple[_OrderingCase, ...]:
     return tuple(cases)
 
 
+_BUILDERS = (
+    ("record", _record_ordering_cases),
+    ("block_file", _block_file_ordering_cases),
+    ("contact_card", _card_ordering_cases),
+    ("bundle_file", _bundle_file_ordering_cases),
+)
+# The targets check 5 covers; check 0 ties them to `_TARGETS`.
+ORDERING_TARGETS = frozenset(target for target, _ in _BUILDERS)
+
+
+def _ordering_case_counts() -> dict[str, int]:
+    """How many cases each builder must build, read from
+    `ordering_case_counts.json` (#705). That file is also what every Rust
+    twin site asserts its `ORDER_TWINS` table against, so it is the one
+    declaration tying this side's row count to the other side's test count:
+    a case deleted on either side reds."""
+    fixture = fixtures.load_json_fixture(fixtures.ordering_case_counts_path(), "ordering case counts")
+    counts = fixture.get("counts")
+    # `type(n) is int`, not `isinstance`: a JSON `true` must not count as 1.
+    if not isinstance(counts, dict) or any(type(n) is not int for n in counts.values()):
+        raise ValueError("ordering_case_counts.json has no `counts` object of integers")
+    if set(counts) != ORDERING_TARGETS:
+        raise ValueError(
+            f"ordering_case_counts.json counts {sorted(counts)}, the builders are {sorted(ORDERING_TARGETS)}"
+        )
+    return counts
+
+
 def ordering_issues() -> tuple[list[str], str]:
-    builders = (
-        ("record", _record_ordering_cases),
-        ("block_file", _block_file_ordering_cases),
-        ("contact_card", _card_ordering_cases),
-        ("bundle_file", _bundle_file_ordering_cases),
-    )
+    try:
+        counts = _ordering_case_counts()
+    except ValueError as exc:
+        return [f"order: {exc}"], "0"
     issues: list[str] = []
     tallies = []
-    for target, build in builders:
+    for target, build in _BUILDERS:
         try:
             cases = build()
         # ValueError: a card_order_kat.json row that disagrees with
         # `_CARD_ORDER_ROWS`, or is malformed.
         except (OSError, ParseError, ValueError) as exc:
             issues.append(f"{target} order: cannot build the cases: {type(exc).__name__}: {exc}")
-            tallies.append(f"0/{_ORDERING_CASES[target]} {target}")
+            tallies.append(f"0/{counts[target]} {target}")
             continue
-        if len(cases) != _ORDERING_CASES[target]:
+        if len(cases) != counts[target]:
             # An issue, not a raise: a raise here would end this section at
             # `FAIL: ... (raised ...)` and lose every other target's tally
             # (PR #673 review; the run itself goes on since #682).
             issues.append(
-                f"_ORDERING_CASES[{target!r}] is {_ORDERING_CASES[target]}, the table holds {len(cases)}"
+                f"ordering_case_counts.json says {counts[target]} {target} cases, the table holds {len(cases)}"
             )
         failed = 0
         for case in cases:

@@ -87,6 +87,10 @@ def card_order_kat_path() -> Path:
     return test_data_dir() / "card_order_kat.json"
 
 
+def ordering_case_counts_path() -> Path:
+    return test_data_dir() / "ordering_case_counts.json"
+
+
 def manifest_body_seed(name: str) -> Path:
     """One committed `cargo-fuzz` seed from `core/fuzz/seeds/manifest_body/`.
 

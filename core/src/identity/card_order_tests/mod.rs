@@ -324,3 +324,31 @@ fn a_narrow_bignum_created_at_reports_rule_four() {
     ));
     assert!(matches!(decode(&both), Err(CardError::TagRejected)));
 }
+
+/// Every `#[test]` above that twins a Section RTS check 5 `contact_card`
+/// row (#705). [`CASES`] binds the BODIES; this binds the tests that assert
+/// each body's controls, which deleting a test left unbound. Deleting a twin
+/// is a compile error until its row goes too, and then
+/// [`every_python_ordering_row_has_its_rust_twin`] reds against the count
+/// the Python builder is held to. The census also RUNS every twin, so a
+/// removed `#[test]` or an added `#[ignore]` cannot leave one unrun.
+const ORDER_TWINS: &[fn()] = &[
+    a_wrong_type_beside_a_card_version_the_value_check_has_not_run_reports_the_wrong_type,
+    a_wrong_card_version_beside_a_missing_required_key_reports_the_version,
+    a_repeated_key_whose_second_copy_is_wrong_typed_reports_the_wrong_type,
+    a_wrong_typed_field_beside_trailing_bytes_reports_the_wrong_type,
+    an_undefined_created_at_reports_malformed_cbor,
+    an_excessively_deep_created_at_reports_malformed_cbor,
+    a_float_created_at_reports_rule_four,
+    a_narrow_bignum_created_at_reports_rule_four,
+];
+
+#[test]
+fn every_python_ordering_row_has_its_rust_twin() {
+    ORDER_TWINS.iter().for_each(|twin| twin());
+    assert_eq!(
+        ORDER_TWINS.len(),
+        crate::vault::ordering_case_counts::ordering_case_count("contact_card"),
+        "ordering_case_counts.json's contact_card count is not this module's twin count"
+    );
+}
