@@ -137,22 +137,16 @@ end your turn. Touch nothing else — no labels, no issues, no branches.
   review required.`, write outcome `skipped`, stop. A
   `TECHDEBT_FORCE_ISSUE` issue is exempt (operator-chosen =
   operator-vouched).
-- **Provenance gate (before claiming):** `gh issue view <n> --json labels
-  --jq '[.labels[].name]'` must NOT contain `loop:agent-filed`. The author
-  gate above CANNOT catch this case: a worker session runs under the
-  operator's own gh credentials, so an issue a previous worker filed is
-  authored by `hherb` and passes it. Working one would close the loop —
-  agent files, agent works, agent merges, green CI the only gate — so a
-  single misdiagnosis could promote itself into `main` unreviewed. If the
-  label is present: remove whichever eligibility label it carries, add
-  `loop:needs-human`, comment `techdebt-loop: agent-filed — operator
-  sign-off required before automation may work this issue (remove the
-  loop:agent-filed label to sign off).`, write outcome `skipped`, stop.
-  `TECHDEBT_FORCE_ISSUE` is exempt here too: naming the issue explicitly IS
-  the sign-off.
 - Claim it: `gh issue edit <n> --add-label "loop:in-progress" --remove-label "loop:ready"`
   (or `--remove-label "loop:retry"` / `"loop:epic"` as appropriate), then
   comment: `techdebt-loop: cycle started (session <today's date>).`
+
+**Worker-filed issue** (it carries `loop:agent-filed`): a machine wrote it and
+no human may have read it, so treat it as a claim. Confirm the problem in the
+current code before planning. If it is not there, relabel to
+`loop:needs-human` (removing `loop:in-progress`), comment what you checked,
+write outcome `skipped`, stop. A `TECHDEBT_FORCE_ISSUE` issue is checked the
+same way.
 
 **Scope re-check:** read the issue fully. If the fix genuinely needs
 multiple PRs or an architecture decision (new ADR / spec change), do NOT
@@ -243,8 +237,9 @@ re-read the matching memo in `docs/manual/contributors/` first.
   one task per module the diff touches: `:vault-access:test`, or
   `:<module>:testDebugUnitTest` for `:sync-ui`, `:browse-ui`, `:kit` and
   `:app`, plus `:<module>:compileDebugAndroidTestKotlin` when its
-  `src/androidTest/` changed. CI runs only `:vault-access:test`, so every
-  other module is checked here or not at all. SecretaryKit is left to CI.
+  `src/androidTest/` changed. CI's `android host` job runs those host suites
+  too, but it never compiles `src/androidTest/`, so that is checked here or
+  not at all. SecretaryKit is left to CI.
 - A workflow file touched: `actionlint`.
 
 ## Step 6 — pre-PR review
@@ -255,7 +250,7 @@ confirms; re-run the local gate after fixes. A finding genuinely out of scope
 for this issue gets a follow-up GitHub issue instead (CLAUDE.md's "fix it or
 file it") — never drop it silently.
 
-**Every issue YOU file carries `loop:agent-filed`** (see Step 7's rule).
+**Label every issue YOU file** by Step 7's rule.
 
 ## Step 7 — PR + second full review
 
@@ -268,22 +263,25 @@ file it") — never drop it silently.
 3. Every finding: fix it and push, or — only if genuinely out of scope —
    file a follow-up GitHub issue capturing it ("fix it or file it"). Never drop a
    finding silently. Re-run the local gate if code changed.
-4. **Label every issue you file `loop:agent-filed`** — here and at Step 6,
-   without exception:
+4. **Label every issue you file** — here and at Step 6, without exception —
+   with `loop:agent-filed` plus ONE classification:
 
    ```bash
-   gh issue create --label "loop:agent-filed" --title "…" --body "…"
+   gh issue create --label "loop:agent-filed" --label "loop:ready" --title "…" --body "…"
    ```
 
-   You are running under the operator's gh credentials, so the issue you
-   file is authored by `hherb` and would otherwise pass the author gate
-   that exists to keep unvetted work away from an unattended,
-   merge-capable session. Left unlabeled, your own follow-up could be
-   picked up, worked and merged by a later worker with no human ever
-   reading it — a misdiagnosis that promotes itself. The label says only
-   *"a machine wrote this, not the operator"*; the operator signs off by
-   removing it. Do NOT add an eligibility label (`loop:ready` /
-   `loop:epic`) to an issue you file — that is the operator's call.
+   - `loop:ready` when it is bounded (one PR), fixable from the repo alone,
+     and needs no human input. A later worker then picks it up.
+   - `loop:needs-human` when it needs a decision, a product judgment, real
+     hardware or a manual GUI check, or anything else Step 1's scope re-check
+     would refuse. Say in the body what the operator has to decide or do.
+   - `loop:blocked` when it waits on something you can name, and
+     `loop:epic` when it needs several PRs.
+
+   When unsure between ready and needs-human, choose needs-human.
+   `loop:agent-filed` says only *"a machine wrote this, not the operator"*:
+   you run under the operator's gh credentials, so the author field cannot
+   show it. Never remove it.
 
 ## Step 8 — docs, then merge
 
