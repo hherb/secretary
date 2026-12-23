@@ -31,7 +31,8 @@ final class VaultAccessErrorTests: XCTestCase {
         .wrongPasswordOrCorrupt, .wrongMnemonicOrCorrupt, .invalidMnemonic("bad words"),
         .wrongDeviceSecretOrCorrupt, .vaultMismatch, .corruptVault("blk"),
         .blockNotFound("blk"), .recordNotFound("rec"), .invalidArgument("arg"),
-        .folderInvalid("/path"), .vaultChangedOnDisk, .rollbackDetected, .reauthFailed("cancelled"), .other("boom"),
+        .folderInvalid("/path"), .vaultChangedOnDisk, .rollbackDetected, .syncInProgress,
+        .syncFailed("state write"), .reauthFailed("cancelled"), .other("boom"),
     ]
 
     // #454: every case must surface a friendly, non-nil `errorDescription`, so a
@@ -73,7 +74,7 @@ final class VaultAccessErrorTests: XCTestCase {
         let carrying: [VaultAccessError] = [
             .invalidMnemonic(sentinel), .corruptVault(sentinel), .blockNotFound(sentinel),
             .recordNotFound(sentinel), .invalidArgument(sentinel), .folderInvalid(sentinel),
-            .reauthFailed(sentinel), .other(sentinel),
+            .syncFailed(sentinel), .reauthFailed(sentinel), .other(sentinel),
         ]
         for e in carrying {
             let desc = (e as? LocalizedError)?.errorDescription ?? ""
@@ -95,6 +96,19 @@ final class VaultAccessErrorTests: XCTestCase {
     func testRollbackDetectedCopyNamesTheMasterPassword() {
         let desc = VaultAccessError.rollbackDetected.errorDescription ?? ""
         XCTAssertTrue(desc.contains("master password"), desc)
+    }
+
+    // #755: a "Reset and open" refused because a sync holds this vault's lock, or
+    // because the sync record could not be written, must not read as the generic
+    // "try again" — each retry costs a full Argon2id open and ends the same way.
+    // Copy shared verbatim with Android.
+    func testSyncRefusalsHaveTheirOwnCopy() {
+        XCTAssertEqual(
+            VaultAccessError.syncInProgress.errorDescription,
+            "This vault is busy syncing on this device. Wait for the sync to finish, then try again.")
+        XCTAssertEqual(
+            VaultAccessError.syncFailed("x").errorDescription,
+            "Couldn’t save this device’s sync record for this vault, so it wasn’t opened. Check that the device has free storage, then try again.")
     }
 
     // Anti-oracle invariant (crypto-design): the three folded "…OrCorrupt" cases must

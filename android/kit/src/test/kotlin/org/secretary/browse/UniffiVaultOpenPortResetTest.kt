@@ -35,6 +35,18 @@ class UniffiVaultOpenPortResetTest {
     }
 
     @Test
+    fun `a reset refused by a held sync lock surfaces as SyncInProgress, not the generic Failed`() = runTest {
+        // #755: the reset takes the per-vault lockfile, which a running sync holds.
+        val port = UniffiVaultOpenPort(
+            syncStateDir = File("/data/files/sync-state"),
+            resetFn = { _, _, _ -> throw VaultException.SyncInProgress() },
+        )
+        val thrown = runCatching { port.resetSyncStateAndOpenWithPassword("/vault", byteArrayOf(1)) }
+            .exceptionOrNull()
+        assertEquals(VaultBrowseError.SyncInProgress, thrown)
+    }
+
+    @Test
     fun `a port without a sync state dir refuses the reset without calling the binding`() = runTest {
         var called = false
         val port = UniffiVaultOpenPort(resetFn = { _, _, _ -> called = true; error("must not run") })

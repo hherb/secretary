@@ -268,7 +268,8 @@ export function userMessageFor(err: AppError): UserMessage {
     case 'sync_in_progress':
       return {
         title: 'Another sync is in progress',
-        actionHint: 'Wait for it to finish, then try again.'
+        actionHint:
+          'Wait for it to finish, then try again. If a secretary-sync daemon is running for this vault on this computer, it holds the vault for as long as it runs: stop it first.'
       };
     case 'sync_evidence_stale':
       return {

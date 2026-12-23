@@ -47,6 +47,10 @@ internal fun mapVaultBrowseError(e: VaultException): VaultBrowseError = when (e)
     // iOS mapping BlockNotInTrash/BlockPurged -> .blockNotFound). e.detail is a free-text identifier.
     is VaultException.BlockNotInTrash -> VaultBrowseError.BlockNotFound(e.detail)
     is VaultException.BlockPurged -> VaultBrowseError.BlockNotFound(e.detail)
+    // #755: the rollback reset takes the per-vault lockfile and writes the state file, so a held
+    // lock or a failed write must not read as the generic retry. The payload is gated like Failed's.
+    is VaultException.SyncInProgress -> VaultBrowseError.SyncInProgress
+    is VaultException.SyncFailed -> VaultBrowseError.SyncFailed(diagnosticDetail(e))
     else -> VaultBrowseError.Failed(diagnosticDetail(e))
 }
 

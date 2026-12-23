@@ -65,12 +65,14 @@ internal sealed interface Route {
      * non-null = a cloud vault whose credential, once entered here, is applied to THAT vault via the
      * working-copy coordinator. Both cloud paths (open-remembered + just-created) route through here.
      * [rollback] is set when the last open was refused as a rollback (#746); [RollbackRefusal.OfferReset]
-     * shows the reset dialog.
+     * shows the reset dialog. [syncRefusal] is the copy for a cloud open refused by this device's
+     * sync state (#755), shown instead of the cloud path's generic failure toast.
      */
     data class Unlock(
         val cloudTarget: CloudVaultTarget? = null,
         val unsyncedCreateWarning: Boolean = false,
         val rollback: RollbackRefusal? = null,
+        val syncRefusal: String? = null,
     ) : Route
 
     /**
@@ -350,7 +352,8 @@ fun AppRoot() {
                                 if (result is Route.Unlock) {
                                     failedOpenToast(
                                         result.rollback,
-                                        "Couldn't open the cloud vault — check the folder is reachable and the password is correct, then try again.",
+                                        result.syncRefusal
+                                            ?: "Couldn't open the cloud vault — check the folder is reachable and the password is correct, then try again.",
                                     )?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
                                 }
                             }
@@ -396,7 +399,8 @@ fun AppRoot() {
                                     if (result is Route.Unlock) {
                                         failedOpenToast(
                                             result.rollback,
-                                            "Couldn't open the cloud vault — check the folder is reachable, then try again.",
+                                            result.syncRefusal
+                                                ?: "Couldn't open the cloud vault — check the folder is reachable, then try again.",
                                         )?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
                                     }
                                 }
