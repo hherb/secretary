@@ -7,6 +7,7 @@
 //! The message text is unchanged from the loop it came from.
 
 use secretary_core::crypto::secret::SecretBytes;
+use secretary_core::vault::manifest::RuleToken;
 
 use super::python_bridge::PyOutcome;
 use super::rust_decoder::RustRejection;
@@ -38,6 +39,18 @@ fn judge(
     // establishes nothing at all about the input.
     if let PyOutcome::Harness(msg) = python {
         return Judgement::Harness(msg.clone());
+    }
+    // The Rust twin (#701): `internal_error` is this implementation failing
+    // (a `CborEncode` / size-bound fault), not a rule the input broke, so it
+    // is no more a verdict than Python's `status: error` is. Every target's
+    // error type maps those arms to it, so this one check covers them all.
+    if let Err(r) = rust {
+        if r.token == Some(RuleToken::InternalError.as_str()) {
+            return Judgement::Harness(format!(
+                "the Rust side failed internally, so this input has no Rust verdict: {}",
+                r.detail
+            ));
+        }
     }
 
     // An UNCLASSIFIED target used to be a harness failure here (#662 review),
@@ -175,6 +188,27 @@ mod tests {
             judge(UNCOMPARED, &rust_err(None), &python),
             Judgement::Harness("boom".into())
         );
+    }
+
+    /// #701: `InternalError` is Rust failing, not a rule, so it is a harness
+    /// failure however Python answered, matching Python's own `status: error`.
+    /// Before the fix an agreeing pair scored `Agree` and the rest `Disagree`.
+    #[test]
+    fn a_rust_internal_error_is_never_a_verdict() {
+        let internal = rust_err(Some(RuleToken::InternalError.as_str()));
+        for target in [COMPARED, UNCOMPARED, Target::ContactCard] {
+            for python in [
+                py_reject(Some(RuleToken::InternalError.as_str())),
+                py_reject(Some("wrong_type")),
+                py_reject(None),
+                PyOutcome::Accept(b"ab".to_vec()),
+            ] {
+                assert!(
+                    matches!(judge(target, &internal, &python), Judgement::Harness(_)),
+                    "{target}: {python:?}"
+                );
+            }
+        }
     }
 
     #[test]
