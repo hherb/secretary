@@ -248,12 +248,12 @@ impl OpenVaultManifest {
     /// *single-shot* — its `sync_channel(0)` ends drop when the helper is
     /// consumed by `release_worker`, so a second call to an orchestrator
     /// that invokes the hook would panic inside the closure
-    /// (`send`/`recv` on a dropped peer). Tests that need multi-shot semantics must
-    /// either reinstall between calls or build a helper that doesn't
-    /// own one-shot channel ends. A closure panic poisons the
-    /// `mid_call_hook` mutex; both call sites recover via
-    /// `unwrap_or_else(|p| p.into_inner())`, so the prior closure
-    /// remains installed for the next access.
+    /// (`send`/`recv` on a dropped peer). Tests that need multi-shot
+    /// semantics must either reinstall between calls or build a helper
+    /// that doesn't own one-shot channel ends. A closure panic poisons
+    /// the `mid_call_hook` mutex; both call sites recover via
+    /// `unwrap_or_else(|p| p.into_inner())`, so the prior closure remains
+    /// installed for the next access.
     #[doc(hidden)]
     pub fn install_mid_call_hook<F: Fn() + Send + 'static>(&self, f: F) {
         *self.mid_call_hook.lock().unwrap_or_else(|p| p.into_inner()) = Some(Box::new(f));
