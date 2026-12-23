@@ -1,11 +1,10 @@
 //! Integration tests for `secretary_core::vault::save_block` —
 //! Task 12 of PR-B. Each test creates a vault first via the
-//! Task 10/11 fast-KDF helper (replicated locally to keep the
-//! integration tests self-contained), opens it via `open_vault`,
-//! then exercises the `save_block` orchestrator: encrypt block →
+//! shared `fast_vault` builder, opens it via `open_vault`, then
+//! exercises the `save_block` orchestrator: encrypt block →
 //! atomic write → manifest update → re-sign → atomic write.
 //!
-//! The fast-KDF helper bypasses the v1 Argon2id floor enforced by
+//! The fast-KDF builder bypasses the v1 Argon2id floor enforced by
 //! the public `create_vault` entry point so the round-trip cost is
 //! dominated by the hybrid signature primitives, not the KDF.
 

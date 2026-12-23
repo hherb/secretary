@@ -1,8 +1,8 @@
 #![forbid(unsafe_code)]
 
 //! The one fast-KDF vault builder for the `core/tests` integration tests
-//! (#824). It replaced fourteen hand-copied `fast_kdf` / `make_fast_vault`
-//! pairs.
+//! (#824). It replaced a hand-copied `fast_kdf` / `make_fast_vault` pair in
+//! each of thirteen test files.
 //!
 //! `vault::create_vault` enforces the v1 Argon2id floor (64 MiB), which costs
 //! seconds per vault. [`write_fast_vault`] lays out the same four files

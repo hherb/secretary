@@ -1,8 +1,7 @@
 //! Integration tests for `secretary_core::vault::share_block` —
 //! Task 13 of PR-B. Each test creates a vault first via the
-//! Task 10/11 fast-KDF helper (replicated locally to keep the
-//! integration tests self-contained), saves an initial block,
-//! then exercises the `share_block` orchestrator: decrypt → re-wrap
+//! shared `fast_vault` builder, saves an initial block, then
+//! exercises the `share_block` orchestrator: decrypt → re-wrap
 //! for the new recipient set → re-sign block → re-sign manifest →
 //! atomic write block + manifest.
 //!
