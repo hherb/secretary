@@ -237,8 +237,9 @@ re-read the matching memo in `docs/manual/contributors/` first.
   one task per module the diff touches: `:vault-access:test`, or
   `:<module>:testDebugUnitTest` for `:sync-ui`, `:browse-ui`, `:kit` and
   `:app`, plus `:<module>:compileDebugAndroidTestKotlin` when its
-  `src/androidTest/` changed. CI runs only `:vault-access:test`, so every
-  other module is checked here or not at all. SecretaryKit is left to CI.
+  `src/androidTest/` changed. CI's `android host` job runs those host suites
+  too, but it never compiles `src/androidTest/`, so that is checked here or
+  not at all. SecretaryKit is left to CI.
 - A workflow file touched: `actionlint`.
 
 ## Step 6 — pre-PR review

@@ -18,6 +18,7 @@
       "Bash(scripts/techdebt-loop.sh:*)",
       "Bash(scripts/techdebt-gate.sh:*)",
       "Bash(bash scripts/tests/techdebt-loop-test.sh:*)",
+      "Bash(bash scripts/dev/payload_guard_identity.sh:*)",
       "Bash(bash ffi/secretary-ffi-uniffi/tests/swift/run_conformance.sh:*)",
       "Bash(bash ffi/secretary-ffi-uniffi/tests/kotlin/run_conformance.sh:*)"
     ],
