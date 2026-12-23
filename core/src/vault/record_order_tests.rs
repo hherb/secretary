@@ -391,7 +391,8 @@ fn a_fault_inside_a_field_outranks_a_later_top_level_wrong_type() {
 /// Every `#[test]` above that twins a Section RTS check 5 `record` row
 /// (#705). Deleting a twin is a compile error until its row goes too, and
 /// then [`every_python_ordering_row_has_its_rust_twin`] reds against the
-/// count the Python builder is held to.
+/// count the Python builder is held to. The census also RUNS every twin, so
+/// a removed `#[test]` or an added `#[ignore]` cannot leave one unrun.
 const ORDER_TWINS: &[fn()] = &[
     a_wrong_type_beside_a_missing_key_reports_the_wrong_type,
     a_repeated_key_whose_second_copy_is_a_float_reports_rule_four,
@@ -406,6 +407,7 @@ const ORDER_TWINS: &[fn()] = &[
 
 #[test]
 fn every_python_ordering_row_has_its_rust_twin() {
+    ORDER_TWINS.iter().for_each(|twin| twin());
     assert_eq!(
         ORDER_TWINS.len(),
         crate::vault::ordering_case_counts::ordering_case_count("record"),

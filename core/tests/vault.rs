@@ -1161,12 +1161,14 @@ fn a_vector_clock_disordered_before_a_later_repeat_reports_the_disorder() {
 /// Every Section RTS check 5 `block_file` twin in this file (#705).
 /// Deleting one is a compile error until its row goes too, and then
 /// [`every_python_ordering_row_has_its_rust_twin`] reds against the count the
-/// Python builder is held to.
+/// Python builder is held to. The census also RUNS every twin, so a removed
+/// `#[test]` or an added `#[ignore]` cannot leave one unrun.
 const ORDER_TWINS: &[fn()] =
     &[a_vector_clock_disordered_before_a_later_repeat_reports_the_disorder];
 
 #[test]
 fn every_python_ordering_row_has_its_rust_twin() {
+    ORDER_TWINS.iter().for_each(|twin| twin());
     assert_eq!(
         ORDER_TWINS.len(),
         ordering_case_counts::ordering_case_count("block_file"),

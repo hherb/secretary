@@ -330,7 +330,8 @@ fn a_narrow_bignum_created_at_reports_rule_four() {
 /// each body's controls, which deleting a test left unbound. Deleting a twin
 /// is a compile error until its row goes too, and then
 /// [`every_python_ordering_row_has_its_rust_twin`] reds against the count
-/// the Python builder is held to.
+/// the Python builder is held to. The census also RUNS every twin, so a
+/// removed `#[test]` or an added `#[ignore]` cannot leave one unrun.
 const ORDER_TWINS: &[fn()] = &[
     a_wrong_type_beside_a_card_version_the_value_check_has_not_run_reports_the_wrong_type,
     a_wrong_card_version_beside_a_missing_required_key_reports_the_version,
@@ -344,6 +345,7 @@ const ORDER_TWINS: &[fn()] = &[
 
 #[test]
 fn every_python_ordering_row_has_its_rust_twin() {
+    ORDER_TWINS.iter().for_each(|twin| twin());
     assert_eq!(
         ORDER_TWINS.len(),
         crate::vault::ordering_case_counts::ordering_case_count("contact_card"),
