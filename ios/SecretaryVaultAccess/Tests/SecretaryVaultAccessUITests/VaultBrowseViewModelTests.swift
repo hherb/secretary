@@ -19,23 +19,23 @@ final class VaultBrowseViewModelTests: XCTestCase {
         return (session, block, rec)
     }
 
-    func testLoadBlocksThenSelectReadsRecordsWithoutRevealing() throws {
+    func testLoadBlocksThenSelectReadsRecordsWithoutRevealing() async throws {
         var reveals = 0
         let (session, block, _) = makeSession { reveals += 1 }
         let vm = VaultBrowseViewModel(session: session, gate: FakeWriteReauthGate())
-        vm.loadBlocks()
+        await vm.loadBlocks()
         XCTAssertEqual(vm.blocks, [block])
-        vm.selectBlock(block)
+        await vm.selectBlock(block)
         XCTAssertEqual(vm.records?.count, 1)
         XCTAssertEqual(session.readCount, 1)
         XCTAssertEqual(reveals, 0, "reading a block must not reveal any field")
     }
 
-    func testRevealStoresValueThenHideDropsIt() throws {
+    func testRevealStoresValueThenHideDropsIt() async throws {
         var reveals = 0
         let (session, block, rec) = makeSession { reveals += 1 }
         let vm = VaultBrowseViewModel(session: session, gate: FakeWriteReauthGate())
-        vm.loadBlocks(); vm.selectBlock(block)
+        await vm.loadBlocks(); await vm.selectBlock(block)
         let field = try XCTUnwrap(vm.records?.first?.fields.first)
 
         vm.reveal(record: rec, field: field)
@@ -46,22 +46,22 @@ final class VaultBrowseViewModelTests: XCTestCase {
         XCTAssertNil(vm.revealedValue(recordUuidHex: rec.uuidHex, fieldName: "password"))
     }
 
-    func testLockClearsRevealedAndWipesSession() throws {
+    func testLockClearsRevealedAndWipesSession() async throws {
         let (session, block, rec) = makeSession {}
         let vm = VaultBrowseViewModel(session: session, gate: FakeWriteReauthGate())
-        vm.loadBlocks(); vm.selectBlock(block)
+        await vm.loadBlocks(); await vm.selectBlock(block)
         let field = try XCTUnwrap(vm.records?.first?.fields.first)
         vm.reveal(record: rec, field: field)
 
-        vm.lock()
+        await vm.lock().value
         XCTAssertNil(vm.revealedValue(recordUuidHex: rec.uuidHex, fieldName: "password"))
         XCTAssertEqual(session.wipeCount, 1)
     }
 
-    func testHideAllClearsRevealedWithoutWipingSession() throws {
+    func testHideAllClearsRevealedWithoutWipingSession() async throws {
         let (session, block, rec) = makeSession {}
         let vm = VaultBrowseViewModel(session: session, gate: FakeWriteReauthGate())
-        vm.loadBlocks(); vm.selectBlock(block)
+        await vm.loadBlocks(); await vm.selectBlock(block)
         let field = try XCTUnwrap(vm.records?.first?.fields.first)
         vm.reveal(record: rec, field: field)
         XCTAssertNotNil(vm.revealedValue(recordUuidHex: rec.uuidHex, fieldName: "password"))
@@ -72,43 +72,44 @@ final class VaultBrowseViewModelTests: XCTestCase {
         XCTAssertEqual(session.wipeCount, 0, "hideAll must not wipe the session")
     }
 
-    func testSelectUnknownBlockSurfacesTypedError() {
+    func testSelectUnknownBlockSurfacesTypedError() async {
         let session = FakeVaultSession(vaultUuidHex: "ab", blocks: [], recordsByBlock: [:])
         let vm = VaultBrowseViewModel(session: session, gate: FakeWriteReauthGate())
-        vm.selectBlock(BlockSummary(uuid: [0xde], name: "x", createdAtMs: 0, lastModMs: 0))
+        await vm.selectBlock(BlockSummary(uuid: [0xde], name: "x", createdAtMs: 0, lastModMs: 0))
         XCTAssertEqual(vm.error, .blockNotFound("de"))
         XCTAssertNil(vm.records)
     }
 
-    func testHasMoveTargetsFalseWithSingleBlock() {
+    func testHasMoveTargetsFalseWithSingleBlock() async {
         let block = BlockSummary(uuid: [7], name: "Logins", createdAtMs: 1, lastModMs: 2)
         let session = FakeVaultSession(vaultUuidHex: "ab", blocks: [block], recordsByBlock: [:])
         let vm = VaultBrowseViewModel(session: session, gate: FakeWriteReauthGate())
-        vm.loadBlocks()
+        await vm.loadBlocks()
         XCTAssertFalse(vm.hasMoveTargets)
     }
 
-    func testHasMoveTargetsTrueWithTwoBlocks() {
+    func testHasMoveTargetsTrueWithTwoBlocks() async {
         let logins = BlockSummary(uuid: [7], name: "Logins", createdAtMs: 1, lastModMs: 2)
         let cards = BlockSummary(uuid: [8], name: "Cards", createdAtMs: 1, lastModMs: 2)
         let session = FakeVaultSession(vaultUuidHex: "ab", blocks: [logins, cards], recordsByBlock: [:])
         let vm = VaultBrowseViewModel(session: session, gate: FakeWriteReauthGate())
-        vm.loadBlocks()
+        await vm.loadBlocks()
         XCTAssertTrue(vm.hasMoveTargets)
     }
 
     // MARK: - session sync (#101)
 
-    func testReloadFromDiskReloadsBlocks() throws {
+    func testReloadFromDiskReloadsBlocks() async throws {
         var reveals = 0
         let (session, block, _) = makeSession { reveals += 1 }
         let vm = VaultBrowseViewModel(session: session, gate: FakeWriteReauthGate())
-        vm.loadBlocks(); vm.selectBlock(block)
+        await vm.loadBlocks(); await vm.selectBlock(block)
         let merged = BlockSummary(uuid: [8], name: "Merged", createdAtMs: 3, lastModMs: 4)
         session.blocksAfterRefresh = [block, merged]
         let readsBefore = session.readCount
 
-        XCTAssertTrue(vm.reloadFromDisk(stateDir: "/state"))
+        let reloaded = await vm.reloadFromDisk(stateDir: "/state")
+        XCTAssertTrue(reloaded)
 
         XCTAssertEqual(session.refreshCount, 1)
         XCTAssertEqual(session.lastRefreshStateDir, "/state")
@@ -117,14 +118,15 @@ final class VaultBrowseViewModelTests: XCTestCase {
         XCTAssertNil(vm.error)
     }
 
-    func testReloadFromDiskFailureSurfacesErrorAndKeepsBlocks() {
+    func testReloadFromDiskFailureSurfacesErrorAndKeepsBlocks() async {
         let (session, block, _) = makeSession {}
         let vm = VaultBrowseViewModel(session: session, gate: FakeWriteReauthGate())
-        vm.loadBlocks()
+        await vm.loadBlocks()
         session.blocksAfterRefresh = []
         session.failNextRefresh = .corruptVault("rollback")
 
-        XCTAssertFalse(vm.reloadFromDisk(stateDir: "/state"),
+        let reloaded = await vm.reloadFromDisk(stateDir: "/state")
+        XCTAssertFalse(reloaded,
                        "a refused refresh must report failure so a sheet stays open")
 
         XCTAssertEqual(vm.error, .corruptVault("rollback"))
@@ -134,7 +136,7 @@ final class VaultBrowseViewModelTests: XCTestCase {
     func testVaultChangedOnDiskErrorSurfacesOnWrite() async {
         let (session, _, _) = makeSession {}
         let vm = VaultBrowseViewModel(session: session, gate: FakeWriteReauthGate())
-        vm.loadBlocks()
+        await vm.loadBlocks()
         session.failNextWrite = .vaultChangedOnDisk
         vm.startCreateBlock()
 
@@ -147,13 +149,13 @@ final class VaultBrowseViewModelTests: XCTestCase {
     func testReloadFromDiskClearsStaleVaultChangedOnDiskWithNoBlockSelected() async {
         let (session, _, _) = makeSession {}
         let vm = VaultBrowseViewModel(session: session, gate: FakeWriteReauthGate())
-        vm.loadBlocks()
+        await vm.loadBlocks()
         session.failNextWrite = .vaultChangedOnDisk
         vm.startCreateBlock()
         await vm.confirmBlockName("Archive")
         XCTAssertEqual(vm.error, .vaultChangedOnDisk)
 
-        vm.reloadFromDisk(stateDir: "/state")
+        await vm.reloadFromDisk(stateDir: "/state")
 
         XCTAssertNil(vm.error, "a successful reload must drop the refused-write message")
     }
@@ -161,12 +163,12 @@ final class VaultBrowseViewModelTests: XCTestCase {
     func testLoadBlocksDoesNotClearVaultChangedOnDisk() async {
         let (session, _, _) = makeSession {}
         let vm = VaultBrowseViewModel(session: session, gate: FakeWriteReauthGate())
-        vm.loadBlocks()
+        await vm.loadBlocks()
         session.failNextWrite = .vaultChangedOnDisk
         vm.startCreateBlock()
         await vm.confirmBlockName("Archive")
 
-        vm.loadBlocks()
+        await vm.loadBlocks()
 
         XCTAssertEqual(vm.error, .vaultChangedOnDisk,
                        "a plain re-read of the stale handle must keep the warning (M2)")
@@ -175,17 +177,17 @@ final class VaultBrowseViewModelTests: XCTestCase {
     func testSessionRefreshedClearsOnlyVaultChangedOnDisk() async {
         let (session, _, _) = makeSession {}
         let vm = VaultBrowseViewModel(session: session, gate: FakeWriteReauthGate())
-        vm.loadBlocks()
+        await vm.loadBlocks()
         session.failNextWrite = .vaultChangedOnDisk
         vm.startCreateBlock()
         await vm.confirmBlockName("Archive")
-        vm.sessionRefreshed()
+        await vm.sessionRefreshed()
         XCTAssertNil(vm.error)
 
         session.failNextWrite = .corruptVault("x")
         vm.startCreateBlock()
         await vm.confirmBlockName("Archive")
-        vm.sessionRefreshed()
+        await vm.sessionRefreshed()
         XCTAssertEqual(vm.error, .corruptVault("x"), "unrelated errors stay visible")
     }
 }

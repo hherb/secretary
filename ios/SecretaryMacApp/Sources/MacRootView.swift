@@ -55,8 +55,11 @@ struct MacRootView: View {
                     coordinator: makePerVaultDeviceUnlock(vaultPath: scoped.pathData).coordinator,
                     vaultPath: scoped.pathData),
                 onLock: {
-                    browseVM.lock()
-                    scoped.end()
+                    // End the folder scope only once the wipe has run: the wipe
+                    // waits for the session lock, so an in-flight write finishes
+                    // with folder access instead of failing halfway (#736).
+                    let wiping = browseVM.lock()
+                    Task { await wiping.value; scoped.end() }
                     route = .select
                 })
         }

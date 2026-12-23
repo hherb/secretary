@@ -27,6 +27,18 @@ public final class FakeVaultSession: VaultSession, @unchecked Sendable {
     public private(set) var lastRefreshStateDir: String?
     public var blocksAfterRefresh: [BlockSummary]?
     public var failNextRefresh: VaultAccessError?
+    /// Spy (#736): how many session calls ran on the main thread. The real
+    /// session can block behind a sync pass, so a caller on the main actor
+    /// must offload; a test asserts this stays 0.
+    public private(set) var mainThreadCalls = 0
+    /// Test seam (#736): runs at the start of every `readBlock`, before the
+    /// read, on whatever thread the call runs on. Lets a test hold one read
+    /// open while another completes.
+    public var onReadBlock: (@Sendable ([UInt8]) -> Void)?
+    /// Spy (#736): block uuids in the order their reads finished. The real
+    /// session keeps only the LAST block read alive for `reveal`, so the last
+    /// entry must be the block on screen.
+    public private(set) var readOrder: [[UInt8]] = []
 
     public init(vaultUuidHex: String,
                 blocks: [BlockSummary],
@@ -36,10 +48,13 @@ public final class FakeVaultSession: VaultSession, @unchecked Sendable {
         self.recordsByBlock = recordsByBlock
     }
 
-    public func blockSummaries() -> [BlockSummary] { blocks }
+    public func blockSummaries() -> [BlockSummary] { noteThread(); return blocks }
 
     public func readBlock(blockUuid: [UInt8], includeDeleted: Bool) throws -> [RecordView] {
+        noteThread()
+        onReadBlock?(blockUuid)
         readCount += 1
+        readOrder.append(blockUuid)
         lastIncludeDeleted = includeDeleted
         guard let records = recordsByBlock[blockUuid] else {
             throw VaultAccessError.blockNotFound(hex(blockUuid))
@@ -50,6 +65,7 @@ public final class FakeVaultSession: VaultSession, @unchecked Sendable {
 
     @discardableResult
     public func appendRecord(blockUuid: [UInt8], content: RecordContentInput) throws -> [UInt8] {
+        noteThread()
         try requireBlock(blockUuid)
         let uuid = mintUuid()
         recordsByBlock[blockUuid]?.append(recordView(uuid: uuid, content: content, tombstone: false))
@@ -57,16 +73,19 @@ public final class FakeVaultSession: VaultSession, @unchecked Sendable {
     }
 
     public func editRecord(blockUuid: [UInt8], recordUuid: [UInt8], content: RecordContentInput) throws {
+        noteThread()
         let idx = try liveIndex(blockUuid, recordUuid)
         recordsByBlock[blockUuid]?[idx] = recordView(uuid: recordUuid, content: content, tombstone: false)
     }
 
     public func tombstoneRecord(blockUuid: [UInt8], recordUuid: [UInt8]) throws {
+        noteThread()
         let idx = try liveIndex(blockUuid, recordUuid)
         setTombstone(blockUuid, idx, true)
     }
 
     public func resurrectRecord(blockUuid: [UInt8], recordUuid: [UInt8]) throws {
+        noteThread()
         try requireBlock(blockUuid)
         guard let idx = recordsByBlock[blockUuid]?.firstIndex(
             where: { $0.uuid == recordUuid && $0.tombstone }) else {
@@ -112,17 +131,24 @@ public final class FakeVaultSession: VaultSession, @unchecked Sendable {
     }
 
     public func refreshFromDisk(stateDir: String) throws {
+        noteThread()
         refreshCount += 1
         lastRefreshStateDir = stateDir
         if let e = failNextRefresh { failNextRefresh = nil; throw e }
         if let b = blocksAfterRefresh { blocks = b }
     }
 
-    public func wipe() { wipeCount += 1 }
+    public func wipe() { noteThread(); wipeCount += 1 }
 
     // MARK: - helpers
 
+    private func noteThread() {
+        if Thread.isMainThread { mainThreadCalls += 1 }
+    }
+
+    /// The create/rename/move writes all pass through here first.
     private func throwIfInjected() throws {
+        noteThread()
         if let e = failNextWrite { failNextWrite = nil; throw e }
     }
 

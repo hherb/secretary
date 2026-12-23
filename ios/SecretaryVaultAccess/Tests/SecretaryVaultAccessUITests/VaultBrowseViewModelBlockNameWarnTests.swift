@@ -11,47 +11,47 @@ final class VaultBrowseViewModelBlockNameWarnTests: XCTestCase {
     private func block(_ b: UInt8, _ name: String) -> BlockSummary {
         BlockSummary(uuid: Array(repeating: b, count: 16), name: name, createdAtMs: 0, lastModMs: 0)
     }
-    private func makeVM(blocks: [BlockSummary]) -> VaultBrowseViewModel {
+    private func makeVM(blocks: [BlockSummary]) async -> VaultBrowseViewModel {
         let s = FakeVaultSession(vaultUuidHex: "ab", blocks: blocks, recordsByBlock: [:])
         let vm = VaultBrowseViewModel(session: s, gate: FakeWriteReauthGate())
-        vm.loadBlocks()
+        await vm.loadBlocks()
         return vm
     }
 
-    func testCreateModeCollisionWarns() {
-        let vm = makeVM(blocks: [block(0x11, "Work")])
+    func testCreateModeCollisionWarns() async {
+        let vm = await makeVM(blocks: [block(0x11, "Work")])
         vm.startCreateBlock()
         XCTAssertTrue(vm.blockNameCollides("Work"))
     }
 
-    func testCreateModeUniqueDoesNotWarn() {
-        let vm = makeVM(blocks: [block(0x11, "Work")])
+    func testCreateModeUniqueDoesNotWarn() async {
+        let vm = await makeVM(blocks: [block(0x11, "Work")])
         vm.startCreateBlock()
         XCTAssertFalse(vm.blockNameCollides("Finance"))
     }
 
-    func testBlankNeverWarns() {
-        let vm = makeVM(blocks: [block(0x11, "Work")])
+    func testBlankNeverWarns() async {
+        let vm = await makeVM(blocks: [block(0x11, "Work")])
         vm.startCreateBlock()
         XCTAssertFalse(vm.blockNameCollides("   "))
     }
 
-    func testRenameToOwnNameDoesNotWarn() {
+    func testRenameToOwnNameDoesNotWarn() async {
         let work = block(0x11, "Work")
-        let vm = makeVM(blocks: [work, block(0x22, "Personal")])
+        let vm = await makeVM(blocks: [work, block(0x22, "Personal")])
         vm.startRenameBlock(work)
         XCTAssertFalse(vm.blockNameCollides("Work"), "renaming a block to its own name is not a collision")
     }
 
-    func testRenameToOtherExistingNameWarns() {
+    func testRenameToOtherExistingNameWarns() async {
         let work = block(0x11, "Work")
-        let vm = makeVM(blocks: [work, block(0x22, "Personal")])
+        let vm = await makeVM(blocks: [work, block(0x22, "Personal")])
         vm.startRenameBlock(work)
         XCTAssertTrue(vm.blockNameCollides("Personal"))
     }
 
     func testCollidingCreateStillWritesTheDuplicate() async {
-        let vm = makeVM(blocks: [block(0x11, "Work")])
+        let vm = await makeVM(blocks: [block(0x11, "Work")])
         vm.startCreateBlock()
         await vm.confirmBlockName("Work")   // warn-but-allow: the write still happens
         XCTAssertNil(vm.blockNameDialog, "dialog clears on a successful (allowed) duplicate write")
@@ -66,7 +66,7 @@ final class VaultBrowseViewModelBlockNameWarnTests: XCTestCase {
     func testOpeningCreateDialogClearsAStaleError() async {
         let s = FakeVaultSession(vaultUuidHex: "ab", blocks: [block(0x11, "Work")], recordsByBlock: [:])
         let vm = VaultBrowseViewModel(session: s, gate: FakeWriteReauthGate())
-        vm.loadBlocks()
+        await vm.loadBlocks()
         s.failNextWrite = .other("boom")
         vm.startCreateBlock()
         await vm.confirmBlockName("X")            // fails → error set, dialog stays open
@@ -80,7 +80,7 @@ final class VaultBrowseViewModelBlockNameWarnTests: XCTestCase {
         let work = block(0x11, "Work")
         let s = FakeVaultSession(vaultUuidHex: "ab", blocks: [work], recordsByBlock: [:])
         let vm = VaultBrowseViewModel(session: s, gate: FakeWriteReauthGate())
-        vm.loadBlocks()
+        await vm.loadBlocks()
         s.failNextWrite = .other("boom")
         vm.startCreateBlock()
         await vm.confirmBlockName("X")            // fails → error set

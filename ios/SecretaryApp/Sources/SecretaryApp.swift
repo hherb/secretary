@@ -212,8 +212,8 @@ private struct RootView: View {
                         // revocation removes devices/<uuid>.wrap from the security-scoped
                         // vault folder and completes (await) before scoped.end() here.
                         onLock: {
-                            browseModel.lock()
-                            scoped.end()
+                            let wiping = browseModel.lock()
+                            Task { await wiping.value; scoped.end() }
                             route = .select
                         })
                         .onDisappear { monitor.stop() }
@@ -237,8 +237,11 @@ private struct RootView: View {
             switch route {
             case .browse(let browseModel, _, let monitor, let scoped):
                 monitor.stop()
-                browseModel.lock()
-                scoped.end()
+                // End the folder scope only once the wipe has run: the wipe waits
+                // for the session lock, so an in-flight write finishes with folder
+                // access instead of failing halfway (#736).
+                let wiping = browseModel.lock()
+                Task { await wiping.value; scoped.end() }
                 route = .select
             case .unlock(let scoped):
                 scoped.end()
@@ -310,7 +313,7 @@ private struct RootView: View {
         // Strong capture is fine: the browse VM never references the sync VM.
         let (syncVM, monitor) = makeVaultSync(
             session: session, folder: folder, stateDir: stateDir, gate: gate,
-            onVaultChanged: { browseVM.sessionRefreshed() })
+            onVaultChanged: { Task { await browseVM.sessionRefreshed() } })
         // A failed watcher start leaves detection advisory-blind (the badge falls
         // back to manual "Sync now"); not fatal.
         do {

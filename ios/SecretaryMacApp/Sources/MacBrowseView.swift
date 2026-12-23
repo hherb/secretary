@@ -259,7 +259,7 @@ struct MacBrowseView: View {
                 .padding(8)
             }
         }
-        .onAppear { viewModel.loadBlocks() }
+        .task { await viewModel.loadBlocks() }
         .sheet(item: $editSession) { session in
             MacRecordEditView(
                 viewModel: session.editVM,
@@ -268,7 +268,7 @@ struct MacBrowseView: View {
                 onDone: {
                     editSession = nil
                     // Re-read via the VM's own selection (not a screen-cached block).
-                    viewModel.refresh()
+                    Task { await viewModel.refresh() }
                 },
                 onCancel: { editSession = nil }
             )
@@ -343,7 +343,7 @@ struct MacBrowseView: View {
         // restored block missing from the sidebar if the sheet were ever closed
         // another way. loadBlocks() re-reads only `blocks`; it leaves the current
         // selection + records pane untouched.
-        .sheet(item: $trashSheet, onDismiss: { viewModel.loadBlocks() }) { item in
+        .sheet(item: $trashSheet, onDismiss: { Task { await viewModel.loadBlocks() } }) { item in
             MacTrashView(viewModel: item.vm, browseViewModel: viewModel, onDone: { trashSheet = nil })
         }
         // Capture the hosting window's identity (once it is non-nil) so the
@@ -360,7 +360,7 @@ struct MacBrowseView: View {
         .onChange(of: selectedBlockHex) { hex in
             selectedRecordHex = nil
             if let block = viewModel.blocks.first(where: { $0.uuidHex == hex }) {
-                viewModel.selectBlock(block)
+                Task { await viewModel.selectBlock(block) }
             }
         }
         // macOS analogue of the iOS scenePhase privacy behavior: drop revealed

@@ -38,7 +38,7 @@ final class VaultBrowseViewModelBlockCrudTests: XCTestCase {
     func testCreateBlockHappyPathAddsBlockAndClearsDialog() async {
         let (s, _, _) = make()
         let vm = VaultBrowseViewModel(session: s, gate: FakeWriteReauthGate())
-        vm.loadBlocks()
+        await vm.loadBlocks()
         vm.startCreateBlock()
         XCTAssertEqual(vm.blockNameDialog, .create)
         await vm.confirmBlockName("Archive")
@@ -50,7 +50,7 @@ final class VaultBrowseViewModelBlockCrudTests: XCTestCase {
     func testConfirmBlankNameKeepsDialogOpenAndSurfacesInvalidArgument() async {
         let (s, _, _) = make()
         let vm = VaultBrowseViewModel(session: s, gate: FakeWriteReauthGate())
-        vm.loadBlocks()
+        await vm.loadBlocks()
         let before = vm.blocks.count
         vm.startCreateBlock()
         await vm.confirmBlockName("   ")
@@ -63,7 +63,7 @@ final class VaultBrowseViewModelBlockCrudTests: XCTestCase {
         let (s, _, _) = make()
         s.failNextWrite = .other("disk full")
         let vm = VaultBrowseViewModel(session: s, gate: FakeWriteReauthGate())
-        vm.loadBlocks()
+        await vm.loadBlocks()
         vm.startCreateBlock()
         await vm.confirmBlockName("Archive")
         XCTAssertEqual(vm.blockNameDialog, .create, "failed write must keep the dialog open")
@@ -82,7 +82,7 @@ final class VaultBrowseViewModelBlockCrudTests: XCTestCase {
     func testRenameBlockHappyPathRenamesAndClearsDialog() async {
         let (s, block, _) = make()
         let vm = VaultBrowseViewModel(session: s, gate: FakeWriteReauthGate())
-        vm.loadBlocks()
+        await vm.loadBlocks()
         vm.startRenameBlock(block)
         XCTAssertEqual(vm.blockNameDialog, .rename(block: block))
         await vm.confirmBlockName("Renamed")
@@ -94,7 +94,7 @@ final class VaultBrowseViewModelBlockCrudTests: XCTestCase {
     func testRenameBlockWriteFailureKeepsDialogOpen() async {
         let (s, block, _) = make()
         let vm = VaultBrowseViewModel(session: s, gate: FakeWriteReauthGate())
-        vm.loadBlocks()
+        await vm.loadBlocks()
         vm.startRenameBlock(block)
         s.failNextWrite = .other("disk full")
         await vm.confirmBlockName("Renamed")
@@ -105,11 +105,11 @@ final class VaultBrowseViewModelBlockCrudTests: XCTestCase {
     func testMoveRecordHappyPathTombstonesSourceAndClearsPicker() async {
         let (s, src, rec) = make()
         let vm = VaultBrowseViewModel(session: s, gate: FakeWriteReauthGate())
-        vm.loadBlocks()
+        await vm.loadBlocks()
         let targetUuid = try! s.createBlock(blockName: "Target")  // pre-seed a target block
-        vm.loadBlocks()
+        await vm.loadBlocks()
         let target = vm.blocks.first { $0.uuid == targetUuid }!
-        vm.selectBlock(src)
+        await vm.selectBlock(src)
         vm.startMoveRecord(rec)
         XCTAssertEqual(vm.movingRecord?.uuid, rec.uuid)
         await vm.confirmMove(target: target)
@@ -123,7 +123,7 @@ final class VaultBrowseViewModelBlockCrudTests: XCTestCase {
     func testMoveToSameBlockKeepsPickerOpenAndSurfacesInvalidArgument() async {
         let (s, src, rec) = make()
         let vm = VaultBrowseViewModel(session: s, gate: FakeWriteReauthGate())
-        vm.loadBlocks(); vm.selectBlock(src)
+        await vm.loadBlocks(); await vm.selectBlock(src)
         vm.startMoveRecord(rec)
         await vm.confirmMove(target: src)  // same block
         XCTAssertEqual(vm.movingRecord?.uuid, rec.uuid, "same-block move must keep the picker open")
@@ -133,23 +133,23 @@ final class VaultBrowseViewModelBlockCrudTests: XCTestCase {
     func testMoveWriteFailureKeepsPickerOpen() async {
         let (s, src, rec) = make()
         let vm = VaultBrowseViewModel(session: s, gate: FakeWriteReauthGate())
-        vm.loadBlocks()
-        let targetUuid = try! s.createBlock(blockName: "Target"); vm.loadBlocks()
+        await vm.loadBlocks()
+        let targetUuid = try! s.createBlock(blockName: "Target"); await vm.loadBlocks()
         let target = vm.blocks.first { $0.uuid == targetUuid }!
-        vm.selectBlock(src); vm.startMoveRecord(rec)
+        await vm.selectBlock(src); vm.startMoveRecord(rec)
         s.failNextWrite = .other("disk full")
         await vm.confirmMove(target: target)
         XCTAssertEqual(vm.movingRecord?.uuid, rec.uuid)
         XCTAssertEqual(vm.error, .other("disk full"))
     }
 
-    func testLockResetsDialogAndMovingRecord() {
+    func testLockResetsDialogAndMovingRecord() async {
         let (s, src, rec) = make()
         let vm = VaultBrowseViewModel(session: s, gate: FakeWriteReauthGate())
-        vm.loadBlocks(); vm.selectBlock(src)
+        await vm.loadBlocks(); await vm.selectBlock(src)
         vm.startCreateBlock()
         vm.startMoveRecord(rec)
-        vm.lock()
+        await vm.lock().value
         XCTAssertNil(vm.blockNameDialog)
         XCTAssertNil(vm.movingRecord)
     }
@@ -159,7 +159,7 @@ final class VaultBrowseViewModelBlockCrudTests: XCTestCase {
         let gate = FakeWriteReauthGate()
         gate.failNext = .reauthFailed("cancelled")
         let vm = VaultBrowseViewModel(session: s, gate: gate)
-        vm.loadBlocks()
+        await vm.loadBlocks()
         let before = vm.blocks.count
         vm.startCreateBlock()
         await vm.confirmBlockName("New")
@@ -172,13 +172,36 @@ final class VaultBrowseViewModelBlockCrudTests: XCTestCase {
     func testNotEnrolledGateWritesAsBefore() async {
         let s = make().0
         let vm = VaultBrowseViewModel(session: s, gate: FakeWriteReauthGate())   // pass-through
-        vm.loadBlocks()
+        await vm.loadBlocks()
         let before = vm.blocks.count
         vm.startCreateBlock()
         await vm.confirmBlockName("New")
         XCTAssertNil(vm.error)
         XCTAssertEqual(vm.blocks.count, before + 1)
         XCTAssertNil(vm.blockNameDialog)
+    }
+
+    /// #736: the UI stays live during a write, so the user can pick another block
+    /// before it lands. The post-write re-read must follow that selection, not
+    /// re-read the block the write started in.
+    func testDeleteRereadsTheCurrentSelectionNotTheOneItStartedIn() async throws {
+        let (s, logins, rec) = make()
+        let cardsUuid = try s.createBlock(blockName: "Cards")
+        let gate = SuspendingReauthGate()
+        let vm = VaultBrowseViewModel(session: s, gate: gate)
+        await vm.loadBlocks()
+        await vm.selectBlock(logins)
+
+        let deleting = Task { await vm.delete(record: rec) }
+        await gate.waitUntilEntered()
+        let cards = try XCTUnwrap(vm.blocks.first { $0.uuid == cardsUuid })
+        await vm.selectBlock(cards)
+        await gate.resumeAuth()
+        await deleting.value
+
+        XCTAssertNil(vm.error)
+        XCTAssertEqual(s.readOrder.last, cardsUuid, "the re-read must be of the selected block")
+        XCTAssertEqual(vm.visibleRecords.count, 0, "Cards is empty; Logins' records must not show")
     }
 
     /// Regression: a second write action arriving while the biometric gate is suspended
@@ -189,7 +212,7 @@ final class VaultBrowseViewModelBlockCrudTests: XCTestCase {
         let s = make().0
         let gate = SuspendingReauthGate()
         let vm = VaultBrowseViewModel(session: s, gate: gate)
-        vm.loadBlocks()
+        await vm.loadBlocks()
         let blockCountBefore = vm.blocks.count
         vm.startCreateBlock()
 
