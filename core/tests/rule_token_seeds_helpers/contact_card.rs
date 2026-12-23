@@ -35,8 +35,9 @@
 //! already exercise — a competing, order-dependent second verdict crypto-
 //! design §6 does not rank against the walk's. Moved to
 //! `sections/rule_token_seeds_ordering.py`'s `_card_ordering_cases` (Python)
-//! and `core/src/identity/card_order_tests.rs` (Rust twin), following the
-//! shape #641 already used for `record`'s two-fault bodies. `two_byte_simple`
+//! and `core/src/identity/card_order_tests/` (Rust twin), following the
+//! shape #641 already used for `record`'s two-fault bodies. Both read the
+//! same bytes, `core/tests/data/card_order_kat.json` (#702). `two_byte_simple`
 //! and `nested_indefinite_chunk` stay committed: measured directly (both
 //! `ciborium` and `cbor2`), each is malformed at the raw parse layer
 //! regardless of which check runs first, so neither has a competing

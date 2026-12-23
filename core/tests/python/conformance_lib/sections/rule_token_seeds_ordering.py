@@ -3,7 +3,9 @@
 round 1, task 10) once this file's own growth pushed the parent past the
 project's 500-line split threshold.
 
-CHECK 5 IS PARITY, NOT SPEC. Two-fault bodies built here, never committed:
+CHECK 5 IS PARITY, NOT SPEC. Two-fault bodies built here (bar
+`contact_card`'s, read from `card_order_kat.json` since #702), never
+committed as corpus seeds:
 vault-format §6.1 and §6.3 fix no report order for `record`/`block_file`, and
 crypto-design §6 fixes none for `contact_card` either (#618's lesson; #668).
 The `record` rows pin the phase order `py_decode_record` shares with
@@ -24,8 +26,10 @@ a control per fault (bar the truncated-key regression pin; two of those
 controls are bare maps that also lack the required keys, as that module's
 doc says); `core/tests/vault.rs`'s
 `a_vector_clock_disordered_before_a_later_repeat_reports_the_disorder` for
-`block_file`; `core/src/identity/card_order_tests.rs` for `contact_card`,
-the same shape bar its last four rows' single control;
+`block_file`; `core/src/identity/card_order_tests/` for `contact_card`,
+the same shape bar its last four rows' single control, and the one twin
+whose bodies are SHARED: both sides read `core/tests/data/card_order_kat.json`
+(#702);
 `core/src/unlock/bundle_file.rs`'s
 `*_outranks_*` tests for `bundle_file`.
 
@@ -69,13 +73,6 @@ _U16_LEN = 2
 # Leading id bytes that compare strictly, whatever the rest of the id holds.
 _LOW_LEAD = 0x00
 _HIGH_LEAD = 0xFF
-# A non-shortest-form encoding of the integer 5: RFC 8949 requires the
-# immediate one-byte form (`0x05`) whenever the value fits it; this spells
-# the same value with a redundant one-byte-following head instead.
-_NON_SHORTEST_FIVE = bytes([0x18, 0x05])
-# A bignum tag (2) over a definite 1-byte string: within the width `cbor2`
-# (like `ciborium`) folds to a plain integer.
-_BIGNUM_NARROW = bytes([0xC2, 0x41, 0x01])
 # How many parity-order cases each builder declares; asserted in
 # `ordering_issues`.
 _ORDERING_CASES = {"record": 9, "block_file": 1, "contact_card": 8, "bundle_file": 3}
@@ -191,15 +188,47 @@ def _record_ordering_cases() -> tuple[_OrderingCase, ...]:
     )
 
 
+# `(card_order_kat.json label, token the shared order names, the drift it
+# catches)`. Declared here, independently of the fixture's own `rule` column.
+_CARD_ORDER_ROWS = (
+    ("wrong_type_beside_deferred_card_version", "wrong_type",
+     "card_version's value comparison runs once, after the whole entry loop"),
+    ("repeated_key_second_copy_wrong_type", "wrong_type",
+     "the second copy's own value is checked before the duplicate is reported"),
+    ("wrong_type_beside_trailing_bytes", "wrong_type",
+     "trailing bytes are judged only by the final canonical-form re-encode"),
+    ("undefined_created_at", "malformed_cbor",
+     "the well-formedness walk's ban on non-false/true/null simple values runs "
+     "before any per-field type check"),
+    ("deep_created_at", "malformed_cbor",
+     "the well-formedness walk's depth limit runs before any per-field type check"),
+    ("float_created_at", "rule4_tag_or_float",
+     "the well-formedness walk's rule-4 check runs before any per-field type check"),
+    ("narrow_bignum_created_at", "rule4_tag_or_float",
+     "the well-formedness walk's rule-4 check runs before the final canonical-form re-encode"),
+    # #698 review, I7/I2: the order BOTH decoders implement here was pinned
+    # by nothing. Row 1 covers a wrong TYPE beside a deferred `card_version`;
+    # this covers a MISSING KEY beside one, which takes the other branch --
+    # Rust answers `InvalidVersion` because `parse_card_map` requires and
+    # compares `card_version` before `first_missing_key_in_sorted_order` is
+    # ever consulted, and Python defers the comparison to the same post-loop
+    # position ahead of its own missing-key report. Reverse either and the
+    # pair reads `unsupported_version` against `missing_field`, a live
+    # divergence on a strictly compared target (measured both sides).
+    ("bad_card_version_beside_missing_key", "unsupported_version",
+     "card_version's value comparison outranks the missing-key report"),
+)
+
+
 def _card_ordering_cases() -> tuple[_OrderingCase, ...]:
     """`(label, body, token the shared order names, the drift it catches)`.
 
-    Seven two-fault card bodies. The first three (task 10) mirror
+    Eight two-fault card bodies. The first three (task 10) mirror
     `card.rs::from_canonical_cbor`'s own precedence -- the `card_version !=
     1` comparison deferred until after the whole entry loop, a repeated
     key's SECOND copy checked for its own type before the duplicate is
     reported, and trailing bytes judged only by the final canonical-form
-    re-encode, after every entry fault. None is committed: crypto-design §6
+    re-encode, after every entry fault. None is a corpus seed: crypto-design §6
     fixes no report order between them (#618's lesson, restated for the
     card).
 
@@ -225,7 +254,7 @@ def _card_ordering_cases() -> tuple[_OrderingCase, ...]:
     here demonstrates the competing verdict alone, so read the rows as one
     half of a two-sided property. The other half is:
 
-    * the Rust twin, `core/src/identity/card_order_tests.rs`, where every
+    * the Rust twin, `core/src/identity/card_order_tests/`, where every
       `#[test]` asserts its controls AND the two-fault body; and
     * for four of the rows, a committed single-fault seed that IS the
       competing verdict -- `unsupported_version__card_version_two`,
@@ -235,101 +264,42 @@ def _card_ordering_cases() -> tuple[_OrderingCase, ...]:
 
     Naming them makes the linkage checkable; before this the docstring
     claimed a control the file does not contain.
+
+    THE BODIES ARE NOT BUILT HERE (#702). Until #702 this function and the
+    Rust twin each hand-built their own bodies, so the two could drift
+    apart with both green: each side asserted its own verdict on its own
+    bytes. Both now read `core/tests/data/card_order_kat.json`, written by
+    the twin's `CASES` table, whose `every_kat_row_is_the_body_its_builder_builds`
+    binds every row to its builder and to Rust's token. What THIS side adds
+    is an independent declaration, `_CARD_ORDER_ROWS`: the fixture's labels
+    must be exactly its labels, and each row's `rule` its token, so a
+    regenerated fixture cannot quietly become the new contract.
     """
-    import cbor2
-
-    from conformance_lib.canonical import encode_canonical_map_raw
-
-    def field(n: int) -> bytes:
-        return os.urandom(n)
-
-    base = {
-        "card_version": 1,
-        "contact_uuid": field(16),
-        "display_name": "n",
-        "x25519_pk": field(32),
-        "ml_kem_768_pk": field(1184),
-        "ed25519_pk": field(32),
-        "ml_dsa_65_pk": field(1952),
-        "created_at": 0,
-        "self_sig_ed": field(64),
-        "self_sig_pq": field(3309),
-    }
-
-    def canonical(d: dict) -> bytes:
-        return cbor2.dumps(d, canonical=True)
-
-    def with_created_at(value) -> bytes:
-        return canonical({**base, "created_at": value})
-
-    def raw_with_created_at(value_bytes: bytes) -> bytes:
-        """`base`, with `created_at`'s value spliced in as raw bytes --
-        needed whenever the value cannot be spelled as a `cbor2`-encodable
-        Python object (a non-shortest-form integer; `cbor2` always emits
-        shortest form)."""
-        entries = [(k, cbor2.dumps(v, canonical=True)) for k, v in base.items() if k != "created_at"]
-        entries.append(("created_at", value_bytes))
-        return encode_canonical_map_raw(entries)
-
-    def with_created_at_repeated(second_value: bytes) -> bytes:
-        """`base`, canonical, with `created_at`'s entry repeated right after
-        itself -- the only way to plant a repeat, since a Python `dict`
-        cannot hold one. The second copy's VALUE bytes are `second_value`,
-        so callers control whether it is well-typed or not.
-
-        Built through `encode_canonical_map_raw` rather than a private
-        `codec.scanner` byte-span scan (fix round 1, MINOR 4): that
-        function's own sort is a stable Timsort over `(len(key_bytes),
-        key_bytes)`, so the ONLY two entries sharing `created_at`'s key
-        bytes stay adjacent, in the order given, without reading anything
-        internal to another module.
-        """
-        entries = [(k, cbor2.dumps(v, canonical=True)) for k, v in base.items()]
-        entries.append(("created_at", second_value))
-        return encode_canonical_map_raw(entries)
-
-    nested_257 = 0
-    for _ in range(256):
-        nested_257 = [nested_257]
-
-    return (
-        ("a wrong type beside a card_version the §6 value check has not yet run",
-         canonical({**base, "display_name": 5, "card_version": 2}), "wrong_type",
-         "card_version's value comparison runs once, after the whole entry loop"),
-        ("a repeated key whose second copy is wrong-typed",
-         with_created_at_repeated(cbor2.dumps("bad")), "wrong_type",
-         "the second copy's own value is checked before the duplicate is reported"),
-        ("a wrong-typed field beside trailing bytes",
-         canonical({**base, "created_at": "bad"}) + _TRAILING_BYTE, "wrong_type",
-         "trailing bytes are judged only by the final canonical-form re-encode"),
-        ("an undefined created_at",
-         with_created_at(cbor2.undefined), "malformed_cbor",
-         "the well-formedness walk's ban on non-false/true/null simple values runs "
-         "before any per-field type check"),
-        ("an excessively deep created_at",
-         with_created_at(nested_257), "malformed_cbor",
-         "the well-formedness walk's depth limit runs before any per-field type check"),
-        ("a float created_at",
-         with_created_at(0.0), "rule4_tag_or_float",
-         "the well-formedness walk's rule-4 check runs before any per-field type check"),
-        ("a narrow bignum created_at",
-         raw_with_created_at(_BIGNUM_NARROW), "rule4_tag_or_float",
-         "the well-formedness walk's rule-4 check runs before the final canonical-form re-encode"),
-        # #698 review, I7/I2: the order BOTH decoders implement here was
-        # pinned by nothing. Row 1 above covers a wrong TYPE beside a
-        # deferred `card_version`; this covers a MISSING KEY beside one,
-        # which takes the other branch -- Rust answers `InvalidVersion`
-        # because `parse_card_map` requires and compares `card_version`
-        # before `first_missing_key_in_sorted_order` is ever consulted, and
-        # Python defers the comparison to the same post-loop position ahead
-        # of its own missing-key report. Reverse either and the pair reads
-        # `unsupported_version` against `missing_field`, a live divergence
-        # on a strictly compared target (measured both sides).
-        ("a wrong card_version beside a missing required key",
-         canonical({k: v for k, v in base.items() if k != "x25519_pk"} | {"card_version": 2}),
-         "unsupported_version",
-         "card_version's value comparison outranks the missing-key report"),
-    )
+    kat = fixtures.load_json_fixture(fixtures.card_order_kat_path(), "card order KAT")
+    rows = kat.get("rows")
+    if not isinstance(rows, list):
+        raise ValueError("card_order_kat.json has no `rows` list")
+    by_label: dict[str, dict] = {}
+    for row in rows:
+        label = row.get("label") if isinstance(row, dict) else None
+        if not isinstance(label, str) or label in by_label:
+            raise ValueError(f"card_order_kat.json: a row with a missing or repeated label: {label!r}")
+        by_label[label] = row
+    declared = [label for label, _, _ in _CARD_ORDER_ROWS]
+    if sorted(by_label) != sorted(declared):
+        raise ValueError(
+            f"card_order_kat.json's labels {sorted(by_label)} are not _CARD_ORDER_ROWS' {sorted(declared)}"
+        )
+    cases = []
+    for label, want, drift in _CARD_ORDER_ROWS:
+        row = by_label[label]
+        if row.get("rule") != want:
+            raise ValueError(f"card_order_kat.json: {label} says {row.get('rule')!r}, declared {want!r}")
+        body_hex = row.get("body_hex")
+        if not isinstance(body_hex, str):
+            raise ValueError(f"card_order_kat.json: {label} has no string body_hex")
+        cases.append((label, bytes.fromhex(body_hex), want, drift))
+    return tuple(cases)
 
 
 def ordering_issues() -> tuple[list[str], str]:
@@ -344,7 +314,9 @@ def ordering_issues() -> tuple[list[str], str]:
     for target, build in builders:
         try:
             cases = build()
-        except (OSError, ParseError) as exc:
+        # ValueError: a card_order_kat.json row that disagrees with
+        # `_CARD_ORDER_ROWS`, or is malformed.
+        except (OSError, ParseError, ValueError) as exc:
             issues.append(f"{target} order: cannot build the cases: {type(exc).__name__}: {exc}")
             tallies.append(f"0/{_ORDERING_CASES[target]} {target}")
             continue

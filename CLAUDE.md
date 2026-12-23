@@ -1682,7 +1682,8 @@ survived it. Six things:
   bag. All of them live as in-section parity checks (Section RTS check 5,
   **8** `contact_card` cases since #698's review added the
   card_version-vs-missing-key row) with a Rust twin
-  (`core/src/identity/card_order_tests.rs`), never as committed corpus rows — the #618 lesson: a cross-language row must not pin
+  (`core/src/identity/card_order_tests/`; since #702 both read the same
+  bytes, `core/tests/data/card_order_kat.json`), never as committed corpus rows — the #618 lesson: a cross-language row must not pin
   an order `docs/` does not fix, and crypto-design §6 fixes no report order
   for the card the way vault-format §4.2 does for the manifest body. `record`
   needed its Python decoder reordered into `record::decode`'s phase order and a byte-level
