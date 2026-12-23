@@ -124,7 +124,9 @@ trap 'rm -f "$JNA_JAR.tmp" "$JSON_JAR.tmp"' EXIT
 
 if [[ ! -f "$JNA_JAR" ]]; then
     echo "==> fetching jna-${JNA_VERSION}.jar from Maven Central"
-    curl -fsSL "$JNA_URL" -o "$JNA_JAR.tmp"
+    # Maven Central rate-limits CI (429, #877). curl retries that and 5xx, and
+    # honours Retry-After; the time cap stops a long one from stalling the job.
+    curl -fsSL --retry 5 --retry-max-time 120 "$JNA_URL" -o "$JNA_JAR.tmp"
     mv "$JNA_JAR.tmp" "$JNA_JAR"
 fi
 
@@ -155,7 +157,7 @@ verify_sha256 "$JNA_JAR" "$JNA_SHA256" "JNA"
 # --- Step 4: fetch org.json (pinned, integrity-verified) ---
 if [[ ! -f "$JSON_JAR" ]]; then
     echo "==> fetching json-${JSON_VERSION}.jar from Maven Central"
-    curl -fsSL "$JSON_URL" -o "$JSON_JAR.tmp"
+    curl -fsSL --retry 5 --retry-max-time 120 "$JSON_URL" -o "$JSON_JAR.tmp"
     mv "$JSON_JAR.tmp" "$JSON_JAR"
 fi
 verify_sha256 "$JSON_JAR" "$JSON_SHA256" "org.json"
