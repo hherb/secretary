@@ -392,10 +392,11 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
     - Shape (a) on the BRIDGE has THREE production sites, CORRECTED in
       final review from a "two" this branch itself made stale:
       `error/conversions.rs:25` and `:27` (`FfiUnlockError::X { detail } =>
-      FfiVaultError::X { detail }`), plus `error/detail.rs:285`
+      FfiVaultError::X { detail }`), plus `error/detail.rs:343`
       (`VaultError::RepairRejected { detail, .. } => Detail(detail
       .clone())`). That third site is SHIPPED code — `detail.rs`'s
-      `#[cfg(test)]` begins at line 387 — and #500's own fix round
+      `#[cfg(test)]` begins at line 448 (both re-measured at #729, from a
+      stale 285 and 387) — and #500's own fix round
       introduced it, in the commit that REPLACED the `error/vault/mod.rs:
       558` site this paragraph used to name with a `detail::
       repair_rejection(e)` call. The bind moved INTO the sanctioned module;

@@ -111,7 +111,7 @@ impl From<secretary_core::unlock::UnlockError> for FfiUnlockError {
             // is not FFI-surfaced; only the folder-in path is, and that path
             // promotes `WrongDeviceSecretOrCorrupt` / `DeviceUuidMismatch` to
             // typed `FfiVaultError` variants at the FfiVaultError layer before
-            // these arms are ever reached — see `error/vault/mod.rs`. Folding
+            // these arms are ever reached — see `error/vault/from_core.rs`. Folding
             // here remains correct forward-compat coverage for any future
             // surface that bypasses that promotion.
             E::WrongDeviceSecretOrCorrupt

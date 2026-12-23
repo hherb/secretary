@@ -311,8 +311,9 @@ pub(crate) fn counted(context: &'static str, n: usize) -> Detail {
 ///
 /// Taking `reason: String` — which is what this was until the fix round for
 /// #500 — made the provenance a COMMENT. Rule E3's allowlist keys on exact
-/// text per FILE, and `error/vault/mod.rs` is precisely the `From<VaultError>`
-/// match-arm block where a future arm gets added with a conventionally-named
+/// text per FILE, and `error/vault/from_core.rs` (`error/vault/mod.rs` until
+/// #729) is precisely the `From<VaultError>` match-arm block where a future
+/// arm gets added with a conventionally-named
 /// `detail` binding, so a second unreviewed
 /// `Detail::from_core_gated(detail)` in that same file passed the scan
 /// SILENTLY (verified by execution). Taking `&VaultError` and destructuring

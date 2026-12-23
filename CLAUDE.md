@@ -2750,10 +2750,11 @@ claiming more coverage than the code delivers:
   this branch kept re-finding. **Re-censused in #500, and CORRECTED in the
   final whole-branch review:** the pattern-bind form has **three** live
   bridge producers, not the two an intermediate draft claimed —
-  `error/conversions.rs:25` and `:27`, plus `error/detail.rs:285`
+  `error/conversions.rs:25` and `:27`, plus `error/detail.rs:343`
   (`VaultError::RepairRejected { detail, .. } => Detail(detail.clone())`).
   That third site is shipped code (`detail.rs`'s `#[cfg(test)]` starts at
-  line 387) and **this branch created it**: #500 replaced the
+  line 448; both re-measured at #729, from a stale 285 and 387) and **this
+  branch created it**: #500 replaced the
   `error/vault/mod.rs:558` site the list used to name with a
   `detail::repair_rejection(e)` call, and the bind moved *into* that
   constructor rather than disappearing. It is not a leak — it destructures
