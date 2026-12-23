@@ -167,12 +167,12 @@ def row_issues(index: int, row: object) -> list[str]:
     a row missing `manifest_body_hex`, and a row that is a string rather than
     an object each escaped MCK as an uncaught `KeyError`/`TypeError`, i.e. a
     traceback out of `main()` with no `FAIL:` line, silently skipping MCC,
-    MUQ, RC, DET and REG.
+    MUQ, RC, DET and REG (before #682 gave `run_sections` its guard).
 
     `label`'s TYPE is checked as well as its presence: a non-string label is
     collected into a set by both sections, so a JSON list reached
     `set(labels)` and raised `TypeError: unhashable type` -- outside
-    `_REJECTION_EXCEPTIONS`, hence straight out of `main()` again.
+    `_REJECTION_EXCEPTIONS`, hence straight out of the section again.
     """
     if not isinstance(row, dict):
         return [f"row {index}: must be a JSON object, got {type(row).__name__}"]

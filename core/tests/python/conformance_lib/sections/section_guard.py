@@ -27,9 +27,12 @@ import contextlib
 import io
 
 
-class _Planted(RuntimeError):
+class _Planted(Exception):
     """The exception the raising fake driver throws; named so the FAIL line
-    can be matched on its class rather than on any message text."""
+    can be matched on its class rather than on any message text. A DIRECT
+    `Exception` subclass on purpose: a guard narrowed to `RuntimeError` (which
+    still catches N4's `RecursionError`) lets it escape and reds this section,
+    where a `RuntimeError` subclass would pass."""
 
 
 def section_section_exception_guard() -> tuple[bool, list[str]]:

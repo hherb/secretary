@@ -142,8 +142,8 @@ def parse_codec_modules() -> tuple[list[tuple[Path, ast.AST]], list[str]]:
 
     Parsed HERE rather than per scan so the two cannot end up reading different
     sets, and so a file that cannot be read or parsed becomes a reported issue
-    rather than a traceback out of `main()` with no `FAIL:` line -- the exit-code
-    contract in `conformance.py` promises one failure line per failed section.
+    rather than a raise that names no file (a bare `raised ...` FAIL line
+    since #682) and ends the section before its other checks run.
     An EMPTY result is visible to the caller for the same reason: a glob that
     matches nothing would let both scans report no violations having read
     nothing at all.

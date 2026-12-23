@@ -186,9 +186,9 @@ def _expected_discriminator(want: RuleNumber | ExceptionKind) -> str:
     Exhaustive by construction: a THIRD kind of expectation raises here
     rather than reaching `want.exc` and dying with an `AttributeError`,
     which is not in `_REJECTION_EXCEPTIONS` and would therefore escape
-    `section_manifest_canonicality_cause` as a traceback out of `main()` --
-    silently skipping MUQ, RC, DET and REG, the last of which is what
-    proves the registry is complete.
+    `section_manifest_canonicality_cause` as a bare
+    `FAIL: ... (raised AttributeError)` (#682; until then it also skipped
+    MUQ, RC, DET and REG) instead of naming the missing kind.
     """
     if isinstance(want, RuleNumber):
         return f"rule {want.rule}"
@@ -205,9 +205,9 @@ _EXPECTED_CAUSED_REJECTS = 25
 _EXPECTED_UNCAUSED_REJECTS = 3
 
 # Every column this section reads. Checked up front so a row-shape defect
-# produces a FAIL line rather than a traceback out of `main()`: MCC runs
-# before MUQ, RC, DET and REG, and an escaping exception silently skips all
-# four -- including REG, which is what proves the registry is complete.
+# produces a FAIL line naming the column rather than a bare
+# `FAIL: ... (raised KeyError)` (#682; until then it also skipped MUQ, RC,
+# DET and REG).
 _REQUIRED_COLUMNS = ("label", "manifest_body_hex", "expect_accept", "expect_cause")
 
 
@@ -310,7 +310,7 @@ def section_manifest_canonicality_cause() -> tuple[bool, list[str]]:
         declared = row["expect_cause"]
         # `declared` indexes `_CAUSE_EXPECTATION` above, so a non-hashable
         # value (a JSON list, say) would raise `TypeError` -- outside
-        # `_REJECTION_EXCEPTIONS`, hence straight out of `main()`.
+        # `_REJECTION_EXCEPTIONS`, hence straight out of the section.
         if not isinstance(declared, (str, type(None))):
             issues.append(
                 f"row {label!r}: expect_cause must be a string or null, got "

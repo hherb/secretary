@@ -642,9 +642,9 @@ def _rejection_issues() -> list[str]:
         try:
             body = case.plant()
         except _BODY_BUILD_ERRORS as exc:
-            # An issue, not a raise: `main()` has no per-section catch, so a
-            # raise here would skip every later section, REG included, with
-            # no `FAIL:` line.
+            # An issue, not a raise: a raise here would end the section at
+            # `FAIL: ... (raised ...)` (#682) and lose every later case's
+            # verdict.
             issues.append(f"{case.label()}: cannot build the body: {type(exc).__name__}: {exc}")
             continue
         verdict = replay_bytes(case.target, body).verdict
@@ -800,7 +800,7 @@ def section_value_type_discipline() -> tuple[bool, list[str]]:
     if len(_CHECKS) != EXPECTED_CHECK_COUNT:
         # Return at once rather than falling through: the PASS lines below
         # index `counts` by label, so a missing row would raise a `KeyError`
-        # out of `main()` with no `FAIL:` line at all (#682's shape).
+        # that names no row (a bare `raised KeyError` FAIL since #682).
         return False, [
             f"  ISSUE: EXPECTED_CHECK_COUNT is {EXPECTED_CHECK_COUNT}, "
             f"_CHECKS holds {len(_CHECKS)}"

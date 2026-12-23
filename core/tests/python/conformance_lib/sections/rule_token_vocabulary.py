@@ -172,7 +172,7 @@ def section_rule_token_vocabulary() -> tuple[bool, list[str]]:
     issues: list[str] = []
 
     # A missing fixture or a moved seed directory is one section's FAIL line,
-    # never a traceback out of `main()` that would skip RC, DET and REG.
+    # never a bare `FAIL: ... (raised ...)` that names neither (#682).
     try:
         vocab = _vocabulary()
         bodies = _corpus_bodies()
