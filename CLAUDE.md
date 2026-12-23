@@ -28,6 +28,13 @@ core/src/vault/manifest/                   — DIRECTORY module (#564), not mani
                                              every term:
                                              `find core/src/vault/manifest -name '*.rs' | wc -l`
 core/tests/          — integration tests; tests/data/ holds KATs and fuzz regressions
+core/tests/fast_vault/mod.rs               — THE fast-KDF test-vault builder (#824): `fast_kdf` /
+                                             `write_fast_vault` / `make_fast_vault`, pulled in with
+                                             `mod fast_vault;`. Never hand-roll another. Its RNG draw
+                                             order decides the bytes `revoke_kat.rs`'s `#[ignore]`d
+                                             generator writes, and no always-on test replays it:
+                                             after touching a draw, re-run that generator and
+                                             require `core/tests/data/revoke_kat/` unchanged.
 core/tests/python/conformance.py           — clean-room verifier ENTRYPOINT (156 lines; the PEP
                                              723 header is the sole dependency declaration).
                                              `conformance.py:NNN` citations predating #593 are

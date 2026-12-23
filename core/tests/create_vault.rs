@@ -10,9 +10,8 @@
 //! Argon2id runs in milliseconds rather than the v1-floor seconds.
 //!
 //! `create_vault` itself enforces the v1 floor; tests that want fast
-//! KDF run against the public function with a tiny ad-hoc helper that
-//! goes through `unlock::create_vault_unchecked` instead. See
-//! `make_fast_vault` below.
+//! KDF use the shared `fast_vault` builder, which goes through
+//! `unlock::create_vault_unchecked` instead.
 
 #![forbid(unsafe_code)]
 
@@ -27,9 +26,7 @@ use secretary_core::crypto::secret::SecretBytes;
 use secretary_core::crypto::sig::MlDsa65Public;
 use secretary_core::identity::card::ContactCard;
 use secretary_core::identity::fingerprint;
-use secretary_core::unlock::{
-    self, bundle_file, create_vault_unchecked, mnemonic::Mnemonic, open_with_password, vault_toml,
-};
+use secretary_core::unlock::{self, bundle_file, open_with_password, vault_toml};
 use secretary_core::vault::{
     create_vault, decode_manifest_file, decrypt_manifest_body, verify_manifest, VaultError,
 };
@@ -38,133 +35,15 @@ use secretary_core::vault::{
 // Fixture helpers
 // ---------------------------------------------------------------------------
 
-/// v1-floor-bypassing Argon2id parameters. The orchestrator under
-/// test (`create_vault`) routes through `unlock::create_vault` which
-/// rejects sub-floor params — see `unlock::UnlockError::WeakKdfParams`.
-/// We confirm that contract in `create_vault_rejects_sub_floor_kdf`,
-/// and use the unchecked path for the round-trip tests via
-/// `make_fast_vault`.
-fn fast_kdf() -> Argon2idParams {
-    Argon2idParams::new(8, 1, 1)
-}
-
-/// Run the orchestrator against an empty tempdir, returning the dir
-/// handle (kept alive so the directory is not dropped) plus the
-/// returned recovery mnemonic. Uses the test-only fast KDF route via
-/// the orchestrator's internal `unlock::create_vault_unchecked`
-/// substitute; we replicate the orchestrator's logic against the
-/// unchecked entry point so that integration tests run in
-/// milliseconds. The bytes-on-disk shape is identical.
-///
-/// Mirrors the four-file write layout of the public `create_vault`
-/// — adapted only on the KDF side.
-fn make_fast_vault(seed: u8, password: &[u8], display_name: &str) -> (tempfile::TempDir, Mnemonic) {
-    use secretary_core::crypto::sig::{MlDsa65Secret, ED25519_SIG_LEN, ML_DSA_65_SIG_LEN};
-    use secretary_core::identity::card::CARD_VERSION_V1;
-    use secretary_core::vault::{
-        encode_manifest_file, sign_manifest, KdfParamsRef, Manifest, ManifestHeader,
-    };
-
-    let dir = tempfile::tempdir().unwrap();
-    let mut rng = ChaCha20Rng::from_seed([seed; 32]);
-    let pw = SecretBytes::new(password.to_vec());
-    let created_at_ms = 1_714_060_800_000u64;
-    let created = create_vault_unchecked(&pw, display_name, created_at_ms, fast_kdf(), &mut rng)
-        .expect("unlock::create_vault_unchecked");
-
-    // Re-parse vault.toml to recover vault_uuid + salt — mirrors
-    // create_vault.
-    let vt = vault_toml::decode(std::str::from_utf8(&created.vault_toml_bytes).unwrap()).unwrap();
-
-    // Owner card.
-    let pq_sk = MlDsa65Secret::from_bytes(created.identity.ml_dsa_65_sk.expose()).unwrap();
-    let mut card = ContactCard {
-        card_version: CARD_VERSION_V1,
-        contact_uuid: created.identity.user_uuid,
-        display_name: created.identity.display_name.clone(),
-        x25519_pk: created.identity.x25519_pk,
-        ml_kem_768_pk: created.identity.ml_kem_768_pk.clone(),
-        ed25519_pk: created.identity.ed25519_pk,
-        ml_dsa_65_pk: created.identity.ml_dsa_65_pk.clone(),
-        created_at_ms: created.identity.created_at_ms,
-        self_sig_ed: [0u8; ED25519_SIG_LEN],
-        self_sig_pq: vec![0u8; ML_DSA_65_SIG_LEN],
-    };
-    card.sign(&created.identity.ed25519_sk, &pq_sk).unwrap();
-    let owner_card_bytes = card.to_canonical_cbor().unwrap();
-    let author_fp = fingerprint::fingerprint(&owner_card_bytes);
-
-    let manifest = Manifest {
-        manifest_version: 1,
-        vault_uuid: vt.vault_uuid,
-        format_version: secretary_core::version::FORMAT_VERSION,
-        suite_id: secretary_core::version::SUITE_ID,
-        owner_user_uuid: created.identity.user_uuid,
-        vector_clock: Vec::new(),
-        blocks: Vec::new(),
-        trash: Vec::new(),
-        kdf_params: KdfParamsRef {
-            memory_kib: vt.kdf.memory_kib,
-            iterations: vt.kdf.iterations,
-            parallelism: vt.kdf.parallelism,
-            salt: vt.kdf.salt,
-        },
-        unknown: std::collections::BTreeMap::new(),
-    };
-    let header = ManifestHeader {
-        vault_uuid: vt.vault_uuid,
-        created_at_ms,
-        last_mod_ms: created_at_ms,
-    };
-    let mut nonce = [0u8; 24];
-    rand_core::RngCore::fill_bytes(&mut rng, &mut nonce);
-
-    let mf = sign_manifest(
-        header,
-        &manifest,
-        &created.identity_block_key,
-        &nonce,
-        author_fp,
-        &created.identity.ed25519_sk,
-        &pq_sk,
-    )
-    .unwrap();
-    let mf_bytes = encode_manifest_file(&mf).unwrap();
-
-    // Disk writes.
-    let owner_uuid_hex = format_uuid_hyphenated(&created.identity.user_uuid);
-    let contacts_dir = dir.path().join("contacts");
-    fs::create_dir_all(&contacts_dir).unwrap();
-    fs::write(dir.path().join("vault.toml"), &created.vault_toml_bytes).unwrap();
-    fs::write(
-        dir.path().join("identity.bundle.enc"),
-        &created.identity_bundle_bytes,
-    )
-    .unwrap();
-    fs::write(
-        contacts_dir.join(format!("{owner_uuid_hex}.card")),
-        &owner_card_bytes,
-    )
-    .unwrap();
-    fs::write(dir.path().join("manifest.cbor.enc"), &mf_bytes).unwrap();
-    (dir, created.recovery_mnemonic)
-}
-
-/// Hyphenated 8-4-4-4-12 lowercase hex of a 16-byte UUID. Mirrors the
-/// orchestrator's internal helper so test paths are computed without
-/// re-importing crate-private code.
-fn format_uuid_hyphenated(uuid: &[u8; 16]) -> String {
-    let mut s = String::with_capacity(36);
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    for (i, b) in uuid.iter().enumerate() {
-        if matches!(i, 4 | 6 | 8 | 10) {
-            s.push('-');
-        }
-        s.push(HEX[(b >> 4) as usize] as char);
-        s.push(HEX[(b & 0x0f) as usize] as char);
-    }
-    s
-}
+// `create_vault` routes through `unlock::create_vault`, which rejects
+// sub-floor KDF params (`unlock::UnlockError::WeakKdfParams`).
+// `create_vault_rejects_sub_floor_kdf` confirms that contract. The
+// round-trip tests use the shared `fast_vault` builder instead: it
+// replicates the orchestrator's four-file layout against
+// `unlock::create_vault_unchecked`, so they run in milliseconds. The
+// bytes-on-disk shape is identical.
+mod fast_vault;
+use fast_vault::{fast_kdf, make_fast_vault};
 
 /// Locate `contacts/<owner-uuid>.card` inside a vault folder by
 /// scanning the directory; the test does not need to know the UUID
@@ -190,7 +69,7 @@ fn find_owner_card(folder: &Path) -> std::path::PathBuf {
 
 #[test]
 fn create_vault_writes_four_canonical_files() {
-    let (dir, _mnemonic) = make_fast_vault(7, b"hunter2", "Alice");
+    let (dir, _mnemonic, _pw) = make_fast_vault(7, b"hunter2", "Alice");
 
     let vault_toml_path = dir.path().join("vault.toml");
     let bundle_path = dir.path().join("identity.bundle.enc");
@@ -214,7 +93,7 @@ fn create_vault_writes_four_canonical_files() {
 
 #[test]
 fn create_vault_files_parse() {
-    let (dir, _) = make_fast_vault(8, b"hunter2", "Alice");
+    let (dir, _mnemonic, _pw) = make_fast_vault(8, b"hunter2", "Alice");
 
     let vt_bytes = fs::read(dir.path().join("vault.toml")).unwrap();
     let bundle_bytes = fs::read(dir.path().join("identity.bundle.enc")).unwrap();
@@ -243,7 +122,7 @@ fn create_vault_files_parse() {
 
 #[test]
 fn create_vault_manifest_signature_verifies() {
-    let (dir, _) = make_fast_vault(9, b"hunter2", "Alice");
+    let (dir, _mnemonic, _pw) = make_fast_vault(9, b"hunter2", "Alice");
 
     let manifest_bytes = fs::read(dir.path().join("manifest.cbor.enc")).unwrap();
     let mf = decode_manifest_file(&manifest_bytes).expect("decode");
@@ -271,7 +150,7 @@ fn create_vault_manifest_signature_verifies() {
 #[test]
 fn create_vault_manifest_decrypts() {
     let pw = b"hunter2";
-    let (dir, _) = make_fast_vault(10, pw, "Alice");
+    let (dir, _mnemonic, _pw) = make_fast_vault(10, pw, "Alice");
 
     let vt_bytes = fs::read(dir.path().join("vault.toml")).unwrap();
     let bundle_bytes = fs::read(dir.path().join("identity.bundle.enc")).unwrap();

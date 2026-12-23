@@ -4,23 +4,22 @@
 use std::path::Path;
 
 use rand_chacha::{rand_core::SeedableRng, ChaCha20Rng};
-use secretary_core::crypto::kdf::Argon2idParams;
 use secretary_core::crypto::secret::SecretBytes;
 use secretary_core::vault::device_slot::{
     add_device_slot, open_identity_with_device_secret, remove_device_slot,
 };
 
-/// v1-floor-bypassing Argon2id parameters. The production `vault::create_vault`
-/// enforces the v1 floor (64 MiB), making tests take minutes. Tests use the
-/// unchecked path so the round-trip stays in milliseconds.
-fn fast_kdf() -> Argon2idParams {
-    Argon2idParams::new(8, 1, 1)
-}
+mod fast_vault;
+use fast_vault::fast_kdf;
 
 /// Create the two vault files needed by the device-slot orchestrators on disk
 /// in a fresh tempdir, using the unchecked (fast-KDF) unlock path. Returns the
 /// tempdir handle and the password. The two on-disk files have the same byte
 /// shape as a production vault; only the KDF strength is below the v1 floor.
+///
+/// Not the shared four-file `fast_vault` builder: the device-slot
+/// orchestrators read only `vault.toml` and `identity.bundle.enc`, and this
+/// keeps the folder free of a manifest and owner card they never touch.
 fn make_vault(seed: u8) -> (tempfile::TempDir, SecretBytes) {
     let dir = tempfile::tempdir().unwrap();
     let password = SecretBytes::new(b"hunter2".to_vec());

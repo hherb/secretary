@@ -12,6 +12,8 @@
 //! AEAD and CBOR properties run at the proptest default. Target: full file
 //! under 30 s on `cargo test --release`.
 
+mod fast_vault;
+
 use proptest::prelude::*;
 use rand_chacha::rand_core::SeedableRng;
 use rand_chacha::ChaCha20Rng;
@@ -328,11 +330,12 @@ mod unlock {
     use proptest::prelude::*;
     use rand_chacha::{rand_core::SeedableRng, ChaCha20Rng};
 
-    use secretary_core::crypto::kdf::Argon2idParams;
     use secretary_core::crypto::secret::SecretBytes;
     use secretary_core::unlock::{
         bundle, bundle_file, create_vault_unchecked, open_with_password, vault_toml,
     };
+
+    use super::fast_vault::fast_kdf;
 
     proptest! {
         /// `from_canonical_cbor(to_canonical_cbor(b)) == b` for any seed.
@@ -441,7 +444,7 @@ mod unlock {
         fn create_then_open_roundtrip_preserves_identity(seed: [u8; 32], pw_seed: [u8; 16]) {
             let mut rng = ChaCha20Rng::from_seed(seed);
             let pw = SecretBytes::new(pw_seed.to_vec());
-            let v = create_vault_unchecked(&pw, "X", 0, Argon2idParams::new(8, 1, 1), &mut rng).unwrap();
+            let v = create_vault_unchecked(&pw, "X", 0, fast_kdf(), &mut rng).unwrap();
             let opened = open_with_password(
                 &v.vault_toml_bytes, &v.identity_bundle_bytes, &pw,
             ).unwrap();

@@ -3,6 +3,7 @@
 //! full create→open round-trip with both unlock paths.
 
 mod common;
+mod fast_vault;
 
 use rand_chacha::{rand_core::SeedableRng, ChaCha20Rng};
 
@@ -12,12 +13,9 @@ use secretary_core::unlock::{
     self, bundle_file, create_vault_unchecked, open_with_password, open_with_recovery, UnlockError,
 };
 
-fn fast_params() -> Argon2idParams {
-    // Below v1 floor — used with create_vault_unchecked to keep integration
-    // tests at ~ms instead of seconds. The safe create_vault entry point
-    // would reject these as UnlockError::WeakKdfParams.
-    Argon2idParams::new(8, 1, 1)
-}
+// Below the v1 floor: `create_vault_unchecked` takes them, the safe
+// `create_vault` would reject them as `UnlockError::WeakKdfParams`.
+use fast_vault::fast_kdf as fast_params;
 
 fn create(seed: u8, pw: &[u8]) -> unlock::CreatedVault {
     let mut rng = ChaCha20Rng::from_seed([seed; 32]);
