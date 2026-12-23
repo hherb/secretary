@@ -454,13 +454,13 @@ MCC docstring line took `manifest_canonicality_cause.py` 491 -> 492) —
 `sections/value_type_discipline.py` 850 -> 450 (out to
 `value_type_cases.py` 241 and `value_type_trash_entry.py` 202) and
 `sections/value_type_structure.py` 550 -> 420 (check 4b out to
-`value_type_dispatch.py` 143). Until #683 that count was two. It was three at the #689
-merge-base, two after #641/#691 shrank `sections/nesting_depth.py` 30 net
-lines (522 -> 492) while deleting the now-callerless
-`reject_excessive_nesting` and its content-blind entry-point machinery, three
-again after #723 grew `codec/manifest_decode.py` 498 -> 501, and two since
-#725 split its shape checks out to `codec/manifest_shape.py` (154), taking it
-501 -> 371 and out of the top six. `nesting_depth.py` and
+`value_type_dispatch.py` 143). That count was three at the #689 merge-base,
+two after #641/#691 shrank `sections/nesting_depth.py` 30 net lines (522 ->
+492) while deleting the now-callerless `reject_excessive_nesting` and its
+content-blind entry-point machinery, three again after #723 grew
+`codec/manifest_decode.py` 498 -> 501, and two from #725 until #683 (#725
+split its shape checks out to `codec/manifest_shape.py` (154), taking it 501
+-> 371 and out of the top six). `nesting_depth.py` and
 `manifest_canonicality_cause.py` are an exact TIE at 492 since #624 (it led
 by one line before; not the five-line gap the paragraph below still
 narrates as current). **This is the THIRD
@@ -547,8 +547,8 @@ to fourth and fifth):
 450 `sections/value_type_discipline.py`, 420 `sections/value_type_structure.py`,
 390 `sections/required_key_determinism.py` — NONE past the 500-line threshold
 since #683 (two before it; `codec/manifest_decode.py` was a third at 501 from
-#723 until #725). The
-concrete effect of #641/#691 on the ranking: `nesting_depth.py` fell out of
+#723 until #725). The concrete effect of #641/#691 on the ranking:
+`nesting_depth.py` fell out of
 the "past the 500-line threshold" set entirely (522 -> 492, now under 500)
 and dropped from second place to a near-tie against
 `manifest_canonicality_cause.py` (492 vs 491, one line apart, where it

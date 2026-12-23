@@ -263,7 +263,7 @@ def _rejection_issues() -> list[str]:
                 )
         elif verdict.get("rule") is not None:
             # A token-less row whose decoder DOES name a rule means the target
-            # has a taxonomy and `TOKEN_COMPARED_TARGETS` above is stale -- how
+            # has a taxonomy and `value_type_cases.TOKEN_COMPARED_TARGETS` is stale -- how
             # the card rows pinned no token from #698 to #700. Derived, not declared.
             issues.append(
                 f"{case.label()}: pins no token, but the decoder names "
