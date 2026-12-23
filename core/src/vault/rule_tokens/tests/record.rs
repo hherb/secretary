@@ -4,10 +4,7 @@ use super::fault;
 use crate::cbor::CborErrorKind;
 use crate::vault::manifest::RuleToken;
 use crate::vault::record::RecordError;
-
-/// `RecordError`'s variant count. A new variant is a compile error in the
-/// exhaustive match below first, and a failure of this count second.
-const RECORD_ERROR_VARIANTS: usize = 14;
+use crate::vault::test_support::exhaustive_variant_count;
 
 fn every_variant_and_its_token() -> Vec<(RecordError, RuleToken)> {
     vec![
@@ -99,10 +96,11 @@ fn every_record_error_variant_carries_its_declared_token() {
         assert_eq!(err.rule_token(), *want, "variant {err:?}");
     }
 
-    // Exhaustive: a fifteenth variant is a COMPILE error here.
-    for (err, _) in &rows {
-        match err {
-            RecordError::CborEncode(_)
+    // Exhaustive: a fifteenth variant is a COMPILE error here, and adding
+    // its pattern raises the count the table must cover (#704).
+    let variants = exhaustive_variant_count!(
+        RecordError;
+        RecordError::CborEncode(_)
             | RecordError::CborDecode(_)
             | RecordError::NotAMap
             | RecordError::NonTextKey
@@ -115,9 +113,8 @@ fn every_record_error_variant_carries_its_declared_token() {
             | RecordError::TagRejected
             | RecordError::NonCanonicalEncoding
             | RecordError::CanonicalSizeBoundExceeded { .. }
-            | RecordError::CanonicalDuplicateKey { .. } => (),
-        }
-    }
+            | RecordError::CanonicalDuplicateKey { .. }
+    );
 
     let distinct: std::collections::HashSet<_> = rows
         .iter()
@@ -125,8 +122,8 @@ fn every_record_error_variant_carries_its_declared_token() {
         .collect();
     assert_eq!(
         distinct.len(),
-        RECORD_ERROR_VARIANTS,
-        "the table covers {} of the {RECORD_ERROR_VARIANTS} RecordError variants",
+        variants,
+        "the table covers {} of the {variants} RecordError variants",
         distinct.len()
     );
 }

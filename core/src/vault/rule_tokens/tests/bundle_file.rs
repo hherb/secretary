@@ -2,10 +2,7 @@
 
 use crate::unlock::bundle_file::BundleFileError;
 use crate::vault::manifest::RuleToken;
-
-/// `BundleFileError`'s variant count. A new variant is a compile error in the
-/// exhaustive match below first, and a failure of this count second.
-const BUNDLE_FILE_ERROR_VARIANTS: usize = 6;
+use crate::vault::test_support::exhaustive_variant_count;
 
 fn every_variant_and_its_token() -> Vec<(BundleFileError, RuleToken)> {
     use RuleToken as T;
@@ -45,17 +42,17 @@ fn every_bundle_file_error_variant_carries_its_declared_token() {
         assert_eq!(err.rule_token(), *want, "variant {err:?}");
     }
 
-    // Exhaustive: a seventh variant is a COMPILE error here.
-    for (err, _) in &rows {
-        match err {
-            BundleFileError::Truncated { .. }
+    // Exhaustive: a seventh variant is a COMPILE error here, and adding its
+    // pattern raises the count the table must cover (#704).
+    let variants = exhaustive_variant_count!(
+        BundleFileError;
+        BundleFileError::Truncated { .. }
             | BundleFileError::TrailingBytes { .. }
             | BundleFileError::BadMagic { .. }
             | BundleFileError::UnsupportedFormatVersion(_)
             | BundleFileError::UnsupportedFileKind(_)
-            | BundleFileError::WrapLengthMismatch { .. } => (),
-        }
-    }
+            | BundleFileError::WrapLengthMismatch { .. }
+    );
 
     let distinct: std::collections::HashSet<_> = rows
         .iter()
@@ -63,8 +60,8 @@ fn every_bundle_file_error_variant_carries_its_declared_token() {
         .collect();
     assert_eq!(
         distinct.len(),
-        BUNDLE_FILE_ERROR_VARIANTS,
-        "the table covers {} of the {BUNDLE_FILE_ERROR_VARIANTS} BundleFileError variants",
+        variants,
+        "the table covers {} of the {variants} BundleFileError variants",
         distinct.len()
     );
 }

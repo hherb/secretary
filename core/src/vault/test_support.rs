@@ -15,3 +15,46 @@ pub(crate) fn cbor_map_bytes_unsorted(entries: &[(Value, Value)]) -> Vec<u8> {
         .expect("ciborium encode of unsorted map");
     buf
 }
+
+/// The number of variants of `$ty`, taken from a pattern list that an
+/// exhaustive `match` over `$ty` must accept: write one pattern per variant,
+/// `|`-separated, as in `exhaustive_variant_count!(E; E::A | E::B(_) | E::C { .. })`.
+///
+/// The match and the count are one declaration (#704). A new variant is a
+/// compile error until its pattern is added, and adding it raises the count,
+/// so a mapping table that leaves the new variant's row out reds its coverage
+/// assertion. With a hand-written count literal, an author who left both the
+/// row and the literal alone passed.
+///
+/// Each pattern is a `pat_param`, so a top-level `A | B` is two patterns and
+/// counts twice. What it cannot see is an entry that covers several variants
+/// in one pattern — `_`, a binding, or a parenthesised `(A | B)`; writing one
+/// is a deliberate evasion, not a slip.
+macro_rules! exhaustive_variant_count {
+    ($ty:ty; $($pat:pat_param)|+ $(,)?) => {{
+        let _exhaustive = |e: &$ty| match e {
+            $($pat => (),)+
+        };
+        [$(stringify!($pat)),+].len()
+    }};
+}
+pub(crate) use exhaustive_variant_count;
+
+#[cfg(test)]
+mod tests {
+    #[allow(dead_code)]
+    enum ThreeShapes {
+        Unit,
+        Tuple(u8),
+        Struct { field: u8 },
+    }
+
+    #[test]
+    fn exhaustive_variant_count_counts_one_per_pattern() {
+        let n = exhaustive_variant_count!(
+            ThreeShapes;
+            ThreeShapes::Unit | ThreeShapes::Tuple(_) | ThreeShapes::Struct { .. }
+        );
+        assert_eq!(n, 3);
+    }
+}

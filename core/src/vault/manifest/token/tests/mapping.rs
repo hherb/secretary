@@ -133,12 +133,14 @@ fn a_real_rejection_carries_the_expected_token() {
 ///
 /// # LIMITS
 ///
-/// The exhaustive `match` in [`every_variant_carries_its_token`] means a
-/// thirty-sixth variant fails to COMPILE here, so it cannot be added without a
+/// The exhaustive pattern list in [`every_variant_carries_its_token`] means a
+/// thirty-sixth variant fails to COMPILE there, so it cannot be added without a
 /// decision. It does NOT force that variant into this table: an author who
-/// adds the arm and leaves the row out compiles clean, and only the row-count
-/// assertion — a literal, which they would then have to change — catches it.
-/// Say the weaker thing, as [`RuleToken::ALL`]'s own doc does about the same
+/// adds the pattern and leaves the row out compiles clean. Since #704 the
+/// pattern list is also the count the coverage assertion uses, so that table
+/// then fails the test rather than passing. Until then the count was a
+/// literal, and an author who left both the row and the literal alone passed.
+/// Say the weaker thing, as [`RuleToken::ALL`]'s own doc does about a similar
 /// residual.
 fn every_variant_and_its_token() -> Vec<(ManifestError, RuleToken)> {
     use crate::cbor::{CborErrorKind, CborFault};
@@ -375,9 +377,9 @@ fn every_variant_carries_its_token() {
     // Exhaustive over `ManifestError`: a thirty-sixth variant is a COMPILE
     // error here, so it cannot be introduced without someone looking at this
     // table. See this module's LIMITS note for what that does NOT force.
-    for (err, _) in &rows {
-        match err {
-            ManifestError::CborEncode(_)
+    let variants = crate::vault::test_support::exhaustive_variant_count!(
+        ManifestError;
+        ManifestError::CborEncode(_)
             | ManifestError::CborDecode(_)
             | ManifestError::NotAMap
             | ManifestError::NonTextKey
@@ -411,9 +413,8 @@ fn every_variant_carries_its_token() {
             | ManifestError::SigPqWrongLength { .. }
             | ManifestError::Ed25519SignatureInvalid
             | ManifestError::MlDsa65SignatureInvalid
-            | ManifestError::SignInternal(_) => (),
-        }
-    }
+            | ManifestError::SignInternal(_)
+    );
 
     // Every variant appears, counted by discriminant so the five `Canonical`
     // rows and the four `NonCanonicalEncoding` rows collapse to one each.
@@ -423,8 +424,8 @@ fn every_variant_carries_its_token() {
         .collect();
     assert_eq!(
         distinct.len(),
-        35,
-        "every_variant_and_its_token covers {} of the 35 ManifestError variants",
+        variants,
+        "every_variant_and_its_token covers {} of the {variants} ManifestError variants",
         distinct.len()
     );
 
