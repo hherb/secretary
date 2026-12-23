@@ -42,7 +42,6 @@ pub(crate) struct OpenVaultManifestInner {
     /// `read_block` (B.4b) does NOT need the IBK directly — it goes
     /// through `core::block::decrypt_block` with the reader's secret
     /// keys from `UnlockedIdentity`.
-    #[allow(dead_code)] // B.4c will use this; intentional now for forward-compat
     pub(super) identity_block_key: Sensitive<[u8; 32]>,
     /// Decrypted manifest body — block list, vault-level vector clock,
     /// kdf_params attestation, owner UUIDs.
@@ -50,7 +49,6 @@ pub(crate) struct OpenVaultManifestInner {
     /// On-disk manifest envelope (header + AEAD nonce + ct/tag + author
     /// fingerprint + §8 hybrid signature). Held for B.4c's `save_block`
     /// to re-sign on update without re-opening.
-    #[allow(dead_code)] // B.4c will use this; intentional now for forward-compat
     pub(super) manifest_file: ManifestFile,
     /// Owner's self-signed contact card, already self-verified during
     /// `core::open_vault`. B.4b reads it via the bridge-internal

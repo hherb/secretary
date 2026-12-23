@@ -442,7 +442,6 @@ impl OpenVaultManifest {
     // typedef just to placate clippy::type_complexity would add ceremony
     // without helping callers. The five fields are documented above.
     #[allow(clippy::type_complexity)]
-    #[allow(dead_code)] // consumed by crate::save::save_block in Task 2
     pub(crate) fn snapshot_for_save_block(
         &self,
     ) -> Option<(

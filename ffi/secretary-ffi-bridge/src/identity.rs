@@ -188,7 +188,6 @@ impl UnlockedIdentity {
     ///
     /// NOT exposed through PyO3 / uniffi — used only by
     /// `crate::save::save_block`.
-    #[allow(dead_code)] // consumed by crate::save::save_block in Task 2
     pub(crate) fn clone_inner_bundle(
         &self,
     ) -> Option<secretary_core::unlock::bundle::IdentityBundle> {
