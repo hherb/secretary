@@ -13,6 +13,7 @@ from pathlib import Path
 
 import pytest
 
+import secretary_ffi_py
 from secretary_ffi_py import (
     VaultSyncDecisionsIncomplete,
     VaultSyncFailed,
@@ -156,8 +157,6 @@ def test_commit_decisions_incomplete_raises(tmp_path: Path) -> None:
 
 def test_session_sync_surface_is_exported() -> None:
     """#101: the stale-write refusal and the three session-sync functions."""
-    import secretary_ffi_py
-
     assert issubclass(secretary_ffi_py.VaultChangedOnDisk, Exception)
     assert secretary_ffi_py.VaultChangedOnDisk is not VaultSyncFailed
     for name in (
@@ -166,3 +165,40 @@ def test_session_sync_surface_is_exported() -> None:
         "refresh_manifest",
     ):
         assert callable(getattr(secretary_ffi_py, name)), name
+
+
+def _save(identity, manifest, block_uuid: bytes, name: str, now_ms: int) -> None:
+    inp = secretary_ffi_py.BlockInput(block_uuid=block_uuid, block_name=name, records=[])
+    secretary_ffi_py.save_block(identity, manifest, inp, DEVICE_UUID, now_ms)
+
+
+@pytest.mark.parametrize("recover", ["refresh_manifest", "sync_vault_with_session"])
+def test_stale_handle_write_raises_changed_on_disk_until_refreshed(
+    tmp_path: Path, recover: str
+) -> None:
+    """#101/#742: a second handle's write after another handle wrote raises
+    `VaultChangedOnDisk` through pyo3, and adopting the disk lets it write."""
+    state_dir = tmp_path / "state"
+    state_dir.mkdir()
+    vault = _fresh_writable_vault(tmp_path)
+    a = secretary_ffi_py.open_vault_with_password(str(vault), VAULT_001_PASSWORD)
+    b = secretary_ffi_py.open_vault_with_password(str(vault), VAULT_001_PASSWORD)
+    with a as va, b as vb:
+        with va.identity as ia, va.manifest as ma, vb.identity as ib, vb.manifest as mb:
+            _save(ia, ma, bytes([0xA1] * 16), "from-a", NOW_MS)
+            with pytest.raises(secretary_ffi_py.VaultChangedOnDisk):
+                _save(ib, mb, bytes([0xB2] * 16), "from-b", NOW_MS + 1)
+
+            if recover == "refresh_manifest":
+                secretary_ffi_py.refresh_manifest(str(state_dir), ib, mb)
+            else:
+                secretary_ffi_py.sync_vault_with_session(
+                    str(state_dir), ib, mb, DEVICE_UUID, NOW_MS + 2
+                )
+            _save(ib, mb, bytes([0xB2] * 16), "from-b", NOW_MS + 3)
+
+            # Now handle A is the stale one: B's write reverted nothing of A's.
+            with pytest.raises(secretary_ffi_py.VaultChangedOnDisk):
+                _save(ia, ma, bytes([0xA1] * 16), "from-a-again", NOW_MS + 4)
+            names = {s.block_name for s in mb.block_summaries()}
+            assert {"from-a", "from-b"} <= names
