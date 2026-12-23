@@ -12,7 +12,7 @@ use std::path::Path;
 use super::block_files::{canonical_block_path, read_block_envelope, read_sibling_envelopes};
 use crate::crypto::sig::{Ed25519Public, MlDsa65Public};
 use crate::identity::fingerprint::Fingerprint;
-use crate::sync::bundle::{BlockDivergence, ManifestSnapshot};
+use crate::sync::bundle::{BlockDivergence, ManifestSnapshot, UnusableFile};
 use crate::sync::trash_collision::{counted_manifests, trash_removes};
 use crate::vault::{Manifest, TrashCollision};
 
@@ -42,8 +42,8 @@ pub(crate) fn blocks_new_to_canonical(
 /// [`blocks_new_to_canonical`]): the authenticated file at its own path is
 /// the canonical envelope, its authenticated siblings the copies. A block
 /// whose own file is unreadable or fails authentication is left out, and
-/// `prepare_merge` then refuses the merge until it arrives. Folder-level I/O
-/// errors propagate.
+/// `prepare_merge` then refuses the merge until it arrives; the file is
+/// recorded in `unusable`. Folder-level I/O errors propagate.
 pub(super) fn ingest_new_blocks(
     folder: &Path,
     new_blocks: BTreeSet<[u8; 16]>,
@@ -51,15 +51,20 @@ pub(super) fn ingest_new_blocks(
     owner_ed25519_pk: &Ed25519Public,
     owner_ml_dsa_65_pk: &MlDsa65Public,
     out: &mut BTreeMap<[u8; 16], BlockDivergence>,
+    unusable: &mut BTreeMap<[u8; 16], UnusableFile>,
 ) -> Result<(), std::io::Error> {
     for block_uuid in new_blocks {
-        let Some(canonical_envelope) = read_block_envelope(
+        let canonical_envelope = match read_block_envelope(
             canonical_block_path(folder, &block_uuid),
             canonical_owner_fp,
             owner_ed25519_pk,
             owner_ml_dsa_65_pk,
-        ) else {
-            continue;
+        ) {
+            Ok(envelope) => envelope,
+            Err(file) => {
+                unusable.entry(block_uuid).or_insert(file);
+                continue;
+            }
         };
         let copy_envelopes = read_sibling_envelopes(
             folder,
@@ -67,6 +72,7 @@ pub(super) fn ingest_new_blocks(
             canonical_owner_fp,
             owner_ed25519_pk,
             owner_ml_dsa_65_pk,
+            unusable,
         )?;
         out.insert(
             block_uuid,
@@ -208,6 +214,34 @@ mod tests {
             snap_from(0x0D, manifest(vec![], vec![trashed(Some([0x22; 32]))])),
         ];
         assert!(new(&manifest(vec![], vec![]), &copies).is_empty());
+    }
+
+    /// A new block whose own file has not arrived is left out, and that file
+    /// recorded (#792).
+    #[test]
+    fn a_new_block_whose_own_file_is_missing_is_recorded() {
+        use crate::sync::bundle::UnusableCause;
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let pq = MlDsa65Public::from_bytes(&[0u8; 1952]).expect("pq pk length");
+        let (mut out, mut unusable) = (BTreeMap::new(), BTreeMap::new());
+        ingest_new_blocks(
+            tmp.path(),
+            [BLOCK].into_iter().collect(),
+            [0; 16],
+            &[0; 32],
+            &pq,
+            &mut out,
+            &mut unusable,
+        )
+        .expect("ingest");
+        assert!(out.is_empty());
+        assert_eq!(
+            unusable.get(&BLOCK),
+            Some(&UnusableFile {
+                path: canonical_block_path(tmp.path(), &BLOCK),
+                cause: UnusableCause::Read(std::io::ErrorKind::NotFound),
+            })
+        );
     }
 
     /// Live beat the trash: carried, even though the canonical manifest

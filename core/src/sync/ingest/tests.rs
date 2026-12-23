@@ -105,6 +105,7 @@ fn compute_diff_plan_empty_bundle_returns_empty_vec() {
         copies: vec![],
         diverging_blocks: BTreeMap::new(),
         trashed_envelopes: BTreeMap::new(),
+        unusable_files: BTreeMap::new(),
     };
     let plan = compute_diff_plan(&bundle);
     assert!(plan.is_empty());
@@ -142,6 +143,7 @@ fn compute_diff_plan_returns_keys_in_ascending_order() {
         copies: vec![],
         diverging_blocks: diverging,
         trashed_envelopes: BTreeMap::new(),
+        unusable_files: BTreeMap::new(),
     };
     let plan = compute_diff_plan(&bundle);
     assert_eq!(plan, vec![[0xAA; 16], [0xBB; 16]]);
@@ -216,7 +218,11 @@ fn authenticate_block_envelope_rejects_garbage_bytes() {
         &ed,
         &pq,
     );
-    assert!(result.is_none(), "garbage bytes must not authenticate");
+    assert_eq!(
+        result,
+        Err(UnusableCause::Undecodable),
+        "garbage bytes must not authenticate"
+    );
 }
 
 #[test]
@@ -229,7 +235,11 @@ fn authenticate_block_envelope_rejects_empty_bytes() {
         &ed,
         &pq,
     );
-    assert!(result.is_none(), "empty bytes must not authenticate");
+    assert_eq!(
+        result,
+        Err(UnusableCause::Undecodable),
+        "empty bytes must not authenticate"
+    );
 }
 
 #[test]
@@ -303,4 +313,49 @@ fn authenticate_rejects_short_bytes_below_header_size() {
         &ibk,
     );
     assert!(result.is_none(), "short bytes must not authenticate");
+}
+
+/// A diverging block the canonical manifest lists, whose own file cannot be
+/// read, is left out of the divergence and its file recorded (#792).
+#[test]
+fn an_unreadable_own_file_of_a_listed_block_is_recorded() {
+    use crate::sync::prepare::parent_block_clock_tests::{block_entry, snapshot};
+    let block = [0xAA; 16];
+    let clock = |device: u8| {
+        vec![VectorClockEntry {
+            device_uuid: [device; 16],
+            counter: 1,
+        }]
+    };
+    let mut canonical = empty_manifest();
+    canonical.vector_clock = clock(0x0B);
+    canonical
+        .blocks
+        .push(block_entry(block, [1; 32], clock(0x0B)));
+    let mut copy = empty_manifest();
+    copy.vector_clock = clock(0x0C);
+    copy.blocks.push(block_entry(block, [2; 32], clock(0x0C)));
+
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let (ed, pq) = dummy_owner_keys();
+    let mut unusable = BTreeMap::new();
+    let got = ingest_block_divergence(
+        tmp.path(),
+        &canonical,
+        &[snapshot(copy)],
+        &BTreeMap::new(),
+        [0u8; 16],
+        &ed,
+        &pq,
+        &mut unusable,
+    )
+    .expect("ingest");
+    assert!(got.is_empty());
+    assert_eq!(
+        unusable.get(&block),
+        Some(&UnusableFile {
+            path: canonical_block_path(tmp.path(), &block),
+            cause: UnusableCause::Read(std::io::ErrorKind::NotFound),
+        })
+    );
 }

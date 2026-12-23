@@ -152,7 +152,7 @@ pub fn prepare_merge(
         &bundle.copies,
         &bundle.trashed_envelopes,
     );
-    completeness::ensure_trash_collisions_are_decided(&trash_outcomes)?;
+    completeness::ensure_trash_collisions_are_decided(&trash_outcomes, &bundle.unusable_files)?;
     completeness::ensure_divergent_blocks_are_planned(bundle, &trash_outcomes, plan)?;
     let keys = derive_block_reader_keys(vault_folder, identity)?;
 
@@ -229,6 +229,7 @@ pub fn prepare_merge(
             trashed.as_ref().map(|(_, clock)| clock.as_slice()),
             &bundle.copies,
             &divergence.copy_envelopes,
+            &bundle.unusable_files,
         )?;
         // Pair each copy envelope with its parent manifest's
         // vector_clock_summary via BLAKE3-256 fingerprint match; positional

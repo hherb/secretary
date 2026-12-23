@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::crypto::hash::hash as blake3_hash;
-use crate::sync::bundle::{BlockEnvelope, ManifestSnapshot, VaultBundle};
+use crate::sync::bundle::{BlockEnvelope, ManifestSnapshot, UnusableFile, VaultBundle};
 use crate::sync::error::SyncError;
 use crate::sync::ingest::{blocks_new_to_canonical, copy_version_is_uncovered};
 use crate::sync::outcome::DiffPlan;
@@ -25,12 +25,13 @@ use crate::vault::{BlockEntry, TrashCollision};
 /// [`SyncError::BlockCopyUnavailable`] for the first undecided collision.
 pub(super) fn ensure_trash_collisions_are_decided(
     collisions: &BTreeMap<[u8; 16], TrashCollision>,
+    unusable: &BTreeMap<[u8; 16], UnusableFile>,
 ) -> Result<(), SyncError> {
     match collisions
         .iter()
         .find(|(_, c)| **c == TrashCollision::TrashedVersionUnavailable)
     {
-        Some((block_uuid, _)) => Err(unavailable(*block_uuid, "its trashed block file")),
+        Some((block_uuid, _)) => Err(unavailable(*block_uuid, "its trashed block file", unusable)),
         None => Ok(()),
     }
 }
@@ -70,21 +71,42 @@ pub(super) fn ensure_divergent_blocks_are_planned(
         .chain(listed)
         .find(|uuid| !plan.diverging_blocks.contains(uuid))
     {
-        Some(block_uuid) => Err(unavailable(block_uuid, "its own block file")),
+        Some(block_uuid) => Err(unavailable(
+            block_uuid,
+            "its own block file",
+            &bundle.unusable_files,
+        )),
         None => Ok(()),
     }
 }
 
 /// The refusal, logged at warn so the stuck block is named somewhere: the
 /// FFI projection carries no payload, and a file that fails authentication
-/// will not clear on retry.
-fn unavailable(block_uuid: [u8; 16], what: &'static str) -> SyncError {
+/// will not clear on retry. The line names the first file ingest found
+/// unusable for the block, and why (#792). That is the first one in read
+/// order, not necessarily the one holding the needed version: a file that
+/// could not be read has no bytes to match against it.
+fn unavailable(
+    block_uuid: [u8; 16],
+    what: &'static str,
+    unusable: &BTreeMap<[u8; 16], UnusableFile>,
+) -> SyncError {
     tracing::warn!(
         block_uuid = %crate::vault::orchestrators::format_uuid_hyphenated(&block_uuid),
         missing = what,
-        "merge refused: a version it must read is unreadable (missing, out of size bounds, or failing authentication)"
+        first_unusable = %first_unusable(unusable.get(&block_uuid)),
+        "merge refused: a version it must read is unavailable"
     );
     SyncError::BlockCopyUnavailable { block_uuid }
+}
+
+/// The warn line's `first_unusable`: the file and why, or, when ingest found
+/// none unusable, that the needed file has not arrived.
+fn first_unusable(file: Option<&UnusableFile>) -> String {
+    file.map_or_else(
+        || "none: the file holding the needed version has not arrived".to_owned(),
+        ToString::to_string,
+    )
 }
 
 /// Check that every version of `block_uuid` a copy manifest claims is
@@ -105,6 +127,7 @@ pub(super) fn ensure_uncovered_copies_are_readable(
     trashed_clock: Option<&[VectorClockEntry]>,
     copies: &[ManifestSnapshot],
     envelopes: &[BlockEnvelope],
+    unusable: &BTreeMap<[u8; 16], UnusableFile>,
 ) -> Result<(), SyncError> {
     let readable: BTreeSet<_> = envelopes
         .iter()
@@ -136,7 +159,11 @@ pub(super) fn ensure_uncovered_copies_are_readable(
     if all_covered {
         Ok(())
     } else {
-        Err(unavailable(*block_uuid, "a conflict copy's block file"))
+        Err(unavailable(
+            *block_uuid,
+            "a conflict copy's block file",
+            unusable,
+        ))
     }
 }
 
@@ -182,6 +209,7 @@ mod tests {
             None,
             copies,
             envelopes,
+            &BTreeMap::new(),
         )
     }
 
@@ -249,6 +277,7 @@ mod tests {
             copies,
             diverging_blocks: BTreeMap::new(),
             trashed_envelopes: BTreeMap::new(),
+            unusable_files: BTreeMap::new(),
         }
     }
 
@@ -324,6 +353,7 @@ mod tests {
             Some(&trashed),
             &copies,
             &[],
+            &BTreeMap::new(),
         );
         assert!(got.is_ok());
     }
@@ -337,11 +367,100 @@ mod tests {
         .into_iter()
         .collect();
         assert!(matches!(
-            ensure_trash_collisions_are_decided(&collisions),
+            ensure_trash_collisions_are_decided(&collisions, &BTreeMap::new()),
             Err(SyncError::BlockCopyUnavailable { block_uuid }) if block_uuid == BLOCK
         ));
         let decided = [(BLOCK, TrashCollision::LiveWins)].into_iter().collect();
-        assert!(ensure_trash_collisions_are_decided(&decided).is_ok());
+        assert!(ensure_trash_collisions_are_decided(&decided, &BTreeMap::new()).is_ok());
+    }
+
+    /// Every `first_unusable` field the warn events inside `f` carry.
+    fn captured_first_unusable(f: impl FnOnce()) -> Vec<String> {
+        use std::sync::{Arc, Mutex};
+        use tracing::field::{Field, Visit};
+        use tracing::span::{Attributes, Id, Record};
+
+        struct Capture(Arc<Mutex<Vec<String>>>);
+        struct Fields<'a>(&'a mut Vec<String>);
+        impl Visit for Fields<'_> {
+            fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
+                if field.name() == "first_unusable" {
+                    self.0.push(format!("{value:?}"));
+                }
+            }
+        }
+        impl tracing::Subscriber for Capture {
+            fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
+                true
+            }
+            fn new_span(&self, _: &Attributes<'_>) -> Id {
+                Id::from_u64(1)
+            }
+            fn record(&self, _: &Id, _: &Record<'_>) {}
+            fn record_follows_from(&self, _: &Id, _: &Id) {}
+            fn event(&self, event: &tracing::Event<'_>) {
+                event.record(&mut Fields(&mut self.0.lock().unwrap()));
+            }
+            fn enter(&self, _: &Id) {}
+            fn exit(&self, _: &Id) {}
+        }
+
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        tracing::subscriber::with_default(Capture(Arc::clone(&seen)), f);
+        let got = seen.lock().unwrap().clone();
+        got
+    }
+
+    /// The refusal's warn line names the refused block's own recorded file,
+    /// not another block's (#792).
+    #[test]
+    fn a_refusal_logs_the_refused_blocks_unusable_file() {
+        let file = |name: &str| UnusableFile {
+            path: PathBuf::from(name),
+            cause: crate::sync::bundle::UnusableCause::BadSignature,
+        };
+        let unusable = [([0x01; 16], file("/other")), (BLOCK, file("/mine"))]
+            .into_iter()
+            .collect();
+        let collisions = [(BLOCK, TrashCollision::TrashedVersionUnavailable)]
+            .into_iter()
+            .collect();
+        let copies = [copy_holding(b"copy", vec![vc(COPY_DEVICE, 1)])];
+        let logged = captured_first_unusable(|| {
+            assert!(ensure_trash_collisions_are_decided(&collisions, &unusable).is_err());
+            let got = ensure_uncovered_copies_are_readable(
+                &BLOCK,
+                &[vc(CANONICAL_DEVICE, 2)],
+                None,
+                &copies,
+                &[],
+                &unusable,
+            );
+            assert!(got.is_err());
+        });
+        let want = "/mine: signature does not verify".to_owned();
+        assert_eq!(logged, vec![want.clone(), want]);
+    }
+
+    /// The warn line names the unusable file and why, not a fixed list of
+    /// possible causes (#792).
+    #[test]
+    fn the_warn_line_names_the_unusable_file() {
+        let file = UnusableFile {
+            path: PathBuf::from("/v/trash/x.cbor.enc.7"),
+            cause: crate::sync::bundle::UnusableCause::Read(std::io::ErrorKind::PermissionDenied),
+        };
+        assert_eq!(
+            first_unusable(Some(&file)),
+            format!(
+                "/v/trash/x.cbor.enc.7: read failed ({})",
+                std::io::ErrorKind::PermissionDenied
+            )
+        );
+        assert_eq!(
+            first_unusable(None),
+            "none: the file holding the needed version has not arrived"
+        );
     }
 
     #[test]
