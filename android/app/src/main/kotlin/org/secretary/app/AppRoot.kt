@@ -91,13 +91,32 @@ internal sealed interface Route {
 }
 
 /**
+ * Where backgrounding (ON_STOP) sends the app. Pure, so the host test pins it: no CI job runs the
+ * instrumented tests. Exhaustive on purpose: a new [Route] must choose here to lock or to stay.
+ */
+internal fun routeAfterStop(current: Route): Route = when (current) {
+    // #843: the wizard survives backgrounding, so a user on the recovery-phrase step can go and
+    // find pen and paper. Routing away would strand the phrase: nothing routes back to it, and
+    // reopening the wizard scrubs it. FLAG_SECURE keeps it out of screenshots and recents.
+    Route.CreateWizard -> current
+    // Re-target the same cloud vault on resume; a demo Browse (cloudTarget null) backs to the demo
+    // unlock. Leaving Browse disposes its composition, which locks the session.
+    is Route.Browse -> Route.Unlock(current.cloudTarget)
+    Route.Selection, is Route.Unlock -> Route.Unlock()
+}
+
+/**
  * Top-level routing for the walking skeleton: Unlock → Browse. On unlock it opens the REAL vault
  * (open_vault_with_password, Argon2id offloaded to IO inside the port), builds a BrowseSession
  * (browse VM + sync VM + monitor), fires a background sync-at-unlock, and routes to the unified
- * BrowseWithSyncScreen. On background (ON_STOP) the app routes back to Unlock; leaving Browse
- * disposes its composition, whose DisposableEffect stops the monitor and calls browse.lock() —
- * the session is wiped, so returning requires the password again (lock-on-background, mirroring
- * iOS). FLAG_SECURE (set on the Activity) blocks screenshot/recents capture.
+ * BrowseWithSyncScreen. On background (ON_STOP) the app routes back to Unlock ([routeAfterStop];
+ * the create wizard alone stays put, #843); leaving Browse disposes its composition, whose
+ * DisposableEffect stops the monitor and calls browse.lock() — the session is wiped, so returning
+ * requires the password again (lock-on-background, mirroring iOS). FLAG_SECURE (set on the
+ * Activity) blocks screenshot/recents capture.
+ *
+ * `route` and `provisioningVm` are `remember`, never `rememberSaveable`: the recovery phrase must
+ * not reach saved instance state, so Activity recreation and process death lose the wizard.
  */
 @Composable
 fun AppRoot() {
@@ -210,11 +229,7 @@ fun AppRoot() {
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_STOP) {
-                // Re-target the same cloud vault on resume; a demo Browse (cloudTarget null) backs to
-                // the demo unlock. Any non-Browse route backgrounds to the demo unlock as before.
-                route = Route.Unlock((route as? Route.Browse)?.cloudTarget)
-            }
+            if (event == Lifecycle.Event.ON_STOP) route = routeAfterStop(route)
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
