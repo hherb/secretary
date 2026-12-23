@@ -108,7 +108,7 @@ impl<T> Once<T> {
     /// a v1-frozen decoder, and no test in the tree caught it: every
     /// duplicate fixture repeats a well-typed pair.
     /// `set_does_not_evaluate_the_value_on_a_repeat` pins it here, and
-    /// `entries::tests::a_duplicate_key_outranks_a_malformed_second_copy`
+    /// `entries::tests::duplicate_keys::a_duplicate_key_outranks_a_malformed_second_copy`
     /// pins it through the real parsers.
     pub(super) fn set<F>(
         &mut self,

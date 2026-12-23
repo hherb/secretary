@@ -439,7 +439,8 @@ mod tests {
 
     /// Maps too small to hold a duplicate are accepted rather than
     /// panicking — `windows(2)` yields nothing below length 2. The mirror
-    /// of `value::tests::maps_too_small_to_hold_a_duplicate_encode`.
+    /// of
+    /// `value::tests::duplicate_keys::maps_too_small_to_hold_a_duplicate_encode`.
     #[test]
     fn maps_too_small_to_hold_a_duplicate_are_accepted() {
         assert!(check_no_duplicate_keys(&[]).is_ok());

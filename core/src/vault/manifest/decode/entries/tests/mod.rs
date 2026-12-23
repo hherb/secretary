@@ -3,7 +3,8 @@
 //! Moved verbatim out of the pre-split `manifest/tests.rs` (#564); shared
 //! fixtures live in [`crate::vault::manifest::test_support`].
 //!
-//! Each test below pins one array parser's duplicate-key rejection.
+//! Each test in the child modules pins one array parser's duplicate-key
+//! rejection.
 //!
 //! **The three duplicate-VALUE tests build their bodies by surgery, not
 //! by the encoder (#600).** They used to hand `encode_manifest` a
