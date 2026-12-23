@@ -294,14 +294,20 @@ def _rejection_issues() -> list[str]:
     return issues
 
 
-def _control_issues() -> list[str]:
+def _control_issues() -> tuple[list[str], int]:
     """Check 2 -- each case's position, restored to its base value, ACCEPTS.
 
     Without this a row proves only that something was rejected, and a decoder
     that rejects the base body satisfies all 16.
+
+    Returns the number of control bodies it actually replayed, which is what
+    `PASS 2` prints. That line used to count distinct positions in the
+    DECLARED case table, so gutting this function left the section's output
+    byte-identical (#687).
     """
     issues: list[str] = []
     seen: set[tuple[str, str]] = set()
+    replayed = 0
     for case in DIVERGENCE_CASES:
         key = (case.target, case.position)
         if key in seen:
@@ -316,13 +322,14 @@ def _control_issues() -> list[str]:
             )
             continue
         verdict = replay_bytes(case.target, body).verdict
+        replayed += 1
         if verdict.get("status") != "accept":
             issues.append(
                 f"{case.target} {case.position}: the CONTROL body (base value restored) "
                 f"must be ACCEPTED, got {verdict.get('status')} "
                 f"({verdict.get('error_class')}: {verdict.get('detail')})"
             )
-    return issues
+    return issues, replayed
 
 
 class _Check(NamedTuple):
@@ -380,7 +387,7 @@ def _optional_key_issues() -> tuple[list[str], int]:
 _CHECKS: tuple[_Check, ...] = (
     _Check("rejection", _uncounted(_rejection_issues)),
     _Check("plant_integrity", _uncounted(_plant_integrity_issues)),
-    _Check("control", _uncounted(_control_issues)),
+    _Check("control", _control_issues, minimum=10),
     _Check("trash_entry", _trash_entry_issues, minimum=3),
     _Check("trash_shareable_tag", _trash_entry_shareable_tag_issues, minimum=1),
     _Check("wire", _wire_issues, minimum=8),
@@ -431,8 +438,7 @@ def section_value_type_discipline() -> tuple[bool, list[str]]:
         f"{len(DIVERGENCE_CASES)} plants are distinct",
         f"PASS 1c: {counts['wire']} wire/ integer position(s) reject a bool "
         f"(wire/vault_toml 6, wire/card 2)",
-        f"PASS 2: {len({(c.target, c.position) for c in DIVERGENCE_CASES})} "
-        f"control bodies accepted (the decoder discriminates)",
+        f"PASS 2: {counts['control']} control bodies accepted (the decoder discriminates)",
         f"PASS 2b: {counts['trash_entry']} codec/trash_entry.py position(s) rejected, "
         f"plus the all-valid control",
         f"PASS 2c: {counts['trash_shareable_tag']} trash_entry shareable-tag body(ies) "
