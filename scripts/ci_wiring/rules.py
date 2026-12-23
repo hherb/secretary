@@ -54,6 +54,9 @@ REQUIRED_STEPS: tuple[RequiredStep, ...] = (
         linux_only=True,
     ),
     RequiredStep(TEST_YML, "clean-room-conformance", "uv run core/tests/python/conformance.py"),
+    # Unqualified `testDebugUnitTest` covers every AGP module's host suite (#862);
+    # `-p` instead of a `working-directory:`, which RUN_OVERRIDE denies.
+    RequiredStep(TEST_YML, "android-host", "android/gradlew -p android :vault-access:test testDebugUnitTest"),
     RequiredStep(TEST_YML, "swift-log-hygiene", "bash ios/scripts/check-public-log-hygiene.sh --self-test"),
     RequiredStep(TEST_YML, "swift-log-hygiene", "bash ios/scripts/check-public-log-hygiene.sh"),
     RequiredStep(TEST_YML, "kotlin-log-hygiene", "bash android/scripts/check-log-hygiene.sh --self-test"),
