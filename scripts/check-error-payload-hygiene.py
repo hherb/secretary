@@ -876,10 +876,11 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
 - `discover_declarations` (`payload_guard/discovery.py`) credits only
   MODULE-SCOPE declarations: anything inside a brace block that is not a
   `mod name { ... }` block is skipped (`non_module_block_spans`,
-  `payload_guard/scopes.py`), which covers a trait's or an `impl`'s ASSOCIATED `type` /
-  `const` (a per-impl binding, e.g. `type Ek = ...;` in a KEM trait impl),
-  and anything local to a `fn` body. `const` discovery additionally skips
-  `#[cfg(test)]`-gated items (`cfg_test_spans`, same module): six of the
+  `payload_guard/scopes.py`), which covers a trait's or an `impl`'s
+  ASSOCIATED `type` / `const` (a per-impl binding, e.g. `type Ek = ...;` in
+  a KEM trait impl), and anything local to a `fn` body. `const` discovery
+  additionally skips `#[cfg(test)]`-gated items (`cfg_test_spans`, also
+  `payload_guard/scopes.py`): six of the
   134 bare const names the round-3 rule harvested tree-wide came from test
   modules, one of them named `SECRET_FIELD_NAME`. (An earlier draft of this
   comment said 136; that measurement was taken with two of the measuring

@@ -45,10 +45,10 @@ CFG_TEST_RE = re.compile(r"#\[cfg(?:_attr)?\s*\([^\]]*\btest\b[^\]]*\)\s*\]")
 #
 # For the three rules that consume these spans as a SKIP LIST
 # (`rules/e2.py`, `rules/e3.py`'s construction sites, `rules/e5.py`, plus
-# `discovery.py`'s `discover_error_struct_declarations`) the polarity INVERTS: dropping
-# an item means NOT SCANNING it. Under `CFG_TEST_RE` three ordinary,
-# compiling, shipped-code spellings therefore silenced a real violation
-# (verified by execution in #496's review):
+# `discovery.py`'s `discover_error_struct_declarations`) the polarity
+# INVERTS: dropping an item means NOT SCANNING it. Under `CFG_TEST_RE` three
+# ordinary, compiling, shipped-code spellings therefore silenced a real
+# violation (verified by execution in #496's review):
 #
 #   #[cfg(not(test))]                    -- the strongest "this is production"
 #                                           marker there is
