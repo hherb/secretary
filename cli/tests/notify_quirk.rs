@@ -47,25 +47,34 @@
 //! the value-add.
 
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use notify::{event::EventKind, Event, RecommendedWatcher, RecursiveMode, Watcher};
 use tempfile::TempDir;
 
-/// Maximum time we wait for `notify` to surface an event. 2 s
-/// comfortably covers macOS FSEvents' typical ~1 s coalescing window
-/// plus inotify queue drains on Linux under CI load. Mirrors the
-/// constant in `cli/src/watcher/notify_driver.rs::tests`.
-const POLL_TIMEOUT: Duration = Duration::from_secs(2);
+/// Maximum time we wait for `notify` to surface the event an assertion
+/// needs. Collection returns as soon as the assertion's predicate holds,
+/// so a passing run costs only the real delivery latency; the generous
+/// budget exists for loaded machines (#616), where 2 s was missed.
+/// Mirrors `TEST_POLL_TIMEOUT` in `cli/src/watcher/notify_driver.rs::tests`.
+const POLL_TIMEOUT: Duration = Duration::from_secs(10);
 
-/// Brief settle window after registering the watcher and before
-/// writing into the watched folder. macOS in particular can race the
-/// watch registration against the first write and miss the initial
-/// event. 100 ms matches the wrapper's tests + the `WATCHER_SETTLE`
-/// constant pattern there.
-const WATCHER_SETTLE: Duration = Duration::from_millis(100);
+/// Overall deadline for [`await_watch_live`]. A watch that has not
+/// reported its sentinel by then is a host delivering no events at all,
+/// which the panic message says, rather than a `notify` quirk regression.
+const READY_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// How long [`await_watch_live`] waits for one sentinel write's event
+/// before writing it again. Re-writing covers a watch that registered
+/// AFTER an earlier write, which then never produces an event.
+const READY_RETRY: Duration = Duration::from_millis(200);
+
+/// Sentinel written by [`await_watch_live`]. Distinct from every trigger
+/// filename, so the assertions (which consider only events naming their
+/// own target) can never be satisfied by a late sentinel event.
+const SENTINEL_FILENAME: &str = "watch-ready.sentinel";
 
 /// Filename used as the synthetic "vault content changed" trigger.
 /// Picked to NOT match any partial-download pattern (`.icloud`,
@@ -86,9 +95,7 @@ const PARTIAL_TRIGGER_FILENAME: &str = "in-progress.tmp";
 /// returned alongside the receiver so the caller can keep it alive
 /// for the lifetime of the assertion — dropping the watcher tears
 /// down the OS subscription.
-fn start_watcher(
-    folder: &std::path::Path,
-) -> (RecommendedWatcher, Receiver<notify::Result<Event>>) {
+fn start_watcher(folder: &Path) -> (RecommendedWatcher, Receiver<notify::Result<Event>>) {
     let (tx, rx) = channel();
     let mut watcher = notify::recommended_watcher(move |res| {
         let _ = tx.send(res);
@@ -100,31 +107,89 @@ fn start_watcher(
     (watcher, rx)
 }
 
-/// Drain the channel for up to [`POLL_TIMEOUT`] and return every
-/// successful `notify::Event` observed. Errors and disconnections are
-/// silently dropped — the assertions check the positive shape, not
-/// the failure modes (which are the wrapper's concern).
+/// Does `event` name a path whose final component is `file_name`?
+/// Compared by file name, not full path: FSEvents reports canonicalised
+/// paths (`/private/var/...`) for a tempdir created under `/var/...`.
+fn names(event: &Event, file_name: &str) -> bool {
+    event
+        .paths
+        .iter()
+        .any(|p| p.file_name().is_some_and(|n| n == file_name))
+}
+
+/// Block until the watch on `folder` is observably live: write
+/// [`SENTINEL_FILENAME`] into it, re-writing every [`READY_RETRY`], until
+/// the watcher reports an event naming the sentinel. This replaces a
+/// fixed settle sleep (#616), which on a loaded machine could end before
+/// FSEvents / inotify had registered the watch, so the test's write
+/// produced no event at all. The precondition is now observed, not
+/// assumed.
+fn await_watch_live(folder: &Path, rx: &Receiver<notify::Result<Event>>) {
+    let sentinel = folder.join(SENTINEL_FILENAME);
+    let deadline = Instant::now() + READY_TIMEOUT;
+    let mut attempt: u32 = 0;
+    while Instant::now() < deadline {
+        attempt += 1;
+        fs::write(&sentinel, attempt.to_le_bytes()).expect("write readiness sentinel");
+        let retry_until = (Instant::now() + READY_RETRY).min(deadline);
+        loop {
+            let remaining = retry_until.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
+                break;
+            }
+            match rx.recv_timeout(remaining) {
+                Ok(Ok(event)) if names(&event, SENTINEL_FILENAME) => return,
+                Ok(_) => {}
+                Err(RecvTimeoutError::Timeout) => break,
+                Err(RecvTimeoutError::Disconnected) => {
+                    panic!("notify channel disconnected before the watch became live")
+                }
+            }
+        }
+    }
+    panic!(
+        "watch never became live: no event named the readiness sentinel after \
+         {attempt} writes in {READY_TIMEOUT:?}. The host is delivering no \
+         filesystem events here (see #616); this is not a notify quirk regression"
+    );
+}
+
+/// Collect every successful `notify::Event` naming `target` (see
+/// [`names`]) until `done` holds over the events collected so far, or
+/// [`POLL_TIMEOUT`] passes. Events for other paths — the readiness
+/// sentinel, the tempdir itself — are dropped, so they cannot satisfy an
+/// assertion meant for the target's write. A `notify` error is skipped
+/// and a disconnect ends collection: the assertions check the positive
+/// shape, not the failure modes (which are the wrapper's concern).
 ///
-/// We drain rather than `recv_timeout` once because real `notify`
-/// backends emit multiple events per write (e.g. Linux inotify: a
-/// `Create` then a `Modify`); the per-platform assertion below only
-/// needs one of them, but the drain shape helps if a future debug
-/// build wants to inspect the full sequence.
-fn collect_events(rx: &Receiver<notify::Result<Event>>, budget: Duration) -> Vec<Event> {
+/// We collect a sequence rather than one event because real `notify`
+/// backends emit several per write (e.g. Linux inotify: a `Create` then
+/// a `Modify`), and the first need not be the one the predicate wants.
+fn collect_target_events(
+    rx: &Receiver<notify::Result<Event>>,
+    target: &str,
+    done: impl Fn(&[Event]) -> bool,
+) -> Vec<Event> {
     let mut events = Vec::new();
-    let deadline = std::time::Instant::now() + budget;
-    loop {
-        let remaining = deadline.saturating_duration_since(std::time::Instant::now());
+    let deadline = Instant::now() + POLL_TIMEOUT;
+    while !done(&events) {
+        let remaining = deadline.saturating_duration_since(Instant::now());
         if remaining.is_zero() {
             break;
         }
         match rx.recv_timeout(remaining) {
-            Ok(Ok(event)) => events.push(event),
-            Ok(Err(_)) => continue,
+            Ok(Ok(event)) if names(&event, target) => events.push(event),
+            Ok(_) => {}
             Err(RecvTimeoutError::Timeout) | Err(RecvTimeoutError::Disconnected) => break,
         }
     }
     events
+}
+
+/// `EventKind::Create` or `EventKind::Modify` — the two kinds both
+/// per-platform tests below require at least one of.
+fn is_create_or_modify(kind: &EventKind) -> bool {
+    matches!(kind, EventKind::Create(_) | EventKind::Modify(_))
 }
 
 /// Returns `true` if `kind` is one of the `EventKind` variants the
@@ -160,12 +225,14 @@ fn is_sync_relevant_kind(kind: &EventKind) -> bool {
 fn raw_notify_surfaces_at_least_one_sync_relevant_event() {
     let dir = TempDir::new().expect("tempdir");
     let (_watcher, rx) = start_watcher(dir.path());
-    std::thread::sleep(WATCHER_SETTLE);
+    await_watch_live(dir.path(), &rx);
 
     let target: PathBuf = dir.path().join(TRIGGER_FILENAME);
     fs::write(&target, b"convergence trigger").expect("write trigger file");
 
-    let events = collect_events(&rx, POLL_TIMEOUT);
+    let events = collect_target_events(&rx, TRIGGER_FILENAME, |es| {
+        es.iter().any(|e| is_sync_relevant_kind(&e.kind))
+    });
     assert!(
         events.iter().any(|e| is_sync_relevant_kind(&e.kind)),
         "expected at least one non-Access EventKind from notify; got {:?}",
@@ -184,12 +251,12 @@ fn raw_notify_surfaces_at_least_one_sync_relevant_event() {
 fn raw_notify_surfaces_partial_marker_writes() {
     let dir = TempDir::new().expect("tempdir");
     let (_watcher, rx) = start_watcher(dir.path());
-    std::thread::sleep(WATCHER_SETTLE);
+    await_watch_live(dir.path(), &rx);
 
     let target: PathBuf = dir.path().join(PARTIAL_TRIGGER_FILENAME);
     fs::write(&target, b"partial marker payload").expect("write partial-marker file");
 
-    let events = collect_events(&rx, POLL_TIMEOUT);
+    let events = collect_target_events(&rx, PARTIAL_TRIGGER_FILENAME, |es| !es.is_empty());
     assert!(
         !events.is_empty(),
         "notify must emit at least one event for a partial-marker write; got nothing in {POLL_TIMEOUT:?}"
@@ -207,12 +274,16 @@ fn raw_notify_recursive_mode_reaches_subdir() {
     let sub = dir.path().join("sub");
     fs::create_dir(&sub).expect("create subdir");
     let (_watcher, rx) = start_watcher(dir.path());
-    std::thread::sleep(WATCHER_SETTLE);
+    await_watch_live(dir.path(), &rx);
 
     let target = sub.join(TRIGGER_FILENAME);
     fs::write(&target, b"nested trigger").expect("write nested trigger");
 
-    let events = collect_events(&rx, POLL_TIMEOUT);
+    // Only `sub/` holds a file of this name, so an event naming it is the
+    // nested write's.
+    let events = collect_target_events(&rx, TRIGGER_FILENAME, |es| {
+        es.iter().any(|e| is_sync_relevant_kind(&e.kind))
+    });
     assert!(
         events.iter().any(|e| is_sync_relevant_kind(&e.kind)),
         "RecursiveMode::Recursive must surface subdir writes; got {:?}",
@@ -229,14 +300,14 @@ fn raw_notify_recursive_mode_reaches_subdir() {
 fn raw_notify_linux_emits_create_or_modify() {
     let dir = TempDir::new().expect("tempdir");
     let (_watcher, rx) = start_watcher(dir.path());
-    std::thread::sleep(WATCHER_SETTLE);
+    await_watch_live(dir.path(), &rx);
 
     fs::write(dir.path().join(TRIGGER_FILENAME), b"linux trigger").expect("write");
 
-    let events = collect_events(&rx, POLL_TIMEOUT);
-    let has_create_or_modify = events
-        .iter()
-        .any(|e| matches!(e.kind, EventKind::Create(_)) || matches!(e.kind, EventKind::Modify(_)));
+    let events = collect_target_events(&rx, TRIGGER_FILENAME, |es| {
+        es.iter().any(|e| is_create_or_modify(&e.kind))
+    });
+    let has_create_or_modify = events.iter().any(|e| is_create_or_modify(&e.kind));
     assert!(
         has_create_or_modify,
         "Linux inotify must emit Create or Modify for a fresh write; got {:?}",
@@ -254,14 +325,14 @@ fn raw_notify_linux_emits_create_or_modify() {
 fn raw_notify_macos_emits_create_or_modify() {
     let dir = TempDir::new().expect("tempdir");
     let (_watcher, rx) = start_watcher(dir.path());
-    std::thread::sleep(WATCHER_SETTLE);
+    await_watch_live(dir.path(), &rx);
 
     fs::write(dir.path().join(TRIGGER_FILENAME), b"macos trigger").expect("write");
 
-    let events = collect_events(&rx, POLL_TIMEOUT);
-    let has_create_or_modify = events
-        .iter()
-        .any(|e| matches!(e.kind, EventKind::Create(_)) || matches!(e.kind, EventKind::Modify(_)));
+    let events = collect_target_events(&rx, TRIGGER_FILENAME, |es| {
+        es.iter().any(|e| is_create_or_modify(&e.kind))
+    });
+    let has_create_or_modify = events.iter().any(|e| is_create_or_modify(&e.kind));
     assert!(
         has_create_or_modify,
         "macOS FSEvents must emit Create or Modify for a fresh write; got {:?}",

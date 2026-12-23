@@ -176,21 +176,83 @@ fn is_sync_relevant(event: &Event) -> bool {
 mod tests {
     use super::*;
     use std::fs;
-    use std::time::Duration;
+    use std::time::{Duration, Instant};
     use tempfile::TempDir;
 
-    /// Maximum time we wait for `notify` to surface an event in tests.
-    /// 2 s comfortably covers macOS FSEvents' typical ~1 s coalescing
-    /// window plus inotify queue drains on Linux under load.
-    const TEST_POLL_TIMEOUT: Duration = Duration::from_secs(2);
+    /// Overall deadline for a test waiting on `notify`. Waits return as
+    /// soon as what they need arrives, so a passing run costs only the
+    /// real delivery latency; the generous budget is for loaded
+    /// machines (#616), where 2 s was missed. Mirrors `POLL_TIMEOUT` in
+    /// `cli/tests/notify_quirk.rs`.
+    const TEST_POLL_TIMEOUT: Duration = Duration::from_secs(10);
 
-    /// Brief settle before writing into a freshly-started watcher.
-    /// Without this delay, the OS watch registration races the first
-    /// write and notify may not surface that initial event on macOS.
+    /// Brief settle before draining a freshly-started watcher's startup
+    /// noise in `poll_returns_none_on_timeout`.
     const WATCHER_SETTLE: Duration = Duration::from_millis(100);
 
+    /// How long [`await_watch_live`] waits for one sentinel write's
+    /// event before writing it again.
+    const READY_RETRY: Duration = Duration::from_millis(200);
+
+    /// Readiness sentinel. A `.tmp` name, so [`is_sync_relevant`]
+    /// filters its events out and a late one can never answer a test's
+    /// `poll` for it.
+    const READY_SENTINEL: &str = "watch-ready.tmp";
+
+    /// Block until `watcher` observably delivers events for `folder`:
+    /// write [`READY_SENTINEL`], re-writing every [`READY_RETRY`], until
+    /// the raw channel carries an event naming it, then drop whatever
+    /// else is already queued. Replaces a fixed settle sleep (#616),
+    /// which on a loaded machine could end before the OS had registered
+    /// the watch, so the test's own write produced no event at all.
+    fn await_watch_live(watcher: &NotifyWatcher, folder: &Path) {
+        let sentinel = folder.join(READY_SENTINEL);
+        let deadline = Instant::now() + TEST_POLL_TIMEOUT;
+        let mut attempt: u32 = 0;
+        while Instant::now() < deadline {
+            attempt += 1;
+            fs::write(&sentinel, attempt.to_le_bytes()).expect("write readiness sentinel");
+            let retry_until = (Instant::now() + READY_RETRY).min(deadline);
+            loop {
+                let remaining = retry_until.saturating_duration_since(Instant::now());
+                if remaining.is_zero() {
+                    break;
+                }
+                match watcher.rx.recv_timeout(remaining) {
+                    // By file name: FSEvents reports canonicalised paths
+                    // (`/private/var/...`) for a tempdir under `/var/...`.
+                    Ok(Ok(event))
+                        if event
+                            .paths
+                            .iter()
+                            .any(|p| p.file_name().is_some_and(|n| n == READY_SENTINEL)) =>
+                    {
+                        while watcher.rx.try_recv().is_ok() {}
+                        return;
+                    }
+                    Ok(_) => {}
+                    Err(RecvTimeoutError::Timeout) => break,
+                    Err(RecvTimeoutError::Disconnected) => {
+                        panic!("notify channel disconnected before the watch became live")
+                    }
+                }
+            }
+        }
+        panic!(
+            "watch never became live: no event named the readiness sentinel after \
+             {attempt} writes in {TEST_POLL_TIMEOUT:?}. The host is delivering no \
+             filesystem events here (see #616); this is not a driver regression"
+        );
+    }
+
     /// Smoke test: a write into a freshly-watched folder produces a
-    /// [`WatcherEvent::SyncCandidate`] on the next poll.
+    /// [`WatcherEvent::SyncCandidate`].
+    ///
+    /// `poll` is called in a loop up to a deadline, the way the daemon
+    /// consumes it: one `poll` covers only the first burst, so an
+    /// unrelated early event (or a burst of filtered sentinel events)
+    /// makes a single call return `None` without the write having been
+    /// missed (#616).
     ///
     /// This is the cross-platform sanity check that the
     /// `notify`-backed driver is wired correctly. A more elaborate
@@ -200,12 +262,14 @@ mod tests {
     fn writing_a_file_surfaces_a_sync_candidate() {
         let dir = TempDir::new().expect("tempdir");
         let watcher = NotifyWatcher::start(dir.path()).expect("watcher start");
-        std::thread::sleep(WATCHER_SETTLE);
+        await_watch_live(&watcher, dir.path());
         fs::write(dir.path().join("vault.cbor.enc"), b"hello").expect("write");
-        assert_eq!(
-            watcher.poll(TEST_POLL_TIMEOUT),
-            Some(WatcherEvent::SyncCandidate)
-        );
+        let deadline = Instant::now() + TEST_POLL_TIMEOUT;
+        let mut got = None;
+        while got.is_none() && Instant::now() < deadline {
+            got = watcher.poll(deadline.saturating_duration_since(Instant::now()));
+        }
+        assert_eq!(got, Some(WatcherEvent::SyncCandidate));
     }
 
     /// `poll` with no events queued returns `None` after the timeout.
