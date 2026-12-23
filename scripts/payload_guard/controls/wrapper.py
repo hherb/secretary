@@ -25,14 +25,12 @@ pass-through and must deny") — `WRAPPER_NEGATIVE_CONTROLS` fails the
 self-test the moment its fixture produces ANY finding
 (`payload_guard.selftest.run_self_test`'s `if found: failures.append(...)`),
 so a "must deny" claim can only be encoded as a POSITIVE entry regardless of
-how the English reads. `WP3` (task 9 review finding) is placed accordingly.
+how the English reads. `WP3` (a review finding) is placed accordingly.
 
-`WP4`/`WN2`/`WN3` (task 11, rule E5) were labelled `WP3`/`WN2`/`WN3` in the
-task brief; `WP3` was already taken by the task 9 review finding above by
-the time task 11 landed, so the new positive control is `WP4` instead — the
-NEGATIVE numbering (`WN2`/`WN3`) matched the brief as written, since only
-`WN1` existed before this task. Label TEXT is otherwise verbatim from the
-brief.
+`WP4`/`WN2`/`WN3` (rule E5) were planned as `WP3`/`WN2`/`WN3`; `WP3` was
+already taken by the review finding above by the time they landed, so the
+positive control is `WP4` instead. That is why the positive and negative
+numbering are out of step.
 """
 
 from __future__ import annotations

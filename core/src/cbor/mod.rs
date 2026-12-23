@@ -38,17 +38,18 @@
 
 use std::fmt;
 
-// Task 3 (fix round 1, controller ruling R12) gated this whole submodule
-// behind `#[cfg(test)]` because `SecretValueTree` / `SecretEntries` had no
-// production caller yet: an earlier version instead made both types fully
-// `pub` plus a `#[doc(hidden)] pub cbor_test_api` re-export to dodge
-// `dead_code`, which put a third-party `#[non_exhaustive]` enum
-// (`ciborium::Value`) into three public function signatures of a crate
-// whose stated purpose is decades-long readability. Task 6 (#547) gave
-// `SecretValueTree` its first real caller (`record::decode` /
-// `block::decode_plaintext`), so the module itself became unconditionally
-// compiled. Task 7 (#548) gives `SecretEntries` its own first production
-// caller — `unlock::bundle::IdentityBundle::from_canonical_cbor` — so its
+// This submodule was once gated behind `#[cfg(test)]` because
+// `SecretValueTree` / `SecretEntries` had no production caller yet. The
+// alternative — making both types fully `pub` plus a
+// `#[doc(hidden)] pub cbor_test_api` re-export to dodge `dead_code` — was
+// rejected because it
+// put a third-party `#[non_exhaustive]` enum (`ciborium::Value`) into three
+// public function signatures of a crate whose stated purpose is
+// decades-long readability. #547 gave `SecretValueTree` its first real
+// caller (`record::decode` / `block::decode_plaintext`), so the module
+// itself became unconditionally compiled. #548 gave `SecretEntries` its own
+// first production caller —
+// `unlock::bundle::IdentityBundle::from_canonical_cbor` — so its
 // struct/impl/Drop definitions in `secret_tree/mod.rs` are no longer
 // individually `#[cfg(test)]`-gated either; both types are unconditionally
 // `pub(crate)`.
@@ -56,16 +57,16 @@ mod secret_tree;
 
 pub(crate) use secret_tree::{SecretEntries, SecretValueTree};
 
-// Unconditional as of Task 2 (#561): `from_secret_reader` now has five
+// Unconditional as of #561: `from_secret_reader` now has five
 // production call sites (`unlock::bundle`, `vault::block`,
 // `vault::manifest::decode`, `vault::record` x2) — six until #569 path 2
 // deleted `manifest::encode::unknown_value_inner`, which held the manifest
 // module's second — so the `#[cfg(test)]` gate this comment used to
 // describe — and the `dead_code` / `unused_imports` failures it existed to
 // avoid — no longer apply. `from_secret_reader` stays `pub(crate)`: no
-// `pub` + `#[doc(hidden)]` workaround, matching what controller ruling R12
-// rejected the first time this situation came up in this file
-// (`mod secret_tree;` above). `CBOR_SCRATCH_LEN` is NOT re-exported here —
+// `pub` + `#[doc(hidden)]` workaround, for the reason given at
+// `mod secret_tree;` above: it would leak `ciborium` types into the crate's
+// public signatures. `CBOR_SCRATCH_LEN` is NOT re-exported here —
 // unlike `from_secret_reader`, no caller outside `scratch.rs` itself names
 // it (verified: `pub(crate) use scratch::{from_secret_reader,
 // CBOR_SCRATCH_LEN};`, the form an earlier draft of this task used, reds
@@ -100,10 +101,11 @@ pub(crate) use secret_tree::wipe_leaked_value;
 //
 // WHICH caller modules do so is deliberately NOT enumerated here. The list
 // that stood in this comment was already wrong when the #560 review read
-// it — Task 7b had added `vault::manifest` without updating it, and
+// it — `vault::manifest` had been added without updating it, and
 // `vault::block` gained one during that review, so a two-name list was
-// stale in both directions. That is ruling R11's case exactly, and the
-// same treatment `vault::canonical`'s re-export comment already takes:
+// stale in both directions. A caller list that a grep can answer is not
+// written into a comment, the same treatment `vault::canonical`'s re-export
+// comment already takes:
 // `grep -rn "crate::cbor::wipe_calls()" core/src` answers it in one
 // command and cannot go stale. Prefer that over a cached grep result
 // nothing validates.

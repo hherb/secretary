@@ -145,8 +145,8 @@ fn duplicate_key_in_fields_map_reports_index_not_the_field_name() {
 
     // The `take_fields_map` duplicate check (`out.contains_key`) only
     // fires once the FIRST occurrence of the field name has been
-    // fully parsed and inserted into `out`, so — unlike the brief's
-    // sketch — the first entry's inner map must be a complete,
+    // fully parsed and inserted into `out`, so the first entry's inner
+    // map must be a complete,
     // well-formed field map (value + last_mod + device_uuid), or
     // `parse_field_map` rejects it with `MissingField` before the
     // second occurrence is ever reached. The second (duplicate)

@@ -138,13 +138,13 @@ _TARGETS: dict[str, tuple[int, frozenset[str]]] = {
             }
         ),
     ),
-    # Ruling (controller, task 10 pre-flight): EIGHT tokens, not the nine an
-    # earlier draft of this table carried -- `CardError` has no
-    # `rule_token()` arm reaching `integer_out_of_range`; every `Malformed(_)`
-    # arm, including a negative `created_at`, collapses to `wrong_type`
-    # (`core/src/vault/rule_tokens/card.rs`'s exhaustive match).
+    # EIGHT tokens, not the nine an earlier draft of this table carried --
+    # `CardError` has no `rule_token()` arm reaching `integer_out_of_range`;
+    # every `Malformed(_)` arm, including a negative `created_at`, collapses
+    # to `wrong_type` (`core/src/vault/rule_tokens/card.rs`'s exhaustive
+    # match).
     #
-    # 17, not 21 (fix round 1, IMPORTANT 1): `undefined`, `depth_257`,
+    # 17, not 21: `undefined`, `depth_257`,
     # `float` and `bignum_narrow` moved to Section RTS check 5
     # (`rule_token_seeds_ordering._card_ordering_cases`) once each was found
     # to also carry a competing, order-dependent verdict the card's own

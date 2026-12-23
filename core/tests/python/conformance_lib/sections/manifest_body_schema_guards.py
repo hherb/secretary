@@ -14,8 +14,8 @@ from conformance_lib.codec.manifest_schema import MANIFEST_REQUIRED_KEYS
 from conformance_lib.sections.manifest_body_fixtures import _build_test_block_entry_bytes, _build_test_manifest_bytes, _build_test_trash_entry_bytes, _dup_key_inner_map_bytes
 
 def section_manifest_body_duplicate_key_guard() -> tuple[bool, list[str]]:
-    """Pin the pre-flight amendment to `py_decode_manifest` (progress.md
-    Ruling 1, #585): a duplicate key inside a NESTED KNOWN map -- a block
+    """Pin the #585 amendment to `py_decode_manifest`: a duplicate key
+    inside a NESTED KNOWN map -- a block
     entry, a trash entry, `kdf_params`, or a vector-clock entry -- must be
     REJECTED, not silently collapsed by `cbor2.loads` and accepted. Without
     this row the amendment's `py_encode_manifest(out) != data` re-encode
@@ -97,7 +97,7 @@ def section_manifest_body_duplicate_key_guard() -> tuple[bool, list[str]]:
                 "duplicate key inside a nested KNOWN map "
                 "(kdf_params.iterations, written twice) was ACCEPTED -- "
                 "must be REJECTED to match decode_manifest's #573 "
-                "DuplicateKey guards (progress.md Ruling 1)"
+                "DuplicateKey guards"
             )
         except ValueError:
             pass  # expected: the §4.3 step-4 re-encode compare rejects it

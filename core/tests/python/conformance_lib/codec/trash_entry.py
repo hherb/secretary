@@ -163,6 +163,6 @@ def is_trash_entry_restorable(entry: dict) -> bool:
     directory scan. Absent `purged_at_ms` means still restorable.
 
     This is the decision the verifier reproduces from the signed manifest
-    marker alone, per the task brief's part (b).
+    marker alone, without reading `trash/`.
     """
     return entry.get("purged_at_ms") is None

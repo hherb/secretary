@@ -371,14 +371,13 @@ fn open_vault_manifest_vault_uuid_mismatch_rejected() {
 //    malicious cloud host to swap memory_kib in vault.toml without
 //    detection (`KdfParamsMismatch` rejects loudly here).
 //
-// Note: the brief originally suggested mutating vault.toml instead.
-// We mutate the manifest body for two reasons: (a) changing
+// Why the manifest body and not vault.toml? Two reasons: (a) changing
 // vault.toml mutates the master_kek derivation, which fails the
 // unlock AEAD (`UnlockError::WrongPasswordOrCorrupt`) before the
 // kdf_params check can fire; and (b) the inequality is symmetric —
 // either side of the comparison reaching a mismatch state surfaces
 // the same `KdfParamsMismatch` variant, so this still exercises the
-// exact code path the brief targets.
+// exact cross-check code path.
 // ---------------------------------------------------------------------------
 
 #[test]

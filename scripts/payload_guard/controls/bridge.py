@@ -197,9 +197,9 @@ BRIDGE_POSITIVE_CONTROLS: list[tuple] = [
     ),
     (
         "BP17 impl GatedDetail in detail.rs for an unregistered type "
-        "(brief BP11; the brief's `totally::ForeignType` is rooted at an "
-        "unscanned crate, so it can never REACH the registry check — the "
-        "root is `crate` here so the registry check is the only arm left)",
+        "(a `totally::ForeignType` rooted at an unscanned crate can never "
+        "REACH the registry check — the root is `crate` here so the "
+        "registry check is the only arm left)",
         ''' impl GatedDetail for crate::totally::ForeignType {} ''',
         {"field": "crate::totally::ForeignType", "field_type_prefix": E4_UNSCANNED},
         {"path_label": DETAIL_MODULE_REL},

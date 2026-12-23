@@ -9,9 +9,9 @@ use crate::vault::manifest::ManifestError;
 use crate::vault::record::{RecordError, UnknownValue};
 
 // ---------------------------------------------------------------------------
-// Typed-extract helpers (manifest-local; per the brief, do NOT extract
-// these into a shared canonical helper module — duplication is the right
-// call until a fourth caller materialises).
+// Typed-extract helpers (manifest-local; deliberately NOT extracted into a
+// shared canonical helper module — duplication is the right call until a
+// fourth caller materialises).
 // ---------------------------------------------------------------------------
 
 /// Borrows rather than consumes throughout this whole helper family (#547

@@ -99,8 +99,7 @@ pub struct ExpectedPurgeReport {
 /// returned by `empty_trash`. `files_removed_min` mirrors
 /// [`ExpectedPurgeReport::files_removed_min`]'s lower-bound rationale;
 /// `files_failed` is asserted exactly (0 in every vector this KAT pins —
-/// a nonzero value needs a platform-flaky permission failure to produce,
-/// per the Task 5 minor-finding note in `.superpowers/sdd/progress.md`).
+/// a nonzero value needs a platform-flaky permission failure to produce).
 #[derive(Debug, Deserialize)]
 pub struct ExpectedEmptyTrashReport {
     pub purged_count: u64,

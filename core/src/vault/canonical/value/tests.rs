@@ -651,7 +651,7 @@ fn byte_length_not_char_count_decides_order() {
     // this, a regression in the production comparator alone (leaving
     // `enc_text` untouched) would not fail this test, only the
     // pre-existing `map_key_sort_crosses_head_length_boundary_and_uses_byte_not_char_length`
-    // above; mutation-checked (#567 task brief step 3) against a
+    // above; mutation-checked (#567) against a
     // `chars().count()` regression in `CanonicalMap::serialize` to
     // confirm this assertion, not that sibling test, is what catches
     // it.
