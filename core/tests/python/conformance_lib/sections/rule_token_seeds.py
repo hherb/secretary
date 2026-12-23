@@ -90,7 +90,7 @@ from conformance_lib.cursor import ParseError
 from conformance_lib.diff_replay import replay_bytes
 from conformance_lib.sections.nesting_depth_bodies import NESTING_SEED_PREFIX
 from conformance_lib.sections.rule_token_seed_classes import _NO_CLASS_TABLE, _SEED_CLASSES
-from conformance_lib.sections.rule_token_seeds_ordering import _ORDERING_CASES, ordering_issues
+from conformance_lib.sections.rule_token_seeds_ordering import ORDERING_TARGETS, ordering_issues
 from conformance_lib.sections.rule_token_vocabulary import _vocabulary
 from conformance_lib.wire import envelope_rules
 
@@ -246,7 +246,7 @@ def _target_set_issues() -> tuple[list[str], int]:
     for name, have in (
         ("token-labelled seed directories", found),
         ("_SEED_CLASSES | _NO_CLASS_TABLE", set(_SEED_CLASSES) | set(_NO_CLASS_TABLE)),
-        ("_ORDERING_CASES", set(_ORDERING_CASES)),
+        ("ordering builders", set(ORDERING_TARGETS)),
     ):
         if have != targets:
             issues.append(f"_TARGETS holds {sorted(targets)}, the {name} are {sorted(have)}")

@@ -28,6 +28,8 @@ pub mod ids;
 pub(crate) mod io;
 pub mod manifest;
 pub(crate) mod orchestrators;
+#[cfg(test)]
+pub(crate) mod ordering_case_counts;
 pub mod purge;
 pub mod record;
 #[cfg(test)]
