@@ -83,6 +83,7 @@ _BUNDLE_BASE = "golden.bin"
 _BUNDLE_FORMAT_VERSION_AT = 4
 _BUNDLE_FILE_KIND_AT = 6
 
+
 class _OrderingCase(NamedTuple):
     """One parity-order row. Built by keyword everywhere (#703): `label` and
     `token` are both `str`, so a positional swap type-checks and fails with a
