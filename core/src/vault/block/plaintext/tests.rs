@@ -7,11 +7,11 @@ use crate::vault::block::*;
 use crate::vault::record::{self, Record, UnknownValue};
 
 // `classify_de` has no production caller left in `plaintext.rs` after
-// Task 2 (#561) routed `decode_plaintext` through
+// #561 routed `decode_plaintext` through
 // `crate::cbor::from_secret_reader`, which classifies internally. It
-// still has real production callers elsewhere in the crate (per ruling
-// R11, not enumerated here — read the callers directly rather than
-// trusting a list). The production `use crate::cbor::{...}` there
+// still has real production callers elsewhere in the crate (not
+// enumerated here, since a cached caller list goes stale — read the
+// callers directly rather than trusting a list). The production `use crate::cbor::{...}` there
 // deliberately no longer names it, so a plain `cargo build --release
 // --workspace` (no `#[cfg(test)]` code compiled) does not warn
 // `unused_imports`. Test code still needs it: the two pre-#547-Task-5
@@ -21,8 +21,8 @@ use crate::vault::record::{self, Record, UnknownValue};
 use crate::cbor::classify_de;
 // `encode_canonical_map` has no production caller left in `plaintext.rs`
 // after #547 Task 5, but still has real production callers elsewhere
-// in the crate (per ruling R11, not enumerated here — read the callers
-// directly rather than trusting a list), which is why it stays `pub`
+// in the crate (not enumerated here, for the same reason — read the
+// callers directly rather than trusting a list), which is why it stays `pub`
 // on `crate::vault::canonical` rather than being deleted. The
 // production `use crate::vault::canonical::{...}` there deliberately no
 // longer names it, so a plain `cargo build --release --workspace` (no

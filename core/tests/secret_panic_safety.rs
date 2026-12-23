@@ -186,8 +186,8 @@ fn try_build_ok_path_returns_the_filled_value() {
 /// Runtime-random test bytes. Hardcoded literal key material trips CodeQL,
 /// so tests in this repo always draw at runtime.
 ///
-/// Adapted from the task brief's `rand::rngs::OsRng` + `rand::RngCore`
-/// (rand 0.9 dev-dependency): in the resolved `rand_core` 0.9, `OsRng`
+/// Not `rand::rngs::OsRng` + `rand::RngCore` (the rand 0.9
+/// dev-dependency): in the resolved `rand_core` 0.9, `OsRng`
 /// implements only `TryRngCore`, not `RngCore`, so `.fill_bytes()` isn't
 /// directly callable on it. `secretary-core` already depends on
 /// `rand_core = "0.6"` as a normal (non-dev) dependency, whose `OsRng`

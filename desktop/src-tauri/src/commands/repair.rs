@@ -387,7 +387,7 @@ mod tests {
 
     #[test]
     fn parse_plain_hex_rejects_bad_hex_chars() {
-        // The TDD RED target named in the task brief: a "zz" fingerprint must
+        // A "zz" fingerprint must
         // fold to InvalidArgument, not panic or silently truncate.
         let err = parse_plain_hex::<32>("zz").expect_err("invalid hex");
         assert!(

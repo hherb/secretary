@@ -72,8 +72,8 @@ pub(crate) enum TombstoneState {
 /// stress (`record_to_canonical` vs. the owned encoder), so this fixture's
 /// adversarial properties (the byte-length-vs-char-count multi-byte key pair,
 /// the 23/24-byte boundary pair, unknowns, tags, non-`Live` tombstone states)
-/// never actually ran through the block path. One shared generator so the two
-/// cannot drift, per the original task brief's stated preference.
+/// never actually ran through the block path. One shared generator, so the two
+/// cannot drift.
 pub(crate) fn random_record(
     rng: &mut impl rand_core::RngCore,
     tags_present: bool,

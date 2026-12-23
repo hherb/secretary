@@ -472,8 +472,7 @@ mod tests {
 
     #[test]
     fn convert_approvals_rejects_wrong_length_added_recipient() {
-        // Pins BOTH indices surviving in the message (#486 controller
-        // amendment): the outer approval index (0) and the inner
+        // Pins BOTH indices surviving in the message (#486): the outer approval index (0) and the inner
         // added_recipients index (0) are distinguishable, not collapsed.
         match convert_approvals(vec![bad_approval_wrong_added_recipient()]) {
             Err(VaultError::InvalidArgument { detail }) => {

@@ -12,10 +12,10 @@ pub(crate) use random::{random_record, TombstoneState};
 // `record` module got in Task 4 — which is why both stay `pub` on
 // `crate::vault::canonical` rather than being deleted). Both still have real
 // production callers elsewhere in the crate, so their non-dead-code status
-// does not depend on the `pub` path or on these test fixtures. Per ruling R11: an
-// enumeration of the specific call sites is deliberately not kept
-// here — it is a cached `grep` result, invalidated by any future task,
-// and nothing checks it; it has been written wrong more than once. Read
+// does not depend on the `pub` path or on these test fixtures. An
+// enumeration of the specific call sites is deliberately not kept here — it
+// is a cached `grep` result, invalidated by any future change, and nothing
+// checks it; it has been written wrong more than once. Read
 // the callers directly (`grep -rn` for the function name) rather than
 // trusting a list.
 //

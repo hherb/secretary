@@ -277,9 +277,9 @@ fn create_vault_manifest_decrypts() {
     let bundle_bytes = fs::read(dir.path().join("identity.bundle.enc")).unwrap();
     let manifest_bytes = fs::read(dir.path().join("manifest.cbor.enc")).unwrap();
 
-    // Re-derive the IBK via the password unlock path. open_with_password
-    // is the "task 10 substitute" for the not-yet-existing open_vault
-    // orchestrator (Task 11) — see the task brief.
+    // Re-derive the IBK via the low-level password unlock path rather than
+    // the `open_vault` orchestrator, so the manifest envelope below is
+    // decrypted by hand.
     let opened = open_with_password(&vt_bytes, &bundle_bytes, &SecretBytes::new(pw.to_vec()))
         .expect("password unlock");
     let mf = decode_manifest_file(&manifest_bytes).expect("decode");

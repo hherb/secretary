@@ -7,7 +7,7 @@ the two cannot drift onto different ideas of what a control asserts — the
 Every fixture is built under a caller-supplied temp dir. Nothing is ever
 written into the source tree (#516).
 
-`C12` was added after the brief for this task was written: a review found a
+`C12` was added after the harness was first specified: a review found a
 timed-out gate being credited as a catch (`GateResult.exit_code == 124`
 satisfies the same "gate failed" test a genuine catch does), so `Outcome`
 gained a TENTH member, `GATE_TIMEOUT`, and `GateResult` gained a `timed_out`

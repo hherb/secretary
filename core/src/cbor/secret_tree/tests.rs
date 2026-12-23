@@ -1,7 +1,7 @@
 use super::*;
 
 /// A tree with a secret at every depth and in every container arm —
-/// including `Tag` (fix round 1, controller finding I2): `nested_secret_tree`
+/// including `Tag`: `nested_secret_tree`
 /// previously contained no `Tag` at all, and `harvest` had no `Tag` arm
 /// either, so a payload hidden inside one could survive a wipe with every
 /// existing assertion still green. Demonstrated by mutation: with the `Tag`
@@ -108,7 +108,7 @@ fn wipe_reaches_every_depth_and_every_container_arm() {
         !after.iter().any(|b| b.contains(&0xCC)),
         "Bytes nested inside Array survived the wipe"
     );
-    // Controller finding I1: map KEYS are plaintext too (`record.fields`
+    // Map KEYS are plaintext too (`record.fields`
     // keys are user-authored field names inside an encrypted record, #474)
     // and were entirely unpinned — deleting `wipe_value(k);` from the
     // `Value::Map` arm left every existing assertion here green, because
@@ -118,7 +118,7 @@ fn wipe_reaches_every_depth_and_every_container_arm() {
         !after.iter().any(|b| b == b"top_text"),
         "a Map KEY survived the wipe"
     );
-    // Controller finding I2: the fixture previously had no `Tag` at all and
+    // The fixture previously had no `Tag` at all and
     // `harvest` could not see into one either, so a secret hidden inside a
     // `Tag` could survive with zero observable failure. Both are fixed
     // above; this closes the loop.
@@ -245,22 +245,13 @@ fn wipe_is_not_vacuous() {
 
 // --- SecretEntries (#547 / #548, audit C-4) ----------------------------
 //
-// History, not current state: at Task 3, `SecretEntries` had no production
-// caller (Task 7 gave it one — `unlock::bundle::from_canonical_cbor`), and
-// the whole `secret_tree` module was `#[cfg(test)]`-gated at that point
-// (controller ruling R12), so it existed ONLY in a `--tests` build; within
-// that build, `new` / `len` / `is_empty` / `as_slice` / `take_next` still
-// needed a genuine caller or they were `dead_code` in THIS compilation, and
-// per this branch's R4 ruling an uncalled item gets deleted rather than
-// `#[allow]`-ed.
-//
-// As of Task 7, the module is unconditionally compiled and so is
-// `SecretEntries` itself — `new` / `is_empty` / `as_slice` / `take_next` all
-// have real production callers now. Only `len` remains `#[cfg(test)]`-only
-// (`unlock::bundle`'s production caller never needs it; see that method's
-// own doc in `mod.rs`). The tests below still exist to exercise the real
-// contract, not merely to silence a lint — that reasoning didn't change,
-// only which items need it for that reason.
+// `SecretEntries` is unconditionally compiled, and `new` / `is_empty` /
+// `as_slice` / `take_next` all have real production callers
+// (`unlock::bundle::from_canonical_cbor`, #548). Only `len` is
+// `#[cfg(test)]`-only (`unlock::bundle`'s production caller never needs it;
+// see that method's own doc in `mod.rs`). An item nothing calls is deleted
+// rather than `#[allow(dead_code)]`-ed. The tests below exercise the real
+// contract, not merely silence a lint.
 
 /// Three distinguishable entries, used to check `take_next`'s ordering
 /// and `SecretEntries`'s wipe-on-drop.
@@ -326,7 +317,7 @@ fn secret_entries_drop_invokes_the_wipe() {
     );
 }
 
-/// Controller finding I3 (fix round 1): the test above proves `Drop` runs
+/// The test above proves `Drop` runs
 /// SOME wipe pass, via a counter incremented once above the wipe loop, but
 /// nothing previously checked that the loop actually wiped anything — the
 /// counter increment and the wipe body were two separate statements in

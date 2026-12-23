@@ -12,8 +12,8 @@
 //! `record/surgery.rs`, whose helpers assume `record`'s
 //! `fields`/`value` sub-map shape the card does not have.
 //!
-//! **Ruling (controller, task 10 pre-flight): `created_at_negative` takes
-//! `wrong_type`, not `integer_out_of_range`.** `CardError` has no variant
+//! **`created_at_negative` takes `wrong_type`, not
+//! `integer_out_of_range`.** `CardError` has no variant
 //! `rule_token()` maps to `RuleToken::IntegerOutOfRange` —
 //! `card_version`/`created_at` range and type faults alike collapse to
 //! `CardError::Malformed(_)`, which `rule_tokens/card.rs`'s exhaustive match
@@ -22,7 +22,7 @@
 //! row. The shape stays a negative `created_at` (`0x20`, CBOR major 1 minor
 //! 0 == -1); only its token column moved.
 //!
-//! **Fix round 1 (four rows moved to check 5).** `undefined`, `depth_257`,
+//! **Four rows moved to check 5.** `undefined`, `depth_257`,
 //! `float` and `bignum_narrow` each planted a fault into `created_at` that
 //! the well-formedness walk catches — but every one of the four ALSO
 //! decodes to a well-formed, merely wrong-shaped value when the walk is not
@@ -446,7 +446,7 @@ pub(super) fn cases() -> Vec<SeedCase> {
             "Malformed",
             card_version_negative,
         ),
-        // Ruling (a): `CardError` has no `IntegerOutOfRange` token — every
+        // `CardError` has no `IntegerOutOfRange` token — every
         // `Malformed(_)` arm, this one included, maps to `WrongType`
         // (`rule_tokens/card.rs`). The shape (a negative `created_at`) is
         // unchanged; only this column moved.

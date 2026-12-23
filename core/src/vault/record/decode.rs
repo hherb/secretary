@@ -313,8 +313,7 @@ fn parse_field_map(v: &Value) -> Result<RecordField, RecordError> {
         }
         match key.as_str() {
             KEY_VALUE => {
-                // The whole point of #547 Task 6's accepted trade-off
-                // (controller ruling R1): `val` is borrowed from the
+                // An accepted trade-off of #547: `val` is borrowed from the
                 // caller's `SecretValueTree` and cannot be moved out, so
                 // `.clone()` is unavoidable here — but the clone lands
                 // straight in a `SecretString`/`SecretBytes`, a genuinely
