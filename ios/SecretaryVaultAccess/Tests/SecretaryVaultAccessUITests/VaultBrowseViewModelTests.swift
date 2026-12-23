@@ -31,6 +31,26 @@ final class VaultBrowseViewModelTests: XCTestCase {
         XCTAssertEqual(reveals, 0, "reading a block must not reveal any field")
     }
 
+    /// #822: the app's settings block is internal state, not a user block. It is
+    /// matched by UUID, so a user block that merely carries the reserved name stays.
+    func testLoadBlocksHidesTheAppSettingsBlockByUuidNotName() async throws {
+        let settingsUuid = stride(from: 0, to: 32, by: 2).map { i -> UInt8 in
+            let hex = BlockSummary.appSettingsBlockUuidHex
+            let start = hex.index(hex.startIndex, offsetBy: i)
+            return UInt8(hex[start..<hex.index(start, offsetBy: 2)], radix: 16)!
+        }
+        let logins = BlockSummary(uuid: [7], name: "Logins", createdAtMs: 1, lastModMs: 2)
+        let settings = BlockSummary(uuid: settingsUuid, name: "__secretary_app_settings__",
+                                    createdAtMs: 1, lastModMs: 2)
+        let lookalike = BlockSummary(uuid: [8], name: "__secretary_app_settings__",
+                                     createdAtMs: 1, lastModMs: 2)
+        let session = FakeVaultSession(vaultUuidHex: "ab", blocks: [logins, settings, lookalike],
+                                       recordsByBlock: [:])
+        let vm = VaultBrowseViewModel(session: session, gate: FakeWriteReauthGate())
+        await vm.loadBlocks()
+        XCTAssertEqual(vm.blocks, [logins, lookalike])
+    }
+
     func testRevealStoresValueThenHideDropsIt() async throws {
         var reveals = 0
         let (session, block, rec) = makeSession { reveals += 1 }

@@ -28,6 +28,18 @@ class VaultBrowseModelTest {
         assertNull(model.error.value)
     }
 
+    /** #822: the settings block is internal state. It is matched by UUID, so a user block that
+     *  merely carries the reserved name stays listed. */
+    @Test
+    fun `loadBlocks hides the app settings block by uuid, not by name`() = runTest {
+        val settingsUuid = APP_SETTINGS_BLOCK_UUID_HEX.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+        val settings = BlockSummaryView(settingsUuid, "__secretary_app_settings__", 1u, 2u)
+        val lookalike = BlockSummaryView(ByteArray(16) { 0x4d }, "__secretary_app_settings__", 1u, 2u)
+        val model = VaultBrowseModel(FakeVaultSession("abcd", listOf(block, settings, lookalike)))
+        model.loadBlocks()
+        assertEquals(listOf(block, lookalike), model.blocks.value)
+    }
+
     @Test
     fun `loadBlocks captures a summary failure as a typed error and leaves blocks empty`() = runTest {
         val failing = FakeVaultSession("abcd", listOf(block), blocksError = VaultBrowseError.CorruptVault("bad"))

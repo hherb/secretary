@@ -85,7 +85,8 @@ public final class VaultBrowseViewModel: ObservableObject {
         let session = self.session
         let summaries = await runOffMainActor { session.blockSummaries() }
         guard generation == blocksGeneration else { return }
-        blocks = summaries
+        // The settings block is app state, not a user block (#822).
+        blocks = summaries.filter { !$0.isAppSettingsBlock }
     }
 
     /// The session's manifest was refreshed from disk (a sync pass changed it, or
