@@ -9,7 +9,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::crypto::hash::hash as blake3_hash;
-use crate::sync::bundle::{BlockEnvelope, ManifestSnapshot, VaultBundle};
+use crate::sync::bundle::{BlockEnvelope, ManifestSnapshot, UnusableFile, VaultBundle};
 use crate::sync::error::SyncError;
 use crate::sync::ingest::{blocks_new_to_canonical, copy_version_is_uncovered};
 use crate::sync::outcome::DiffPlan;
@@ -25,12 +25,13 @@ use crate::vault::{BlockEntry, TrashCollision};
 /// [`SyncError::BlockCopyUnavailable`] for the first undecided collision.
 pub(super) fn ensure_trash_collisions_are_decided(
     collisions: &BTreeMap<[u8; 16], TrashCollision>,
+    unusable: &BTreeMap<[u8; 16], UnusableFile>,
 ) -> Result<(), SyncError> {
     match collisions
         .iter()
         .find(|(_, c)| **c == TrashCollision::TrashedVersionUnavailable)
     {
-        Some((block_uuid, _)) => Err(unavailable(*block_uuid, "its trashed block file")),
+        Some((block_uuid, _)) => Err(unavailable(*block_uuid, "its trashed block file", unusable)),
         None => Ok(()),
     }
 }
@@ -70,21 +71,40 @@ pub(super) fn ensure_divergent_blocks_are_planned(
         .chain(listed)
         .find(|uuid| !plan.diverging_blocks.contains(uuid))
     {
-        Some(block_uuid) => Err(unavailable(block_uuid, "its own block file")),
+        Some(block_uuid) => Err(unavailable(
+            block_uuid,
+            "its own block file",
+            &bundle.unusable_files,
+        )),
         None => Ok(()),
     }
 }
 
 /// The refusal, logged at warn so the stuck block is named somewhere: the
 /// FFI projection carries no payload, and a file that fails authentication
-/// will not clear on retry.
-fn unavailable(block_uuid: [u8; 16], what: &'static str) -> SyncError {
+/// will not clear on retry. The line names the first file ingest found
+/// unusable for the block, and why (#792).
+fn unavailable(
+    block_uuid: [u8; 16],
+    what: &'static str,
+    unusable: &BTreeMap<[u8; 16], UnusableFile>,
+) -> SyncError {
     tracing::warn!(
         block_uuid = %crate::vault::orchestrators::format_uuid_hyphenated(&block_uuid),
         missing = what,
-        "merge refused: a version it must read is unreadable (missing, out of size bounds, or failing authentication)"
+        cause = %refusal_cause(unusable.get(&block_uuid)),
+        "merge refused: a version it must read is unavailable"
     );
     SyncError::BlockCopyUnavailable { block_uuid }
+}
+
+/// The warn line's `cause`: the unusable file, or, when ingest found none,
+/// that no file holding the needed version was found.
+fn refusal_cause(file: Option<&UnusableFile>) -> String {
+    file.map_or_else(
+        || "no file holding the needed version was found".to_owned(),
+        ToString::to_string,
+    )
 }
 
 /// Check that every version of `block_uuid` a copy manifest claims is
@@ -105,6 +125,7 @@ pub(super) fn ensure_uncovered_copies_are_readable(
     trashed_clock: Option<&[VectorClockEntry]>,
     copies: &[ManifestSnapshot],
     envelopes: &[BlockEnvelope],
+    unusable: &BTreeMap<[u8; 16], UnusableFile>,
 ) -> Result<(), SyncError> {
     let readable: BTreeSet<_> = envelopes
         .iter()
@@ -136,7 +157,11 @@ pub(super) fn ensure_uncovered_copies_are_readable(
     if all_covered {
         Ok(())
     } else {
-        Err(unavailable(*block_uuid, "a conflict copy's block file"))
+        Err(unavailable(
+            *block_uuid,
+            "a conflict copy's block file",
+            unusable,
+        ))
     }
 }
 
@@ -182,6 +207,7 @@ mod tests {
             None,
             copies,
             envelopes,
+            &BTreeMap::new(),
         )
     }
 
@@ -249,6 +275,7 @@ mod tests {
             copies,
             diverging_blocks: BTreeMap::new(),
             trashed_envelopes: BTreeMap::new(),
+            unusable_files: BTreeMap::new(),
         }
     }
 
@@ -324,6 +351,7 @@ mod tests {
             Some(&trashed),
             &copies,
             &[],
+            &BTreeMap::new(),
         );
         assert!(got.is_ok());
     }
@@ -337,11 +365,32 @@ mod tests {
         .into_iter()
         .collect();
         assert!(matches!(
-            ensure_trash_collisions_are_decided(&collisions),
+            ensure_trash_collisions_are_decided(&collisions, &BTreeMap::new()),
             Err(SyncError::BlockCopyUnavailable { block_uuid }) if block_uuid == BLOCK
         ));
         let decided = [(BLOCK, TrashCollision::LiveWins)].into_iter().collect();
-        assert!(ensure_trash_collisions_are_decided(&decided).is_ok());
+        assert!(ensure_trash_collisions_are_decided(&decided, &BTreeMap::new()).is_ok());
+    }
+
+    /// The warn line names the unusable file and why, not a fixed list of
+    /// possible causes (#792).
+    #[test]
+    fn the_refusal_cause_names_the_unusable_file() {
+        let file = UnusableFile {
+            path: PathBuf::from("/v/trash/x.cbor.enc.7"),
+            cause: crate::sync::bundle::UnusableCause::Read(std::io::ErrorKind::PermissionDenied),
+        };
+        assert_eq!(
+            refusal_cause(Some(&file)),
+            format!(
+                "/v/trash/x.cbor.enc.7: read failed ({})",
+                std::io::ErrorKind::PermissionDenied
+            )
+        );
+        assert_eq!(
+            refusal_cause(None),
+            "no file holding the needed version was found"
+        );
     }
 
     #[test]

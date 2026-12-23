@@ -43,7 +43,7 @@ pub(crate) mod trash_collision;
 
 pub use bundle::{
     compute_manifest_hash, BlockDivergence, BlockEnvelope, ManifestHash, ManifestSnapshot,
-    VaultBundle,
+    UnusableCause, UnusableFile, VaultBundle,
 };
 pub use commit::commit_with_decisions;
 pub use draft::{

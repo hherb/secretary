@@ -105,6 +105,7 @@ fn compute_diff_plan_empty_bundle_returns_empty_vec() {
         copies: vec![],
         diverging_blocks: BTreeMap::new(),
         trashed_envelopes: BTreeMap::new(),
+        unusable_files: BTreeMap::new(),
     };
     let plan = compute_diff_plan(&bundle);
     assert!(plan.is_empty());
@@ -142,6 +143,7 @@ fn compute_diff_plan_returns_keys_in_ascending_order() {
         copies: vec![],
         diverging_blocks: diverging,
         trashed_envelopes: BTreeMap::new(),
+        unusable_files: BTreeMap::new(),
     };
     let plan = compute_diff_plan(&bundle);
     assert_eq!(plan, vec![[0xAA; 16], [0xBB; 16]]);
@@ -216,7 +218,11 @@ fn authenticate_block_envelope_rejects_garbage_bytes() {
         &ed,
         &pq,
     );
-    assert!(result.is_none(), "garbage bytes must not authenticate");
+    assert_eq!(
+        result,
+        Err(UnusableCause::Undecodable),
+        "garbage bytes must not authenticate"
+    );
 }
 
 #[test]
@@ -229,7 +235,11 @@ fn authenticate_block_envelope_rejects_empty_bytes() {
         &ed,
         &pq,
     );
-    assert!(result.is_none(), "empty bytes must not authenticate");
+    assert_eq!(
+        result,
+        Err(UnusableCause::Undecodable),
+        "empty bytes must not authenticate"
+    );
 }
 
 #[test]

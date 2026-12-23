@@ -93,6 +93,53 @@ pub struct VaultBundle {
     /// reason as `diverging_blocks`; each envelope wipes itself on drop.
     #[zeroize(skip)]
     pub trashed_envelopes: BTreeMap<[u8; 16], BlockEnvelope>,
+    /// The first block file ingest found unusable for each `block_uuid`, in
+    /// the order it reads them (the trashed file, the block's own file, its
+    /// conflict copies). Diagnostics only: `prepare_merge` names it in the
+    /// warn line it logs when it refuses with `BlockCopyUnavailable` (#792).
+    #[zeroize(skip)]
+    pub unusable_files: BTreeMap<[u8; 16], UnusableFile>,
+}
+
+/// A block file ingest could not use, and why. A path and a fieldless
+/// cause only: no decoder or I/O message text is kept.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnusableFile {
+    pub path: PathBuf,
+    pub cause: UnusableCause,
+}
+
+/// Why a block file was unusable.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UnusableCause {
+    /// Reading it failed (missing, permission denied, …).
+    Read(std::io::ErrorKind),
+    /// Empty, or larger than the ingest bound.
+    SizeOutOfBounds,
+    /// Not a decodable block-file envelope.
+    Undecodable,
+    /// Its `author_fingerprint` is not the vault owner's.
+    WrongAuthor,
+    /// Its hybrid signature does not verify under the owner's keys.
+    BadSignature,
+}
+
+impl std::fmt::Display for UnusableCause {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Read(kind) => write!(f, "read failed ({kind})"),
+            Self::SizeOutOfBounds => f.write_str("size out of bounds"),
+            Self::Undecodable => f.write_str("not a decodable block file"),
+            Self::WrongAuthor => f.write_str("author fingerprint is not the owner's"),
+            Self::BadSignature => f.write_str("signature does not verify"),
+        }
+    }
+}
+
+impl std::fmt::Display for UnusableFile {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}: {}", self.path.display(), self.cause)
+    }
 }
 
 /// Compute the BLAKE3-256 hash of the canonical manifest envelope

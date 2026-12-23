@@ -23,7 +23,9 @@ use std::path::{Path, PathBuf};
 use crate::crypto::aead::AeadKey;
 use crate::crypto::sig::{Ed25519Public, MlDsa65Public};
 use crate::identity::fingerprint::Fingerprint;
-use crate::sync::bundle::{BlockDivergence, BlockEnvelope, ManifestSnapshot, VaultBundle};
+use crate::sync::bundle::{
+    BlockDivergence, BlockEnvelope, ManifestSnapshot, UnusableCause, UnusableFile, VaultBundle,
+};
 use crate::sync::trash_collision;
 use crate::vault::block::VectorClockEntry;
 use crate::vault::{
@@ -39,8 +41,9 @@ use crate::vault::{
 const MAX_BLOCK_FILE_SIZE: usize = 16 * 1024 * 1024;
 
 /// Attempt to decode + authenticate one candidate block envelope
-/// against the canonical owner identity. Returns `Some(envelope)` if
-/// ALL THREE block-side MUST rules hold; returns `None` otherwise.
+/// against the canonical owner identity. Returns the envelope if ALL
+/// THREE block-side MUST rules hold, and otherwise the first rule's
+/// [`UnusableCause`].
 ///
 /// Block-side authentication reduces to three MUSTs (vs. five for
 /// manifests) — the manifest layer's vault_uuid binding and AEAD
@@ -58,14 +61,13 @@ const MAX_BLOCK_FILE_SIZE: usize = 16 * 1024 * 1024;
 /// The encrypted body is held verbatim inside [`BlockEnvelope::bytes`]
 /// — C.1.1b's `prepare_merge` is responsible for AEAD-decrypting on
 /// demand. Pure function — performs no I/O.
-#[must_use]
 pub(crate) fn authenticate_block_envelope(
     candidate_bytes: &[u8],
     candidate_source_path: PathBuf,
     expected_author_fp: Fingerprint,
     owner_ed25519_pk: &Ed25519Public,
     owner_ml_dsa_65_pk: &MlDsa65Public,
-) -> Option<BlockEnvelope> {
+) -> Result<BlockEnvelope, UnusableCause> {
     // Rule 1: decode envelope.
     let block_file = match decode_block_file(candidate_bytes) {
         Ok(bf) => bf,
@@ -75,7 +77,7 @@ pub(crate) fn authenticate_block_envelope(
                 error = %err,
                 "block conflict-copy rejected: decode failed"
             );
-            return None;
+            return Err(UnusableCause::Undecodable);
         }
     };
 
@@ -85,7 +87,7 @@ pub(crate) fn authenticate_block_envelope(
             path = %candidate_source_path.display(),
             "block conflict-copy rejected: author_fingerprint mismatch"
         );
-        return None;
+        return Err(UnusableCause::WrongAuthor);
     }
 
     // Rule 3: §8 hybrid signature verifies. verify_block_signature
@@ -96,10 +98,10 @@ pub(crate) fn authenticate_block_envelope(
             error = %err,
             "block conflict-copy rejected: hybrid signature verification failed"
         );
-        return None;
+        return Err(UnusableCause::BadSignature);
     }
 
-    Some(BlockEnvelope {
+    Ok(BlockEnvelope {
         bytes: candidate_bytes.to_vec(),
         source_path: candidate_source_path,
     })
@@ -132,7 +134,9 @@ pub(crate) fn authenticate_block_envelope(
 /// refuses the merge with `SyncError::BlockCopyUnavailable`, since every
 /// block that diverges by its manifests must be in the plan (#781). I/O
 /// errors during sibling enumeration ARE propagated because they
-/// indicate a folder-level problem.
+/// indicate a folder-level problem. Each block's first unusable file is
+/// recorded in `unusable` (see [`VaultBundle::unusable_files`]).
+#[allow(clippy::too_many_arguments)] // independent inputs, as ingest_conflict_copies
 pub(crate) fn ingest_block_divergence(
     folder: &Path,
     canonical: &Manifest,
@@ -141,6 +145,7 @@ pub(crate) fn ingest_block_divergence(
     canonical_owner_fp: Fingerprint,
     owner_ed25519_pk: &Ed25519Public,
     owner_ml_dsa_65_pk: &MlDsa65Public,
+    unusable: &mut BTreeMap<[u8; 16], UnusableFile>,
 ) -> Result<BTreeMap<[u8; 16], BlockDivergence>, std::io::Error> {
     let mut out: BTreeMap<[u8; 16], BlockDivergence> = BTreeMap::new();
     let collisions = trash_collision::collisions(canonical, copies, trashed);
@@ -166,6 +171,10 @@ pub(crate) fn ingest_block_divergence(
                     error = %err,
                     "canonical block file unreadable; skipping divergence ingest for this uuid"
                 );
+                unusable.entry(block_uuid).or_insert(UnusableFile {
+                    path: canonical_block_path,
+                    cause: UnusableCause::Read(err.kind()),
+                });
                 continue;
             }
         };
@@ -180,6 +189,7 @@ pub(crate) fn ingest_block_divergence(
             canonical_owner_fp,
             owner_ed25519_pk,
             owner_ml_dsa_65_pk,
+            unusable,
         )?;
 
         out.insert(
@@ -198,6 +208,7 @@ pub(crate) fn ingest_block_divergence(
         owner_ed25519_pk,
         owner_ml_dsa_65_pk,
         &mut out,
+        unusable,
     )?;
     Ok(out)
 }
@@ -286,6 +297,7 @@ pub(crate) fn ingest_conflict_copies(
         ibk,
     )?;
 
+    let mut unusable_files = BTreeMap::new();
     let trashed_envelopes = trashed::ingest_trashed_envelopes(
         folder,
         canonical,
@@ -293,6 +305,7 @@ pub(crate) fn ingest_conflict_copies(
         canonical_owner_fp,
         owner_ed25519_pk,
         owner_ml_dsa_65_pk,
+        &mut unusable_files,
     )?;
     let diverging_blocks = ingest_block_divergence(
         folder,
@@ -302,6 +315,7 @@ pub(crate) fn ingest_conflict_copies(
         canonical_owner_fp,
         owner_ed25519_pk,
         owner_ml_dsa_65_pk,
+        &mut unusable_files,
     )?;
 
     Ok(VaultBundle {
@@ -313,6 +327,7 @@ pub(crate) fn ingest_conflict_copies(
         copies,
         diverging_blocks,
         trashed_envelopes,
+        unusable_files,
     })
 }
 
