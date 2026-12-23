@@ -13,10 +13,10 @@ use super::*;
 /// of them.
 ///
 /// The canonical manifest and block are untouched, so the vault still
-/// opens; `files` MUST differ from the first sibling's, or this
-/// overwrites it. Call it at most once per vault: every call encrypts
-/// under the same [`BLOCK_NONCE_G`] / [`SIBLING_NONCE_C`], so a second
-/// call would reuse a key and nonce.
+/// opens; both fields of `files` MUST differ from the first sibling's, or
+/// this overwrites that file. Call it at most once per vault: every call
+/// encrypts under the same [`BLOCK_NONCE_G`] / [`SIBLING_NONCE_C`], so a
+/// second call would reuse a key and nonce.
 #[allow(dead_code)]
 pub fn add_concurrent_block_sibling(
     folder: &Path,
