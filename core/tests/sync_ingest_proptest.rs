@@ -9,8 +9,8 @@
 //!     authenticate (the resulting `bundle.copies` excludes the junk).
 //!   - `prop_ingest_order_and_naming_independent` (#828): for 1..=4
 //!     owner-signed siblings, some forged, exactly the genuine ones
-//!     authenticate, and the ingested bundle does not depend on which
-//!     name each sibling carries (hence on enumeration order).
+//!     authenticate, whichever name each sibling carries and so in
+//!     whatever order enumeration visits them.
 
 #![forbid(unsafe_code)]
 
@@ -221,14 +221,15 @@ proptest! {
     })]
 
     /// For 1..=4 owner-signed siblings, each genuine or forged, exactly the
-    /// genuine ones authenticate, and the bundle does not depend on naming:
-    /// the same envelopes re-filed under a permuted name assignment (so
+    /// genuine ones authenticate, and that does not depend on naming: the
+    /// same envelopes re-filed under rotated names (so with two or more,
     /// enumeration visits them in another order) ingest to the same copy
-    /// multiset and the same `diverging_blocks`.
+    /// multiset. `diverging_blocks` is not compared: the siblings differ
+    /// from canonical only in the manifest clock, so it is empty here.
     #[test]
     fn prop_ingest_order_and_naming_independent(
         specs in proptest::collection::vec(sibling_spec(), 1..=4),
-        perm_keys in proptest::collection::vec(any::<u32>(), 4),
+        rotation in any::<usize>(),
     ) {
         let canonical_clock = vec![VectorClockEntry { device_uuid: [0xAA; 16], counter: 1 }];
         let (folder_a, _tmp_a) = fresh_vault_with_clock(canonical_clock);
@@ -267,10 +268,12 @@ proptest! {
         }
         genuine.sort();
 
-        // Sibling i moves to the name sibling perm[i] had in A.
-        let mut perm: Vec<usize> = (0..specs.len()).collect();
-        perm.sort_by_key(|&j| perm_keys[j]);
-        for (i, &j) in perm.iter().enumerate() {
+        // Sibling i takes the name sibling (i + shift) % n had in A. A
+        // shift in 1..n moves every sibling once there are two or more.
+        let n = specs.len();
+        let shift = if n > 1 { 1 + rotation % (n - 1) } else { 0 };
+        for i in 0..n {
+            let j = (i + shift) % n;
             std::fs::copy(folder_a.join(&names[i]), folder_b.join(&names[j])).unwrap();
         }
 
@@ -282,7 +285,5 @@ proptest! {
             "exactly the genuine siblings authenticate");
         prop_assert_eq!(copy_clocks(&bundle_b), genuine,
             "renaming the siblings changes which ones authenticate");
-        prop_assert_eq!(&bundle_a.diverging_blocks, &bundle_b.diverging_blocks,
-            "renaming the siblings changes diverging_blocks");
     }
 }
