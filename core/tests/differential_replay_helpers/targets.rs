@@ -103,8 +103,9 @@ impl Target {
     /// both rejected (#634).
     ///
     /// Five: `manifest_body` (#634), `block_file` and `record` (#641),
-    /// `contact_card` (#641/#691), and `bundle_file` (#641). `block_file` needed no decoder reordering:
-    /// both implementations walk the §6.1 layout in the same order. What
+    /// `contact_card` (#641/#691), and `bundle_file` (#641). `block_file`
+    /// needed no decoder reordering: both implementations walk the §6.1
+    /// layout in the same order. What
     /// changed is what Python's raises carry: #641 split its merged sort/repeat
     /// check and typed its version checks `unsupported_version`. `record`
     /// compares strictly too, since `conformance.py`'s record decoder reports
@@ -212,46 +213,48 @@ impl Target {
     /// target arrive with one (#664).
     ///
     /// Whether it also floors STRICT token comparisons depends on the target.
-    /// Five targets are token-compared — `record`, `manifest_body`, `block_file`,
-    /// `contact_card` and `bundle_file` — and the phase-dependent tolerance
-    /// applies on `manifest_body` only. On
-    /// `record`, `block_file`, `contact_card` and `bundle_file` (#641) every
-    /// committed input both sides
-    /// reject therefore reaches a strict comparison — but this floor is not that
-    /// count ([`Target::min_strict_comparisons`] is). It also counts the committed ACCEPTING bases, which are compared
-    /// on re-encoded bytes rather than tokens: 4 of `record`'s 44
+    /// Five targets are token-compared — `record`, `manifest_body`,
+    /// `block_file`, `contact_card` and `bundle_file` — and the
+    /// phase-dependent tolerance applies on `manifest_body` only. On `record`,
+    /// `block_file`, `contact_card` and `bundle_file` (#641) every committed
+    /// input both sides reject therefore reaches a strict comparison — but
+    /// this floor is not that count ([`Target::min_strict_comparisons`] is).
+    /// It also counts the committed ACCEPTING bases, which are compared on
+    /// re-encoded bytes rather than tokens: 4 of `record`'s 44
     /// (`api_key.cbor`, `login.cbor`, `secure_note.cbor`,
-    /// `nesting__256_unknown.bin`, #667), 1 of `block_file`'s 31 (`golden.bin`),
-    /// 1 of `bundle_file`'s 15 (`golden.bin`, beside 14 single-fault seeds),
-    /// and 1 of `contact_card`'s 23 (`with_sigs.cbor` — `pre_sig.cbor` rejects,
-    /// `MissingField`, so it counts on the strict side), leaving 40, 30, 14 and 22
-    /// strict comparisons today (task 10 raised `contact_card` from 4 to 21, and
-    /// the #698 review's two `card_version` range seeds to 23: task 10's 17
-    /// generated single-fault seeds — 21 generated, four moved to a LOCAL
-    /// parity-order check rather than committed, since each measurably carries a
-    /// second, order-dependent fault crypto-design §6 does not rank against the
+    /// `nesting__256_unknown.bin`, #667), 1 of `block_file`'s 31
+    /// (`golden.bin`), 1 of `bundle_file`'s 15 (`golden.bin`, beside 14
+    /// single-fault seeds), and 1 of `contact_card`'s 23 (`with_sigs.cbor` —
+    /// `pre_sig.cbor` rejects, `MissingField`, so it counts on the strict
+    /// side), leaving 40, 30, 14 and 22 strict comparisons today (task 10
+    /// raised `contact_card` from 4 to 21, and the #698 review's two
+    /// `card_version` range seeds to 23: task 10's 17 generated single-fault
+    /// seeds — 21 generated, four moved to a LOCAL parity-order check rather
+    /// than committed, since each measurably carries a second,
+    /// order-dependent fault crypto-design §6 does not rank against the
     /// well-formedness walk (fix round 1; see
-    /// `rule_token_seeds_helpers::contact_card`'s module doc and Section RTS's
-    /// `_card_ordering_cases`) — all reaching a strict comparison, because
-    /// `contact_card` is [`Comparison::Strict`] rather than
+    /// `rule_token_seeds_helpers::contact_card`'s module doc and Section
+    /// RTS's `_card_ordering_cases`) — all reaching a strict comparison,
+    /// because `contact_card` is [`Comparison::Strict`] rather than
     /// [`Comparison::PhaseDependentTolerance`], which is the whole reason and
-    /// is a TARGET-level decision (see [`Target::comparison`]). This said "since none of
-    /// the eight tokens `contact_card` produces is phase-dependent", which is
-    /// false: `non_canonical_unclassified` IS phase-dependent and two committed
-    /// seeds carry it (`non_canonical_unclassified__trailing_bytes`,
-    /// `__non_shortest_created_at`). The conclusion held for a different reason,
-    /// and as written it told a reader that giving `contact_card` the
+    /// is a TARGET-level decision (see [`Target::comparison`]). This said
+    /// "since none of the eight tokens `contact_card` produces is
+    /// phase-dependent", which is false: `non_canonical_unclassified` IS
+    /// phase-dependent and two committed seeds carry it
+    /// (`non_canonical_unclassified__trailing_bytes`,
+    /// `__non_shortest_created_at`). The conclusion held for a different
+    /// reason, and as written it told a reader that giving `contact_card` the
     /// tolerance would be harmless — it would immediately excuse those two
-    /// (#698 review). And the floor
-    /// is taken before any decode, so it holds that figure only while every
-    /// `rule_token_seeds` seed still rejects, which that generator and Section
-    /// RTS check; this floor does not, but [`Target::min_strict_comparisons`] does, since
-    /// a seed that stops rejecting drops out of the strict count. (The `nesting__` seeds are labelled
-    /// too, and `nesting__256_unknown` ACCEPTS; `nesting_depth_seeds` and
-    /// Section NDL check those.) On `manifest_body` the gap is wider:
-    /// `tokens_agree` there lets a re-encode-visible token on either side stand
-    /// against most other manifest rules, so a change on the Rust
-    /// raise side could route more of that corpus onto tolerated pairs and shrink
+    /// (#698 review). And the floor is taken before any decode, so it holds
+    /// that figure only while every `rule_token_seeds` seed still rejects,
+    /// which that generator and Section RTS check; this floor does not, but
+    /// [`Target::min_strict_comparisons`] does, since a seed that stops
+    /// rejecting drops out of the strict count. (The `nesting__` seeds are
+    /// labelled too, and `nesting__256_unknown` ACCEPTS; `nesting_depth_seeds`
+    /// and Section NDL check those.) On `manifest_body` the gap is wider:
+    /// `tokens_agree` there lets a re-encode-visible token on either side
+    /// stand against most other manifest rules, so a change on the Rust raise
+    /// side could route more of that corpus onto tolerated pairs and shrink
     /// the real comparison toward zero with this floor, the tolerance breadth
     /// assertion and the negative control all green.
     /// [`Target::min_strict_comparisons`] floors that number (#658).
@@ -270,16 +273,18 @@ impl Target {
     /// The committed STRICT token comparisons this target must make (#658).
     ///
     /// A strict comparison is one `token_coverage::counts_toward_strict_floor`
-    /// counts: a pair `is_strict_comparison` accepts (both sides rejected with a
-    /// token and neither token carries the tolerance licence), or a label-bound
-    /// seed both sides rejected naming its bound token (#721). Either way agreement
-    /// is decided by token equality alone. [`Target::min_corpus_inputs`] cannot see the corpus being routed onto
-    /// tolerated pairs, since every input is still replayed and still agrees; this
-    /// can. The figures are what the committed corpus makes today, read off each
-    /// target's finish line, so moving one input on either side onto a phase-dependent token reds.
-    /// A floor, not an equality, for the reason [`Target::min_corpus_inputs`] gives.
-    /// A target that is not token-compared makes none: `every_target_is_classified`
-    /// holds its figure at 0, and every compared target's above 0.
+    /// counts: a pair `is_strict_comparison` accepts (both sides rejected with
+    /// a token and neither token carries the tolerance licence), or a
+    /// label-bound seed both sides rejected naming its bound token (#721).
+    /// Either way agreement is decided by token equality alone.
+    /// [`Target::min_corpus_inputs`] cannot see the corpus being routed onto
+    /// tolerated pairs, since every input is still replayed and still agrees;
+    /// this can. The figures are what the committed corpus makes today, read
+    /// off each target's finish line, so moving one input on either side onto
+    /// a phase-dependent token reds. A floor, not an equality, for the reason
+    /// [`Target::min_corpus_inputs`] gives. A target that is not
+    /// token-compared makes none: `every_target_is_classified` holds its
+    /// figure at 0, and every compared target's above 0.
     /// `manifest_body` rose 26 -> 43 with #721: its 17 single-fault seeds whose
     /// token is re-encode-visible are bound by label to that token
     /// (`seed_binding`), so they are compared on equality too. It rose 43 -> 44

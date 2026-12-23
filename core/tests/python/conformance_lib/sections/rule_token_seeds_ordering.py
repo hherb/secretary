@@ -20,8 +20,12 @@ an order drift at all; this check is what does.
 
 Rust's side of the parity: `core/src/vault/record_order_tests.rs` for
 `record`, one `#[test]` per row, each asserting the exact `RecordError` and
-its single-fault controls; `core/src/identity/card_order_tests.rs` for
-`contact_card`, the same shape; `core/src/unlock/bundle_file.rs`'s
+a control per fault (bar the truncated-key regression pin; two of those
+controls are bare maps that also lack the required keys, as that module's
+doc says); `core/tests/vault.rs`'s
+`a_vector_clock_disordered_before_a_later_repeat_reports_the_disorder` for
+`block_file`; `core/src/identity/card_order_tests.rs` for `contact_card`,
+the same shape as the record tests; `core/src/unlock/bundle_file.rs`'s
 `*_outranks_*` tests for `bundle_file`.
 
 Each row names the drift it catches. A row naming `None` is a regression pin

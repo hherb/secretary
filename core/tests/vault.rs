@@ -1118,6 +1118,60 @@ fn decode_rejects_vector_clock_unsorted() {
     );
 }
 
+/// A hand-built block header whose vector clock holds one entry per lead
+/// byte, in the order given; the rest of the file is omitted because
+/// `decode_header` judges the table before reading any further.
+fn header_with_vector_clock_leads(leads: &[u8]) -> Vec<u8> {
+    let mut header_bytes = Vec::new();
+    header_bytes.extend_from_slice(&MAGIC.to_be_bytes());
+    header_bytes.extend_from_slice(&FORMAT_VERSION.to_be_bytes());
+    header_bytes.extend_from_slice(&SUITE_ID.to_be_bytes());
+    header_bytes.extend_from_slice(&FILE_KIND_BLOCK.to_be_bytes());
+    header_bytes.extend_from_slice(&[0x11; 16]); // vault_uuid
+    header_bytes.extend_from_slice(&[0x42; 16]); // block_uuid
+    header_bytes.extend_from_slice(&1_714_060_800_000u64.to_be_bytes());
+    header_bytes.extend_from_slice(&1_714_060_800_500u64.to_be_bytes());
+    let count = u16::try_from(leads.len()).expect("a short table");
+    header_bytes.extend_from_slice(&count.to_be_bytes());
+    for &lead in leads {
+        header_bytes.extend_from_slice(&[lead; 16]); // device_uuid
+        header_bytes.extend_from_slice(&1u64.to_be_bytes()); // counter
+    }
+    header_bytes
+}
+
+/// Rust twin of Section RTS check 5's one `block_file` case: a vector clock
+/// `[high, low, low]` reports the FIRST adjacent pair that is not strictly
+/// ascending, so the disorder wins over the later repeat. Parity, not spec:
+/// §6.1 fixes no report order (#668). The two single-fault controls prove
+/// the body discriminates.
+#[test]
+fn a_vector_clock_disordered_before_a_later_repeat_reports_the_disorder() {
+    const LOW: u8 = 0x10;
+    const MID: u8 = 0x80;
+    const HIGH: u8 = 0xF0;
+    let decode = |leads: &[u8]| {
+        decode_block_file(&header_with_vector_clock_leads(leads))
+            .expect_err("a faulted vector clock must be rejected")
+    };
+
+    let disorder_alone = decode(&[HIGH, LOW, MID]);
+    assert!(
+        matches!(disorder_alone, BlockError::VectorClockNotSorted),
+        "got {disorder_alone:?}"
+    );
+    let repeat_alone = decode(&[LOW, HIGH, HIGH]);
+    assert!(
+        matches!(repeat_alone, BlockError::VectorClockDuplicateDevice),
+        "got {repeat_alone:?}"
+    );
+    let both = decode(&[HIGH, LOW, LOW]);
+    assert!(
+        matches!(both, BlockError::VectorClockNotSorted),
+        "got {both:?}"
+    );
+}
+
 // ---------------------------------------------------------------------------
 // Block-uuid header-vs-plaintext cross-check
 // ---------------------------------------------------------------------------
