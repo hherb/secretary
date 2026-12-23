@@ -132,9 +132,10 @@ pub fn run_one(
 /// for a caller that can never prompt. `core/tests/sync_pass_kat.rs` and
 /// `conformance.py`'s sync-pass section both replay its truth table from
 /// `core/tests/data/sync_pass_kat/cases.json`, which names this function.
-/// Neither calls it (each re-derives the table), so deleting it would red no
-/// gate, but it would leave that fixture describing a function that does not
-/// exist.
+/// Neither replay calls it (each re-derives the table), so neither would
+/// notice it gone. Deleting it would leave that fixture describing a function
+/// that does not exist, and drop the integration tests in
+/// `cli/tests/sync_pass_integration.rs` that exercise it.
 ///
 /// # Errors
 /// Any [`SyncError`] from the underlying `sync_once` / `prepare_merge` /
