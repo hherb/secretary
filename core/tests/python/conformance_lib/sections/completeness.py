@@ -54,6 +54,9 @@ _NON_DRIVER_MODULES = (
     "manifest_uniqueness_writer",
     "manifest_canonicality_corpus",
     "value_type_structure",
+    "value_type_cases",
+    "value_type_trash_entry",
+    "value_type_dispatch",
 )
 
 

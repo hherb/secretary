@@ -29,7 +29,7 @@ core/tests/          — integration tests; tests/data/ holds KATs and fuzz regr
 core/tests/python/conformance.py           — clean-room verifier ENTRYPOINT (156 lines; the PEP
                                              723 header is the sole dependency declaration).
                                              `conformance.py:NNN` citations predating #593 are
-                                             stale — the verifier is now an 84-file package.
+                                             stale — the verifier is now an 87-file package.
                                              RE-MEASURE: `find core/tests/python/conformance_lib
                                              -name '*.py' | wc -l` — this line said 62 while the
                                              paragraph below said 65 for a whole slice, and said
@@ -41,7 +41,9 @@ core/tests/python/conformance.py           — clean-room verifier ENTRYPOINT (1
                                              #725 split out `codec/manifest_shape.py`,
                                              81 -> 82; #553 added
                                              `sections/device_kek_kat.py`, 82 -> 83; #682
-                                             added `sections/section_guard.py`, 83 -> 84).
+                                             added `sections/section_guard.py`, 83 -> 84;
+                                             #683 split Section VT into three more
+                                             `sections/value_type_*.py` modules, 84 -> 87).
 core/tests/python/conformance_lib/         — DIRECTORY module (#593), the verifier itself: no
                                              dependency on `secretary-core`; proves the spec is
                                              implementable from `docs/` alone. `wire/` parses to
@@ -442,15 +444,17 @@ Practical consequence: when a Rust change alters observable byte format or merge
 was 6849 lines; it is now 156 again (156 until #550's dependency-bound comment,
 160 until #660's strict argv parse, 162 until #682 moved the section loop
 into `sections/registry.py`'s `run_sections`),
-over an **84**-file package (re-measured at #682's Section SX; see the dated
-re-measurement entries below) whose largest module is
-`sections/value_type_discipline.py` at **850** lines, then
-`sections/value_type_structure.py` at 550, `codec/scanner.py` at 497 (479
-until #615's `Rule62` enum, three lines under the threshold),
-`sections/nesting_depth.py` at 492 and `sections/manifest_canonicality_cause.py`
-at 492 (all re-measured at #624, whose MCC docstring line took
-`manifest_canonicality_cause.py` 491 -> 492) — **two** past the
-500-line split threshold (#683). That count was three at the #689
+over an **87**-file package (re-measured at #683's Section VT split; see the
+dated re-measurement entries below) whose largest module is
+`codec/scanner.py` at **497** lines (479 until #615's `Rule62` enum, three
+lines under the threshold), then `sections/nesting_depth.py` at 492 and
+`sections/manifest_canonicality_cause.py` at 492 (re-measured at #624, whose
+MCC docstring line took `manifest_canonicality_cause.py` 491 -> 492) —
+**none** past the 500-line split threshold since #683 split
+`sections/value_type_discipline.py` 850 -> 450 (out to
+`value_type_cases.py` 241 and `value_type_trash_entry.py` 202) and
+`sections/value_type_structure.py` 550 -> 420 (check 4b out to
+`value_type_dispatch.py` 143). Until #683 that count was two. It was three at the #689
 merge-base, two after #641/#691 shrank `sections/nesting_depth.py` 30 net
 lines (522 -> 492) while deleting the now-callerless
 `reject_excessive_nesting` and its content-blind entry-point machinery, three
@@ -535,12 +539,15 @@ the six, and `scanner.py` back in; then #725 split
 `codec/manifest_decode.py` 501 -> 371, taking it out of the six and
 `sections/required_key_determinism.py` back in; then #615 grew
 `codec/scanner.py` 479 -> 497, from fifth to third; then #624 grew
-`manifest_canonicality_cause.py` 491 -> 492, tying fourth):
-850 `value_type_discipline.py`, 550 `value_type_structure.py`,
+`manifest_canonicality_cause.py` 491 -> 492, tying fourth; then #683 split
+the two Section VT modules, 850 -> 450 and 550 -> 420, from first and second
+to fourth and fifth):
 497 `codec/scanner.py`, 492 `sections/nesting_depth.py`,
 492 `sections/manifest_canonicality_cause.py`,
-390 `sections/required_key_determinism.py` — TWO past the 500-line threshold
-(`codec/manifest_decode.py` was a third at 501 from #723 until #725). The
+450 `sections/value_type_discipline.py`, 420 `sections/value_type_structure.py`,
+390 `sections/required_key_determinism.py` — NONE past the 500-line threshold
+since #683 (two before it; `codec/manifest_decode.py` was a third at 501 from
+#723 until #725). The
 concrete effect of #641/#691 on the ranking: `nesting_depth.py` fell out of
 the "past the 500-line threshold" set entirely (522 -> 492, now under 500)
 and dropped from second place to a near-tie against
@@ -758,7 +765,9 @@ file. `record` swept clean (52 bodies, 0 divergences), the negative control
 for both the method and #641's record work.
 
 Section **VT** (`sections/value_type_discipline.py` +
-`sections/value_type_structure.py`) holds **eight** checks — five as shipped,
+`sections/value_type_structure.py`, plus `value_type_cases.py`,
+`value_type_trash_entry.py` and `value_type_dispatch.py` since #683's split)
+holds **eight** checks — five as shipped,
 three added in the #679 review. Four are worth knowing:
 
 - **Every check has a PASS LINE reporting what it RAN, and that is the
