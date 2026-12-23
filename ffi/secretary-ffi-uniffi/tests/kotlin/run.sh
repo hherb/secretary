@@ -129,7 +129,9 @@ mkdir -p "$LIB_DIR"
 trap 'rm -f "$JNA_JAR.tmp"' EXIT
 if [[ ! -f "$JNA_JAR" ]]; then
     echo "==> fetching jna-${JNA_VERSION}.jar from Maven Central"
-    curl -fsSL "$JNA_URL" -o "$JNA_JAR.tmp"
+    # Maven Central rate-limits CI (429, #877). curl retries that and 5xx, and
+    # honours Retry-After; the time cap stops a long one from stalling the job.
+    curl -fsSL --retry 5 --retry-max-time 120 "$JNA_URL" -o "$JNA_JAR.tmp"
     mv "$JNA_JAR.tmp" "$JNA_JAR"
 fi
 # Always verify, even on a cached jar: a corrupted local file would
