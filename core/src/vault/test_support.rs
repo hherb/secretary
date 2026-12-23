@@ -23,8 +23,8 @@ pub(crate) fn cbor_map_bytes_unsorted(entries: &[(Value, Value)]) -> Vec<u8> {
 /// The match and the count are one declaration (#704). A new variant is a
 /// compile error until its pattern is added, and adding it raises the count,
 /// so a mapping table that leaves the new variant's row out reds its coverage
-/// assertion. A hand-written count literal could be bumped (or left alone)
-/// without the row, and the assertion passed.
+/// assertion. With a hand-written count literal, an author who left both the
+/// row and the literal alone passed.
 ///
 /// Each pattern is a `pat_param`, so a top-level `A | B` is two patterns and
 /// counts twice. What it cannot see is an entry that covers several variants
