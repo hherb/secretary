@@ -126,7 +126,7 @@ fn read_canonical_block_records(folder: &std::path::Path, block_uuid: [u8; 16]) 
 #[test]
 fn partial_commit_recovers_via_idempotent_re_run() {
     // Step 0: discover the golden vault's first block_uuid in a throwaway
-    // open, mirroring the pattern in sync_merge_vetoes.rs::make_veto_fixture.
+    // open, mirroring the pattern in sync_merge_vetoes_helpers::make_veto_fixture.
     let (probe_folder, _probe_tmp) = sync_helpers::fresh_vault_with_clock(Vec::new());
     let block_uuid = sync_helpers::golden_vault_001_first_block_uuid(&probe_folder);
 
