@@ -12,7 +12,8 @@ use super::targets::Target;
 ///
 /// `token` is `None` only for targets whose error type has no `rule_token()`
 /// yet (#641). For a token-compared target a `None` here is a harness
-/// failure, never agreement.
+/// failure, never agreement. So is `Some("internal_error")` on any target
+/// (#701): [`super::agreement`] reads it as Rust failing, not as a verdict.
 pub struct RustRejection {
     pub token: Option<&'static str>,
     pub detail: String,
