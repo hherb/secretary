@@ -1162,7 +1162,8 @@ fn a_vector_clock_disordered_before_a_later_repeat_reports_the_disorder() {
 /// Deleting one is a compile error until its row goes too, and then
 /// [`every_python_ordering_row_has_its_rust_twin`] reds against the count the
 /// Python builder is held to.
-const ORDER_TWINS: &[fn()] = &[a_vector_clock_disordered_before_a_later_repeat_reports_the_disorder];
+const ORDER_TWINS: &[fn()] =
+    &[a_vector_clock_disordered_before_a_later_repeat_reports_the_disorder];
 
 #[test]
 fn every_python_ordering_row_has_its_rust_twin() {
