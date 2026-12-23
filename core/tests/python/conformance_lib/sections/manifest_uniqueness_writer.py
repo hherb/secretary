@@ -171,9 +171,9 @@ def _writer_half_issues(control_body: bytes) -> list[str]:
             # The edits hard-index (`m["blocks"][2]`, `m["trash"][1]`, ...),
             # and `IndexError`/`TypeError` are NOT in `_REJECTION_EXCEPTIONS`
             # -- so before #608's review this line raised straight out of
-            # `main()`, which does not guard `section.run()`. That is a
-            # traceback with NO `FAIL:` line, and every section registered
-            # after MUQ (RC, DET, REG) never runs. Fail-closed on the exit
+            # `main()`, which did not guard `section.run()` until #682. That
+            # was a traceback with NO `FAIL:` line, and every section registered
+            # after MUQ (RC, DET, REG) never ran. Fail-closed on the exit
             # code, fail-SILENT on the diagnosis.
             #
             # This is the same guard the reader half already carries for the

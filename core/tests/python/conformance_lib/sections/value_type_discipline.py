@@ -79,9 +79,9 @@ _CARD_BASE = "with_sigs.cbor"
 _TOML_BASE = "golden.toml"
 _MANIFEST_BASE = "uniq__control__all_distinct.bin"
 
-#: What a body-builder can raise: ANY exception. `main()` has NO per-section
-#: catch, so an escape here is a traceback with no `FAIL:` line that also skips
-#: every LATER section, REG included. The guard used to be
+#: What a body-builder can raise: ANY exception. An escape here ends VT at a
+#: bare `FAIL: ... (raised ...)` (#682; it used to skip every later section)
+#: and loses every later case's verdict. The guard used to be
 #: `(OSError, ValueError)` while `_manifest_base` indexes `root["trash"][0]`
 #: and `_cbor_sub` walks a path -- `KeyError`/`IndexError`/`TypeError` all
 #: escaped, and so did `cbor2.CBORDecodeEOF`, which is an `EOFError` rather

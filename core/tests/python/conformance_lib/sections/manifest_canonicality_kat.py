@@ -98,10 +98,10 @@ def section_manifest_canonicality_kat() -> tuple[bool, list[str]]:
         label = row["label"]
         labels.append(label)
         bodies.append(row["manifest_body_hex"])
-        # A malformed fixture must produce a FAIL line, not a traceback out
-        # of `main()`. This section runs before MCC, MUQ, RC, DET and REG,
-        # so an escaping `ValueError` here silently skips all five --
-        # including REG, which is what proves the registry is complete
+        # A malformed fixture must produce a FAIL line naming the row. Until
+        # #682 an escaping `ValueError` here also skipped MCC, MUQ, RC, DET
+        # and REG; now it is a bare `raised ValueError` FAIL that names no
+        # row and drops the rest of this section's checks
         # (#614 review; MCC's own copy of this hazard was fixed with it).
         try:
             body = bytes.fromhex(row["manifest_body_hex"])

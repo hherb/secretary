@@ -146,9 +146,9 @@ def _parse_report(raw: str) -> tuple[dict[str, dict], list[str]]:
     """The probe's rows keyed by label, or the issues that stopped the parse.
 
     Every shape assumption is checked HERE. Letting one raise instead would
-    abort the whole verifier with a traceback rather than a `FAIL:` line --
-    still fail-closed, but illegible, and `conformance.py`'s documented exit
-    codes promise one failure line per failed section.
+    end DET at a bare `FAIL: ... (raised ...)` (#682; until then it aborted
+    the whole verifier) -- still fail-closed, but it names no row and drops
+    DET's other checks.
     """
     issues: list[str] = []
     try:

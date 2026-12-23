@@ -167,7 +167,7 @@ def row_issues(index: int, row: object) -> list[str]:
     a row missing `manifest_body_hex`, and a row that is a string rather than
     an object each escaped MCK as an uncaught `KeyError`/`TypeError`, i.e. a
     traceback out of `main()` with no `FAIL:` line, silently skipping MCC,
-    MUQ, RC, DET and REG (before #682 gave `run_sections` its guard).
+    MUQ, RC, DET and REG (that was before #682's `run_sections` guard).
 
     `label`'s TYPE is checked as well as its presence: a non-string label is
     collected into a set by both sections, so a JSON list reached

@@ -159,7 +159,7 @@ class DuplicateMapKey(ValueError):
     two consumers, not two independent checks -- so every existing caller
     keeps scoring these as a verdict rather than as a harness failure.
     Section CS asserts the base class for this type and `NonCanonicalItem`
-    alike; losing it aborts the run with a traceback and no `FAIL:` line.
+    alike; losing it makes Section CS RAISE, a bare `raised ...` FAIL (#682).
     """
 
     # One token for the whole class: a duplicate map key is always the same

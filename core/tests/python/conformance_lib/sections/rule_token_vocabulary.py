@@ -145,7 +145,7 @@ def _vocabulary() -> dict:
     """The shared token table, or a raise carrying a readable reason.
 
     Both this and `_corpus_bodies` are called from `section_rule_token_vocabulary`
-    inside a `try`, because `conformance.py`'s `main()` wraps no section call:
+    inside a `try`, because until #682 `conformance.py`'s `main()` wrapped no section call:
     a `FileNotFoundError` from a moved fixture, or a `KeyError` from a malformed
     one, escaped as a traceback with no `FAIL:` line and took Sections RC, DET
     and REG down with it, RTV being registered ahead of all three.  CLAUDE.md
