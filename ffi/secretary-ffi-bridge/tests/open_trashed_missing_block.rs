@@ -20,8 +20,8 @@ use std::path::{Path, PathBuf};
 
 use secretary_core::vault::format_uuid_hyphenated;
 use secretary_ffi_bridge::{
-    list_trashed_blocks, open_vault_with_password, sync_vault_with_session_in, trash_block,
-    OpenVaultOutput, SyncOutcomeDto,
+    list_trashed_blocks, open_vault_with_password, set_platform_state_dir,
+    sync_vault_with_session_in, trash_block, OpenVaultOutput, SyncOutcomeDto,
 };
 use secretary_test_utils::{copy_dir_recursive, copy_dir_to_tempdir, golden_vault_001_password};
 
@@ -63,6 +63,12 @@ fn fork(base: &Path) -> (tempfile::TempDir, OpenVaultOutput) {
 
 #[test]
 fn a_788_folder_opens_syncs_and_reopens_with_the_block_trashed() {
+    // The app under test is A's: every open's §10 check reads A's state dir,
+    // as the apps install theirs before any open (#746). Set once per
+    // process; this binary holds only this test.
+    let a_state = tempfile::tempdir().expect("A's state dir");
+    set_platform_state_dir(a_state.path()).expect("set_platform_state_dir");
+
     // Common ancestor: golden_vault_001 plus blocks X and Y.
     let base = copy_dir_to_tempdir(&fixture_folder("golden_vault_001"));
     {
@@ -80,9 +86,23 @@ fn a_788_folder_opens_syncs_and_reopens_with_the_block_trashed() {
         }
     }
 
+    // B edits Y without seeing A's trash. B goes first: once A has synced,
+    // A's baseline dominates the untouched base and B's fork's open would be
+    // refused as a rollback.
+    let (b_dir, b) = fork(base.path());
+    save_one_record_block(
+        &b.identity,
+        &b.manifest,
+        Y_BLOCK,
+        SEED_RECORD,
+        "f",
+        "b",
+        TRASH_MS,
+    );
+    drop(b);
+
     // A trashes X and syncs its own folder, so A's state dir remembers A's
-    // clock; B edits Y without seeing the trash.
-    let a_state = tempfile::tempdir().expect("A's state dir");
+    // clock.
     let (a_dir, a) = fork(base.path());
     trash_block(&a.identity, &a.manifest, X_BLOCK, A_UUID, TRASH_MS).expect("A trashes X");
     let first = sync_vault_with_session_in(
@@ -95,17 +115,6 @@ fn a_788_folder_opens_syncs_and_reopens_with_the_block_trashed() {
     .expect("A's first sync");
     assert!(matches!(first, SyncOutcomeDto::AppliedAutomatically));
     drop(a);
-    let (b_dir, b) = fork(base.path());
-    save_one_record_block(
-        &b.identity,
-        &b.manifest,
-        Y_BLOCK,
-        SEED_RECORD,
-        "f",
-        "b",
-        TRASH_MS,
-    );
-    drop(b);
 
     // The cloud reconcile: B canonical, A's manifest a conflict copy, A's
     // move of X into trash/ applied.
