@@ -31,9 +31,10 @@ from payload_guard.controls.core import NEGATIVE_CONTROLS, POSITIVE_CONTROLS
 from payload_guard.controls.wrapper import (
     WRAPPER_NEGATIVE_CONTROLS, WRAPPER_POSITIVE_CONTROLS,
 )
+from payload_guard.alias_const import resolve_consts
+from payload_guard.decoys import discover_local_detail_decoys
 from payload_guard.discovery import (
-    _discover_tier_inputs, discover_declarations, discover_local_detail_decoys,
-    discover_scanned_error_type_names, resolve_consts,
+    _discover_tier_inputs, discover_declarations, discover_scanned_error_type_names,
 )
 from payload_guard.lexer import LEXER_SAMPLE, discovery_view, lex_spans, strip_comments
 from payload_guard.roots import SCAN_ROOTS, ScanRoot

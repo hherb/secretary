@@ -17,9 +17,9 @@ from pathlib import Path
 
 from payload_guard.allowlist import load_allowlist
 from payload_guard.config import ALLOWLIST_PATH, DETAIL_MODULE_REL, REPO_ROOT
+from payload_guard.decoys import discover_local_detail_decoys
 from payload_guard.discovery import (
-    _discover_tier_inputs, discover_local_detail_decoys,
-    discover_scanned_error_type_names,
+    _discover_tier_inputs, discover_scanned_error_type_names,
 )
 from payload_guard.roots import SCAN_ROOTS, ScanRoot
 from payload_guard.rules.e1 import scan_source

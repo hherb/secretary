@@ -27,9 +27,8 @@ from __future__ import annotations
 
 import re
 
-from payload_guard.discovery import (
-    _inside, discover_error_struct_declarations, discovery_cfg_test_spans_strict,
-)
+from payload_guard.discovery import discover_error_struct_declarations
+from payload_guard.scopes import _inside, discovery_cfg_test_spans_strict
 from payload_guard.lexer import balanced_braces, balanced_slice, strip_comments
 from payload_guard.parsing import skip_attributes, split_top_level
 from payload_guard.rules.e1 import VARIANT_RE, parse_fields

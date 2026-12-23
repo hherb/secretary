@@ -100,7 +100,7 @@ of the bridge's gated fields to that newtype and then NARROWED the root's
 accepted set to it, so a new bridge error type cannot opt back out by
 declaring the old `String` spelling (`BP51` pins the denial, `BN28` the
 acceptance). That spelling-based acceptance is guarded on its own side by
-`discover_local_detail_decoys` (`payload_guard/discovery.py`), which
+`discover_local_detail_decoys` (`payload_guard/decoys.py`), which
 WITHDRAWS the `Detail` spelling from this carve-out on any root where a
 second, same-spelled `struct`/`enum`/`union`/`type Detail` is DECLARED
 outside the root's sanctioned module — see that function's own LIMITS for
@@ -599,7 +599,7 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   future DTO can re-enable them WITH live sites and a fresh review.
 - RULE E2's GATED-FIELD CARVE-OUT MATCHES A TYPE SPELLING, and the decoy
   withdrawal that guards it (`discover_local_detail_decoys`,
-  `payload_guard/discovery.py`) sees DECLARATIONS ONLY. It scans the whole
+  `payload_guard/decoys.py`) sees DECLARATIONS ONLY. It scans the whole
   root EXCEPT the root's own sanctioned module, so a second
   `struct|enum|union|type Detail` anywhere else withdraws the spelling from
   the carve-out entirely (`BP54`/`BP55` pin the struct and enum forms,
@@ -726,7 +726,7 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   is a whole test-only FILE this guard has no way to recognise from inside,
   so its construction sites — `payload_guard/rules/e3.py`'s
   `scan_bridge_construction_sites`, via `discovery_cfg_test_spans_strict`
-  in `payload_guard/discovery.py` — are scanned like shipped ones. That is
+  in `payload_guard/scopes.py` — are scanned like shipped ones. That is
   the fail-closed direction — findings in test code, never a missed shipped
   one — and the remedy is an allowlist entry naming the parent's gate.
   The `_strict` matcher is #496's split: these spans are consumed in TWO
@@ -805,10 +805,10 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   in — is name resolution, and closing it requires a real type resolver,
   which is out of scope for a pattern-based guard. `--self-test` pins the
   shapes that DO occur, not every shape that could be contrived to evade it.
-- `find_type_aliases` (`payload_guard/discovery.py`) drops any spelling that
+- `find_type_aliases` (`payload_guard/alias_const.py`) drops any spelling that
   resolves to DIFFERENT right-hand sides across files rather than guessing
   which one is "real" — see `run_real_scan` (`payload_guard/scan.py`).
-  `resolve_consts` (`payload_guard/discovery.py`) drops a `const` spelling
+  `resolve_consts` (`payload_guard/alias_const.py`) drops a `const` spelling
   on the same discipline: more than one module-scope declaration, or any
   `static` / excluded-scope declaration of that name, and the spelling is
   not credited. An earlier round unioned const names tree-wide on the
@@ -875,8 +875,8 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   undecidable on a view where the literal has been blanked.
 - `discover_declarations` (`payload_guard/discovery.py`) credits only
   MODULE-SCOPE declarations: anything inside a brace block that is not a
-  `mod name { ... }` block is skipped (`non_module_block_spans`, same
-  module), which covers a trait's or an `impl`'s ASSOCIATED `type` /
+  `mod name { ... }` block is skipped (`non_module_block_spans`,
+  `payload_guard/scopes.py`), which covers a trait's or an `impl`'s ASSOCIATED `type` /
   `const` (a per-impl binding, e.g. `type Ek = ...;` in a KEM trait impl),
   and anything local to a `fn` body. `const` discovery additionally skips
   `#[cfg(test)]`-gated items (`cfg_test_spans`, same module): six of the
@@ -993,8 +993,9 @@ Filing a new one means adding it here AND there.
         equivalent for a tuple-struct constructor, so E6 is the ONLY
         enforcement. Also records that the derived decoy-identifier set is
         PascalCase-only by reviewed choice. Same root cause as #512.
-- #874  `payload_guard/discovery.py` is still about twice the 500-line
-        convention after #495's split; the candidate seams are listed there.
+- #874  CLOSED IN CODE. `payload_guard/discovery.py` (1012 lines after
+        #495) moved three groups out verbatim, to `scopes.py`,
+        `alias_const.py` and `decoys.py`; it is under 500 lines now.
 - #883  A local named after a gated TYPE but bound other than by `let`
         (a parameter, closure, `match` / `for` binding, or inside a
         pattern) still launders on the wrapper roots — LIMITS shape (e),
