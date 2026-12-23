@@ -154,8 +154,8 @@ pub async fn repair_vault(
     repair_vault_impl(state.inner(), &folder_path, password.expose(), approvals)
 }
 
-/// Testable core. Synchronous, no Tauri runtime needed. See
-/// [`repair_vault_core`].
+/// Testable core. Synchronous, no Tauri runtime needed. Runs the bridge's
+/// Argon2id repair with the session mutex released; see `repair_vault_core`.
 pub fn repair_vault_impl(
     state: &Mutex<VaultSession>,
     folder_path: &str,
@@ -263,8 +263,9 @@ pub async fn preview_repair(
     preview_repair_impl(state.inner(), &folder_path, password.expose())
 }
 
-/// Testable core. Synchronous, no Tauri runtime needed. See
-/// [`preview_repair_core`].
+/// Testable core. Synchronous, no Tauri runtime needed. Runs the bridge's
+/// Argon2id preview with the session mutex released; see
+/// `preview_repair_core`.
 pub fn preview_repair_impl(
     state: &Mutex<VaultSession>,
     folder_path: &str,
