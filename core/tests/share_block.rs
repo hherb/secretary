@@ -124,7 +124,6 @@ fn decrypt_block_file_as(
 }
 
 /// Try-decrypt: returns Result so tests can assert error variants.
-#[allow(clippy::too_many_arguments)]
 fn try_decrypt_block_file_as(
     block_path: &Path,
     sender_card: &ContactCard,

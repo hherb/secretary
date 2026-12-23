@@ -86,6 +86,10 @@ const SIBLING_MANIFEST_FILENAME: &str = "manifest.cbor.enc.sync-conflict-from-de
 /// so the resulting filename is recognised by
 /// `enumerate_block_siblings`.
 const SIBLING_BLOCK_SUFFIX: &str = ".sync-conflict-from-device-bb";
+const SIBLING_FILES: sync_helpers::SiblingFiles<'static> = sync_helpers::SiblingFiles {
+    manifest_filename: SIBLING_MANIFEST_FILENAME,
+    block_suffix: SIBLING_BLOCK_SUFFIX,
+};
 /// `cases` cap shared across the four properties. Each case builds one
 /// or two `fresh_vault_two_concurrent_blocks` fixtures (open_vault
 /// Argon2 + two block encryptions + two manifest signs) and runs at
@@ -187,24 +191,27 @@ pub fn build_no_veto_fixture(
 
     let (folder, tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
-        vec![live_record(
-            NONCONFLICTING_RECORD_CANONICAL_UUID,
-            CANONICAL_DEVICE_UUID,
-            LOCAL_LAST_MOD_MS,
-            "canonical",
-        )],
-        canonical_block_clock,
-        canonical_manifest_clock,
-        vec![live_record(
-            NONCONFLICTING_RECORD_SIBLING_UUID,
-            SIBLING_DEVICE_UUID,
-            SIBLING_NONCONFLICTING_LAST_MOD_MS,
-            "sibling",
-        )],
-        sibling_block_clock,
-        sibling_manifest_clock,
-        SIBLING_MANIFEST_FILENAME,
-        SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![live_record(
+                NONCONFLICTING_RECORD_CANONICAL_UUID,
+                CANONICAL_DEVICE_UUID,
+                LOCAL_LAST_MOD_MS,
+                "canonical",
+            )],
+            block_clock: canonical_block_clock,
+            manifest_clock: canonical_manifest_clock,
+        },
+        sync_helpers::BlockCopy {
+            records: vec![live_record(
+                NONCONFLICTING_RECORD_SIBLING_UUID,
+                SIBLING_DEVICE_UUID,
+                SIBLING_NONCONFLICTING_LAST_MOD_MS,
+                "sibling",
+            )],
+            block_clock: sibling_block_clock,
+            manifest_clock: sibling_manifest_clock,
+        },
+        SIBLING_FILES,
         COMMIT_NOW_MS,
     );
     (folder, tmp, block_uuid)
@@ -249,24 +256,27 @@ pub fn build_same_block_field_lww_no_veto_fixture(
 
     let (folder, tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
-        vec![live_record(
-            NONCONFLICTING_RECORD_CANONICAL_UUID,
-            CANONICAL_DEVICE_UUID,
-            LOCAL_LAST_MOD_MS,
-            "canonical",
-        )],
-        canonical_block_clock,
-        canonical_manifest_clock,
-        vec![live_record(
-            NONCONFLICTING_RECORD_CANONICAL_UUID,
-            SIBLING_DEVICE_UUID,
-            SIBLING_NONCONFLICTING_LAST_MOD_MS,
-            "sibling",
-        )],
-        sibling_block_clock,
-        sibling_manifest_clock,
-        SIBLING_MANIFEST_FILENAME,
-        SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![live_record(
+                NONCONFLICTING_RECORD_CANONICAL_UUID,
+                CANONICAL_DEVICE_UUID,
+                LOCAL_LAST_MOD_MS,
+                "canonical",
+            )],
+            block_clock: canonical_block_clock,
+            manifest_clock: canonical_manifest_clock,
+        },
+        sync_helpers::BlockCopy {
+            records: vec![live_record(
+                NONCONFLICTING_RECORD_CANONICAL_UUID,
+                SIBLING_DEVICE_UUID,
+                SIBLING_NONCONFLICTING_LAST_MOD_MS,
+                "sibling",
+            )],
+            block_clock: sibling_block_clock,
+            manifest_clock: sibling_manifest_clock,
+        },
+        SIBLING_FILES,
         COMMIT_NOW_MS,
     );
     (folder, tmp, block_uuid)
@@ -302,23 +312,26 @@ pub fn build_single_veto_fixture(
 
     let (folder, tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
-        vec![live_record(
-            RECORD_A_UUID,
-            CANONICAL_DEVICE_UUID,
-            LOCAL_LAST_MOD_MS,
-            "canonical",
-        )],
-        canonical_block_clock,
-        canonical_manifest_clock,
-        vec![tombstoned_record(
-            RECORD_A_UUID,
-            SIBLING_DEVICE_UUID,
-            SIBLING_TOMBSTONE_AT_MS,
-        )],
-        sibling_block_clock,
-        sibling_manifest_clock,
-        SIBLING_MANIFEST_FILENAME,
-        SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![live_record(
+                RECORD_A_UUID,
+                CANONICAL_DEVICE_UUID,
+                LOCAL_LAST_MOD_MS,
+                "canonical",
+            )],
+            block_clock: canonical_block_clock,
+            manifest_clock: canonical_manifest_clock,
+        },
+        sync_helpers::BlockCopy {
+            records: vec![tombstoned_record(
+                RECORD_A_UUID,
+                SIBLING_DEVICE_UUID,
+                SIBLING_TOMBSTONE_AT_MS,
+            )],
+            block_clock: sibling_block_clock,
+            manifest_clock: sibling_manifest_clock,
+        },
+        SIBLING_FILES,
         COMMIT_NOW_MS,
     );
     (folder, tmp, block_uuid)
@@ -353,30 +366,33 @@ pub fn build_two_veto_fixture(
 
     let (folder, tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
-        vec![
-            live_record(
-                RECORD_A_UUID,
-                CANONICAL_DEVICE_UUID,
-                LOCAL_LAST_MOD_MS,
-                "canonical-a",
-            ),
-            live_record(
-                RECORD_B_UUID,
-                CANONICAL_DEVICE_UUID,
-                LOCAL_LAST_MOD_MS,
-                "canonical-b",
-            ),
-        ],
-        canonical_block_clock,
-        canonical_manifest_clock,
-        vec![
-            tombstoned_record(RECORD_A_UUID, SIBLING_DEVICE_UUID, SIBLING_TOMBSTONE_AT_MS),
-            tombstoned_record(RECORD_B_UUID, SIBLING_DEVICE_UUID, SIBLING_TOMBSTONE_AT_MS),
-        ],
-        sibling_block_clock,
-        sibling_manifest_clock,
-        SIBLING_MANIFEST_FILENAME,
-        SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![
+                live_record(
+                    RECORD_A_UUID,
+                    CANONICAL_DEVICE_UUID,
+                    LOCAL_LAST_MOD_MS,
+                    "canonical-a",
+                ),
+                live_record(
+                    RECORD_B_UUID,
+                    CANONICAL_DEVICE_UUID,
+                    LOCAL_LAST_MOD_MS,
+                    "canonical-b",
+                ),
+            ],
+            block_clock: canonical_block_clock,
+            manifest_clock: canonical_manifest_clock,
+        },
+        sync_helpers::BlockCopy {
+            records: vec![
+                tombstoned_record(RECORD_A_UUID, SIBLING_DEVICE_UUID, SIBLING_TOMBSTONE_AT_MS),
+                tombstoned_record(RECORD_B_UUID, SIBLING_DEVICE_UUID, SIBLING_TOMBSTONE_AT_MS),
+            ],
+            block_clock: sibling_block_clock,
+            manifest_clock: sibling_manifest_clock,
+        },
+        SIBLING_FILES,
         COMMIT_NOW_MS,
     );
     (folder, tmp, block_uuid)

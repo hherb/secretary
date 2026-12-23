@@ -143,14 +143,20 @@ pub fn make_veto_fixture() -> VetoFixture {
 
     let (folder, tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
-        vec![live_record()],
-        canonical_block_clock.clone(),
-        canonical_block_clock,
-        vec![tombstoned_record()],
-        sibling_block_clock.clone(),
-        sibling_block_clock,
-        SIBLING_MANIFEST_FILENAME,
-        SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![live_record()],
+            block_clock: canonical_block_clock.clone(),
+            manifest_clock: canonical_block_clock,
+        },
+        sync_helpers::BlockCopy {
+            records: vec![tombstoned_record()],
+            block_clock: sibling_block_clock.clone(),
+            manifest_clock: sibling_block_clock,
+        },
+        sync_helpers::SiblingFiles {
+            manifest_filename: SIBLING_MANIFEST_FILENAME,
+            block_suffix: SIBLING_BLOCK_SUFFIX,
+        },
         COMMIT_NOW_MS,
     );
 

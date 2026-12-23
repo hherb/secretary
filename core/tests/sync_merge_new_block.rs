@@ -30,6 +30,10 @@ const NEWER_RECORD: [u8; 16] = [0xCC; 16];
 const NEWER_LAST_MOD_MS: u64 = 300;
 const SIBLING_MANIFEST: &str = "manifest.cbor.enc.sync-conflict-from-device-bb";
 const SIBLING_BLOCK_SUFFIX: &str = ".sync-conflict-from-device-bb";
+const SIBLING_FILES: sync_helpers::SiblingFiles<'static> = sync_helpers::SiblingFiles {
+    manifest_filename: SIBLING_MANIFEST,
+    block_suffix: SIBLING_BLOCK_SUFFIX,
+};
 const THIRD_MANIFEST: &str = "manifest.cbor.enc.sync-conflict-from-device-ee";
 const COMMIT_NOW_MS: u64 = 1_000_000;
 const FIXTURE_NOW_MS: u64 = 500_000;
@@ -185,19 +189,22 @@ fn a_block_new_to_this_device_raises_no_veto() {
     tombstoned.fields.clear();
     let (folder, _tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
-        vec![sync_helpers::live_record(
-            TOMBSTONED_RECORD,
-            CANONICAL_DEVICE,
-            LIVE_LAST_MOD_MS,
-            "live",
-        )],
-        vec![vc(CANONICAL_DEVICE, 1)],
-        vec![vc(CANONICAL_DEVICE, 1)],
-        vec![tombstoned],
-        vec![vc(SIBLING_DEVICE, 1)],
-        vec![vc(SIBLING_DEVICE, 1)],
-        SIBLING_MANIFEST,
-        SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                TOMBSTONED_RECORD,
+                CANONICAL_DEVICE,
+                LIVE_LAST_MOD_MS,
+                "live",
+            )],
+            block_clock: vec![vc(CANONICAL_DEVICE, 1)],
+            manifest_clock: vec![vc(CANONICAL_DEVICE, 1)],
+        },
+        sync_helpers::BlockCopy {
+            records: vec![tombstoned],
+            block_clock: vec![vc(SIBLING_DEVICE, 1)],
+            manifest_clock: vec![vc(SIBLING_DEVICE, 1)],
+        },
+        SIBLING_FILES,
         FIXTURE_NOW_MS,
     );
     // Move the live version into a third copy, then drop the block from the
@@ -417,24 +424,27 @@ fn a_listed_diverging_block_whose_file_is_missing_is_refused() {
     let block_uuid = sync_helpers::golden_vault_001_first_block_uuid(&probe);
     let (folder, _tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
-        vec![sync_helpers::live_record(
-            TOMBSTONED_RECORD,
-            CANONICAL_DEVICE,
-            LIVE_LAST_MOD_MS,
-            "canonical",
-        )],
-        vec![vc(CANONICAL_DEVICE, 1)],
-        vec![vc(CANONICAL_DEVICE, 1)],
-        vec![sync_helpers::live_record(
-            NEWER_RECORD,
-            SIBLING_DEVICE,
-            NEWER_LAST_MOD_MS,
-            "sibling",
-        )],
-        vec![vc(SIBLING_DEVICE, 1)],
-        vec![vc(SIBLING_DEVICE, 1)],
-        SIBLING_MANIFEST,
-        SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                TOMBSTONED_RECORD,
+                CANONICAL_DEVICE,
+                LIVE_LAST_MOD_MS,
+                "canonical",
+            )],
+            block_clock: vec![vc(CANONICAL_DEVICE, 1)],
+            manifest_clock: vec![vc(CANONICAL_DEVICE, 1)],
+        },
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                NEWER_RECORD,
+                SIBLING_DEVICE,
+                NEWER_LAST_MOD_MS,
+                "sibling",
+            )],
+            block_clock: vec![vc(SIBLING_DEVICE, 1)],
+            manifest_clock: vec![vc(SIBLING_DEVICE, 1)],
+        },
+        SIBLING_FILES,
         FIXTURE_NOW_MS,
     );
     let identity = identity_for(&folder);
@@ -451,24 +461,27 @@ fn a_commit_refuses_an_added_entry_the_manifest_already_lists() {
     let block_uuid = sync_helpers::golden_vault_001_first_block_uuid(&probe);
     let (folder, _tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
-        vec![sync_helpers::live_record(
-            TOMBSTONED_RECORD,
-            CANONICAL_DEVICE,
-            LIVE_LAST_MOD_MS,
-            "canonical",
-        )],
-        vec![vc(CANONICAL_DEVICE, 1)],
-        vec![vc(CANONICAL_DEVICE, 1)],
-        vec![sync_helpers::live_record(
-            NEWER_RECORD,
-            SIBLING_DEVICE,
-            NEWER_LAST_MOD_MS,
-            "sibling",
-        )],
-        vec![vc(SIBLING_DEVICE, 1)],
-        vec![vc(SIBLING_DEVICE, 1)],
-        SIBLING_MANIFEST,
-        SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                TOMBSTONED_RECORD,
+                CANONICAL_DEVICE,
+                LIVE_LAST_MOD_MS,
+                "canonical",
+            )],
+            block_clock: vec![vc(CANONICAL_DEVICE, 1)],
+            manifest_clock: vec![vc(CANONICAL_DEVICE, 1)],
+        },
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                NEWER_RECORD,
+                SIBLING_DEVICE,
+                NEWER_LAST_MOD_MS,
+                "sibling",
+            )],
+            block_clock: vec![vc(SIBLING_DEVICE, 1)],
+            manifest_clock: vec![vc(SIBLING_DEVICE, 1)],
+        },
+        SIBLING_FILES,
         FIXTURE_NOW_MS,
     );
     let identity = identity_for(&folder);

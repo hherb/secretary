@@ -27,6 +27,14 @@ const SIBLING_BLOCK_SUFFIX: &str = ".sync-conflict-from-device-bb";
 const SECOND_SIBLING_DEVICE: [u8; 16] = [0x0E; 16];
 const SECOND_SIBLING_MANIFEST: &str = "manifest.cbor.enc.sync-conflict-from-device-ee";
 const SECOND_SIBLING_BLOCK_SUFFIX: &str = ".sync-conflict-from-device-ee";
+const SIBLING_FILES: sync_helpers::SiblingFiles<'static> = sync_helpers::SiblingFiles {
+    manifest_filename: SIBLING_MANIFEST,
+    block_suffix: SIBLING_BLOCK_SUFFIX,
+};
+const SECOND_SIBLING_FILES: sync_helpers::SiblingFiles<'static> = sync_helpers::SiblingFiles {
+    manifest_filename: SECOND_SIBLING_MANIFEST,
+    block_suffix: SECOND_SIBLING_BLOCK_SUFFIX,
+};
 const COMMIT_NOW_MS: u64 = 1_000_000;
 const FIXTURE_NOW_MS: u64 = 500_000;
 
@@ -156,24 +164,27 @@ fn a_block_merge_ticks_the_merging_device_not_the_user_uuid() {
     let sibling_clock = vec![vc(SIBLING_DEVICE, 1)];
     let (folder, _tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
-        vec![sync_helpers::live_record(
-            [0xAA; 16],
-            CANONICAL_DEVICE,
-            100,
-            "canonical",
-        )],
-        canonical_clock.clone(),
-        canonical_clock,
-        vec![sync_helpers::live_record(
-            [0xBB; 16],
-            SIBLING_DEVICE,
-            200,
-            "sibling",
-        )],
-        sibling_clock.clone(),
-        sibling_clock,
-        SIBLING_MANIFEST,
-        SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                [0xAA; 16],
+                CANONICAL_DEVICE,
+                100,
+                "canonical",
+            )],
+            block_clock: canonical_clock.clone(),
+            manifest_clock: canonical_clock,
+        },
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                [0xBB; 16],
+                SIBLING_DEVICE,
+                200,
+                "sibling",
+            )],
+            block_clock: sibling_clock.clone(),
+            manifest_clock: sibling_clock,
+        },
+        SIBLING_FILES,
         FIXTURE_NOW_MS,
     );
 
@@ -204,39 +215,43 @@ fn a_three_way_block_merge_ticks_the_merging_device_once() {
     let second_clock = vec![vc(SECOND_SIBLING_DEVICE, 1)];
     let (folder, _tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
-        vec![sync_helpers::live_record(
-            [0xAA; 16],
-            CANONICAL_DEVICE,
-            100,
-            "canonical",
-        )],
-        canonical_clock.clone(),
-        canonical_clock,
-        vec![sync_helpers::live_record(
-            [0xBB; 16],
-            SIBLING_DEVICE,
-            200,
-            "sibling",
-        )],
-        sibling_clock.clone(),
-        sibling_clock,
-        SIBLING_MANIFEST,
-        SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                [0xAA; 16],
+                CANONICAL_DEVICE,
+                100,
+                "canonical",
+            )],
+            block_clock: canonical_clock.clone(),
+            manifest_clock: canonical_clock,
+        },
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                [0xBB; 16],
+                SIBLING_DEVICE,
+                200,
+                "sibling",
+            )],
+            block_clock: sibling_clock.clone(),
+            manifest_clock: sibling_clock,
+        },
+        SIBLING_FILES,
         FIXTURE_NOW_MS,
     );
     sync_helpers::add_concurrent_block_sibling(
         &folder,
         block_uuid,
-        vec![sync_helpers::live_record(
-            [0xCC; 16],
-            SECOND_SIBLING_DEVICE,
-            300,
-            "second",
-        )],
-        second_clock.clone(),
-        second_clock,
-        SECOND_SIBLING_MANIFEST,
-        SECOND_SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                [0xCC; 16],
+                SECOND_SIBLING_DEVICE,
+                300,
+                "second",
+            )],
+            block_clock: second_clock.clone(),
+            manifest_clock: second_clock,
+        },
+        SECOND_SIBLING_FILES,
         FIXTURE_NOW_MS,
     );
 
@@ -273,21 +288,23 @@ fn vault_with_a_dominating_copy(
     let block_uuid = sync_helpers::golden_vault_001_first_block_uuid(&probe);
 
     let canonical_clock = vec![vc(CANONICAL_DEVICE, 1)];
-    let concurrent = (
-        vec![
+    let concurrent = sync_helpers::BlockCopy {
+        records: vec![
             sync_helpers::live_record([0xAA; 16], SIBLING_DEVICE, 150, "concurrent"),
             sync_helpers::live_record([0xBB; 16], SIBLING_DEVICE, 200, "sibling"),
         ],
-        vec![vc(SIBLING_DEVICE, 1)],
-    );
-    let dominating = (
-        vec![
+        block_clock: vec![vc(SIBLING_DEVICE, 1)],
+        manifest_clock: vec![vc(SIBLING_DEVICE, 1)],
+    };
+    let dominating = sync_helpers::BlockCopy {
+        records: vec![
             sync_helpers::live_record([0xAA; 16], SECOND_SIBLING_DEVICE, 50, "dominating"),
             sync_helpers::live_record([0xBB; 16], SIBLING_DEVICE, 200, "sibling"),
             sync_helpers::live_record([0xCC; 16], SECOND_SIBLING_DEVICE, 300, "second"),
         ],
-        dominating_clock,
-    );
+        block_clock: dominating_clock.clone(),
+        manifest_clock: dominating_clock,
+    };
     let (first, last) = if dominating_first {
         (dominating, concurrent)
     } else {
@@ -295,29 +312,25 @@ fn vault_with_a_dominating_copy(
     };
     let (folder, tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
-        vec![sync_helpers::live_record(
-            [0xAA; 16],
-            CANONICAL_DEVICE,
-            100,
-            "canonical",
-        )],
-        canonical_clock.clone(),
-        canonical_clock,
-        first.0,
-        first.1.clone(),
-        first.1,
-        SIBLING_MANIFEST,
-        SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                [0xAA; 16],
+                CANONICAL_DEVICE,
+                100,
+                "canonical",
+            )],
+            block_clock: canonical_clock.clone(),
+            manifest_clock: canonical_clock,
+        },
+        first,
+        SIBLING_FILES,
         FIXTURE_NOW_MS,
     );
     sync_helpers::add_concurrent_block_sibling(
         &folder,
         block_uuid,
-        last.0,
-        last.1.clone(),
-        last.1,
-        SECOND_SIBLING_MANIFEST,
-        SECOND_SIBLING_BLOCK_SUFFIX,
+        last,
+        SECOND_SIBLING_FILES,
         FIXTURE_NOW_MS,
     );
     (folder, tmp, block_uuid)
@@ -402,24 +415,27 @@ fn a_merge_tick_that_overflows_is_a_typed_clock_overflow() {
     let canonical_clock = vec![vc(CANONICAL_DEVICE, 1)];
     let (folder, _tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
-        vec![sync_helpers::live_record(
-            [0xAA; 16],
-            CANONICAL_DEVICE,
-            100,
-            "canonical",
-        )],
-        canonical_clock.clone(),
-        canonical_clock,
-        vec![sync_helpers::live_record(
-            [0xBB; 16],
-            SIBLING_DEVICE,
-            200,
-            "sibling",
-        )],
-        vec![vc(SIBLING_DEVICE, 1), vc(MERGING_DEVICE, u64::MAX)],
-        vec![vc(SIBLING_DEVICE, 1)],
-        SIBLING_MANIFEST,
-        SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                [0xAA; 16],
+                CANONICAL_DEVICE,
+                100,
+                "canonical",
+            )],
+            block_clock: canonical_clock.clone(),
+            manifest_clock: canonical_clock,
+        },
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                [0xBB; 16],
+                SIBLING_DEVICE,
+                200,
+                "sibling",
+            )],
+            block_clock: vec![vc(SIBLING_DEVICE, 1), vc(MERGING_DEVICE, u64::MAX)],
+            manifest_clock: vec![vc(SIBLING_DEVICE, 1)],
+        },
+        SIBLING_FILES,
         FIXTURE_NOW_MS,
     );
 
@@ -446,24 +462,27 @@ fn a_dominated_block_fold_adopts_the_dominating_clock_untouched() {
     let sibling_block_clock = vec![vc(CANONICAL_DEVICE, 1), vc(SIBLING_DEVICE, 1)];
     let (folder, _tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
-        vec![sync_helpers::live_record(
-            [0xAA; 16],
-            CANONICAL_DEVICE,
-            100,
-            "canonical",
-        )],
-        canonical_block_clock,
-        vec![vc(CANONICAL_DEVICE, 1)],
-        vec![sync_helpers::live_record(
-            [0xBB; 16],
-            SIBLING_DEVICE,
-            200,
-            "sibling",
-        )],
-        sibling_block_clock.clone(),
-        vec![vc(SIBLING_DEVICE, 1)],
-        SIBLING_MANIFEST,
-        SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                [0xAA; 16],
+                CANONICAL_DEVICE,
+                100,
+                "canonical",
+            )],
+            block_clock: canonical_block_clock,
+            manifest_clock: vec![vc(CANONICAL_DEVICE, 1)],
+        },
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                [0xBB; 16],
+                SIBLING_DEVICE,
+                200,
+                "sibling",
+            )],
+            block_clock: sibling_block_clock.clone(),
+            manifest_clock: vec![vc(SIBLING_DEVICE, 1)],
+        },
+        SIBLING_FILES,
         FIXTURE_NOW_MS,
     );
 

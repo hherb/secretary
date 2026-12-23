@@ -141,24 +141,30 @@ fn partial_commit_recovers_via_idempotent_re_run() {
 
     let (folder, _tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
-        vec![sync_helpers::live_record(
-            CANONICAL_RECORD_UUID,
-            CANONICAL_DEVICE_UUID,
-            CANONICAL_LAST_MOD_MS,
-            "canonical",
-        )],
-        canonical_block_clock.clone(),
-        canonical_block_clock,
-        vec![sync_helpers::live_record(
-            SIBLING_RECORD_UUID,
-            SIBLING_DEVICE_UUID,
-            SIBLING_LAST_MOD_MS,
-            "sibling",
-        )],
-        sibling_block_clock.clone(),
-        sibling_block_clock,
-        SIBLING_MANIFEST_FILENAME,
-        SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                CANONICAL_RECORD_UUID,
+                CANONICAL_DEVICE_UUID,
+                CANONICAL_LAST_MOD_MS,
+                "canonical",
+            )],
+            block_clock: canonical_block_clock.clone(),
+            manifest_clock: canonical_block_clock,
+        },
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                SIBLING_RECORD_UUID,
+                SIBLING_DEVICE_UUID,
+                SIBLING_LAST_MOD_MS,
+                "sibling",
+            )],
+            block_clock: sibling_block_clock.clone(),
+            manifest_clock: sibling_block_clock,
+        },
+        sync_helpers::SiblingFiles {
+            manifest_filename: SIBLING_MANIFEST_FILENAME,
+            block_suffix: SIBLING_BLOCK_SUFFIX,
+        },
         COMMIT_NOW_MS,
     );
 
@@ -329,24 +335,30 @@ fn identity_commit_aborts_on_tampered_block_fingerprint() {
     }];
     let (folder, _tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
-        vec![sync_helpers::live_record(
-            CANONICAL_RECORD_UUID,
-            CANONICAL_DEVICE_UUID,
-            CANONICAL_LAST_MOD_MS,
-            "canonical",
-        )],
-        canonical_block_clock.clone(),
-        canonical_block_clock,
-        vec![sync_helpers::live_record(
-            SIBLING_RECORD_UUID,
-            SIBLING_DEVICE_UUID,
-            SIBLING_LAST_MOD_MS,
-            "sibling",
-        )],
-        sibling_block_clock.clone(),
-        sibling_block_clock,
-        SIBLING_MANIFEST_FILENAME,
-        SIBLING_BLOCK_SUFFIX,
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                CANONICAL_RECORD_UUID,
+                CANONICAL_DEVICE_UUID,
+                CANONICAL_LAST_MOD_MS,
+                "canonical",
+            )],
+            block_clock: canonical_block_clock.clone(),
+            manifest_clock: canonical_block_clock,
+        },
+        sync_helpers::BlockCopy {
+            records: vec![sync_helpers::live_record(
+                SIBLING_RECORD_UUID,
+                SIBLING_DEVICE_UUID,
+                SIBLING_LAST_MOD_MS,
+                "sibling",
+            )],
+            block_clock: sibling_block_clock.clone(),
+            manifest_clock: sibling_block_clock,
+        },
+        sync_helpers::SiblingFiles {
+            manifest_filename: SIBLING_MANIFEST_FILENAME,
+            block_suffix: SIBLING_BLOCK_SUFFIX,
+        },
         COMMIT_NOW_MS,
     );
 

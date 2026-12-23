@@ -18,8 +18,8 @@ use secretary_core::unlock::open_with_password;
 use secretary_core::vault::block::VectorClockEntry;
 use sync_helpers::{
     block_file_path, fresh_vault_two_concurrent_blocks, fresh_vault_with_clock,
-    golden_vault_001_first_block_uuid, live_record, write_forged_manifest_at, ManifestForgery,
-    SIBLING_NONCE_B,
+    golden_vault_001_first_block_uuid, live_record, write_forged_manifest_at, BlockCopy,
+    ManifestForgery, SiblingFiles, SIBLING_NONCE_B,
 };
 
 use fixtures::extract_vault_uuid;
@@ -105,14 +105,20 @@ fn vault_with_block_sibling() -> (std::path::PathBuf, tempfile::TempDir, [u8; 16
     let block_uuid = golden_vault_001_first_block_uuid(&probe);
     let (folder, tmp) = fresh_vault_two_concurrent_blocks(
         block_uuid,
-        vec![live_record([0xAA; 16], CANONICAL_DEVICE, 100, "canonical")],
-        clock(CANONICAL_DEVICE),
-        clock(CANONICAL_DEVICE),
-        vec![live_record([0xBB; 16], SIBLING_DEVICE, 200, "sibling")],
-        clock(SIBLING_DEVICE),
-        clock(SIBLING_DEVICE),
-        SIBLING_MANIFEST_FILENAME,
-        SIBLING_BLOCK_SUFFIX,
+        BlockCopy {
+            records: vec![live_record([0xAA; 16], CANONICAL_DEVICE, 100, "canonical")],
+            block_clock: clock(CANONICAL_DEVICE),
+            manifest_clock: clock(CANONICAL_DEVICE),
+        },
+        BlockCopy {
+            records: vec![live_record([0xBB; 16], SIBLING_DEVICE, 200, "sibling")],
+            block_clock: clock(SIBLING_DEVICE),
+            manifest_clock: clock(SIBLING_DEVICE),
+        },
+        SiblingFiles {
+            manifest_filename: SIBLING_MANIFEST_FILENAME,
+            block_suffix: SIBLING_BLOCK_SUFFIX,
+        },
         1_000_000,
     );
     (folder, tmp, block_uuid)

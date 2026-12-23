@@ -230,14 +230,20 @@ fn fresh_vault_two_concurrent_blocks_produces_consistent_canonical_with_sibling_
 
     let (folder, _tmp) = fresh_vault_two_concurrent_blocks(
         block_uuid,
-        Vec::new(),
-        canonical_block_clock.clone(),
-        canonical_manifest_clock,
-        Vec::new(),
-        sibling_block_clock.clone(),
-        sibling_manifest_clock.clone(),
-        SIBLING_MF_FILENAME,
-        SIBLING_BLOCK_SUFFIX,
+        BlockCopy {
+            records: Vec::new(),
+            block_clock: canonical_block_clock.clone(),
+            manifest_clock: canonical_manifest_clock,
+        },
+        BlockCopy {
+            records: Vec::new(),
+            block_clock: sibling_block_clock.clone(),
+            manifest_clock: sibling_manifest_clock.clone(),
+        },
+        SiblingFiles {
+            manifest_filename: SIBLING_MF_FILENAME,
+            block_suffix: SIBLING_BLOCK_SUFFIX,
+        },
         1_000_000,
     );
 
