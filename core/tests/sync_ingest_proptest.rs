@@ -1,16 +1,16 @@
 //! Property tests for C.1.1a conflict-copy ingestion.
 //!
-//! Two properties:
+//! Three properties:
 //!   - `prop_ingest_idempotent`: calling `sync_once` twice with
 //!     identical inputs yields equally-shaped outcomes (no hidden
 //!     state mutation between invocations).
 //!   - `prop_ingest_silently_rejects_junk`: arbitrary bytes written to
 //!     a sibling-named `*.cbor.enc` file in the vault folder never
 //!     authenticate (the resulting `bundle.copies` excludes the junk).
-//!
-//! A third property (N-way order independence) was prototyped in the
-//! C.1.1a plan but proved fixture-heavy without commensurate coverage
-//! gain over the integration tests in `sync_ingest.rs` — tracked as #828.
+//!   - `prop_ingest_order_and_naming_independent` (#828): for 1..=4
+//!     owner-signed siblings, some forged, exactly the genuine ones
+//!     authenticate, whichever name each sibling carries and so in
+//!     whatever order enumeration visits them.
 
 #![forbid(unsafe_code)]
 
@@ -18,10 +18,13 @@ mod fixtures;
 mod sync_helpers;
 
 use proptest::prelude::*;
-use secretary_core::sync::{sync_once, SyncOutcome, SyncState};
+use secretary_core::sync::{sync_once, SyncOutcome, SyncState, VaultBundle};
 use secretary_core::unlock::open_with_password;
 use secretary_core::vault::block::VectorClockEntry;
-use sync_helpers::{fresh_vault_two_concurrent_manifests, fresh_vault_with_clock};
+use sync_helpers::{
+    fresh_vault_two_concurrent_manifests, fresh_vault_with_clock, write_forged_manifest_at,
+    write_manifest_at, ManifestForgery,
+};
 
 fn open_identity(folder: &std::path::Path) -> secretary_core::unlock::UnlockedIdentity {
     let password = fixtures::golden_vault_001_password();
@@ -124,5 +127,163 @@ proptest! {
             }
             other => prop_assert!(false, "expected ConcurrentDetected, got {other:?}"),
         }
+    }
+}
+
+/// One sibling of `prop_ingest_order_and_naming_independent`: forged
+/// (`Some`, breaking exactly one authenticator MUST rule) or genuine
+/// (`None`), plus the parts of the filename it is first written under.
+#[derive(Debug, Clone)]
+struct SiblingSpec {
+    forgery: Option<bool>, // Some(true) = foreign vault_uuid, Some(false) = foreign author
+    counter: u64,
+    style: u8,
+    tag: u16,
+}
+
+fn sibling_spec() -> impl Strategy<Value = SiblingSpec> {
+    (
+        prop_oneof![Just(None), Just(Some(true)), Just(Some(false))],
+        1u64..1000,
+        0u8..4,
+        any::<u16>(),
+    )
+        .prop_map(|(forgery, counter, style, tag)| SiblingSpec {
+            forgery,
+            counter,
+            style,
+            tag,
+        })
+}
+
+/// A sibling filename in one of the observed cloud-sync conventions;
+/// `i` keeps the names of one case distinct.
+fn sibling_name(style: u8, tag: u16, i: usize) -> String {
+    match style {
+        0 => format!("manifest.cbor.enc (conflicted copy {tag} {i})"), // Dropbox
+        1 => format!("manifest.cbor.enc {i}{tag}"),                    // iCloud
+        2 => format!("manifest.cbor.enc.sync-conflict-{tag}-{i}"),     // Syncthing
+        _ => format!("manifest.cbor.enc.{tag}-{i}"),
+    }
+}
+
+fn random_bytes<const N: usize>() -> [u8; N] {
+    let mut b = [0u8; N];
+    rand::rng().fill_bytes(&mut b);
+    b
+}
+
+/// `sync_once` on the Concurrent arm (state device 0x77 is in no fixture
+/// clock), returning the ingested bundle.
+fn concurrent_bundle(
+    folder: &std::path::Path,
+    identity: &secretary_core::unlock::UnlockedIdentity,
+) -> VaultBundle {
+    let state = SyncState::new(
+        extract_vault_uuid(folder),
+        vec![VectorClockEntry {
+            device_uuid: [0x77; 16],
+            counter: 1,
+        }],
+    )
+    .unwrap();
+    match sync_once(folder, identity, &state, 0).unwrap() {
+        SyncOutcome::ConcurrentDetected { bundle, .. } => bundle,
+        other => panic!("expected ConcurrentDetected, got {other:?}"),
+    }
+}
+
+/// The authenticated copies' clocks, sorted: the bundle's copy multiset
+/// with the enumeration order (`copies` follows path order) taken out.
+fn copy_clocks(bundle: &VaultBundle) -> Vec<Vec<([u8; 16], u64)>> {
+    let mut clocks: Vec<_> = bundle
+        .copies
+        .iter()
+        .map(|c| {
+            c.manifest
+                .vector_clock
+                .iter()
+                .map(|e| (e.device_uuid, e.counter))
+                .collect::<Vec<_>>()
+        })
+        .collect();
+    clocks.sort();
+    clocks
+}
+
+proptest! {
+    // Each case signs up to four siblings (one cheap-KDF open each) and
+    // runs `sync_once` twice; 16 cases keeps it at the other properties'
+    // scale.
+    #![proptest_config(ProptestConfig {
+        cases: 16,
+        .. ProptestConfig::default()
+    })]
+
+    /// For 1..=4 owner-signed siblings, each genuine or forged, exactly the
+    /// genuine ones authenticate, and that does not depend on naming: the
+    /// same envelopes re-filed under rotated names (so with two or more,
+    /// enumeration visits them in another order) ingest to the same copy
+    /// multiset. `diverging_blocks` is not compared: the siblings differ
+    /// from canonical only in the manifest clock, so it is empty here.
+    #[test]
+    fn prop_ingest_order_and_naming_independent(
+        specs in proptest::collection::vec(sibling_spec(), 1..=4),
+        rotation in any::<usize>(),
+    ) {
+        let canonical_clock = vec![VectorClockEntry { device_uuid: [0xAA; 16], counter: 1 }];
+        let (folder_a, _tmp_a) = fresh_vault_with_clock(canonical_clock);
+        // Snapshot before any sibling exists: B differs from A only in
+        // the sibling files copied into it below.
+        let tmp_b = secretary_test_utils::copy_dir_to_tempdir(&folder_a);
+        let folder_b = tmp_b.path();
+
+        let names: Vec<String> = specs
+            .iter()
+            .enumerate()
+            .map(|(i, s)| sibling_name(s.style, s.tag, i))
+            .collect();
+        let mut genuine = Vec::new();
+        for (i, spec) in specs.iter().enumerate() {
+            // Distinct device per sibling, so every clock is distinct.
+            let clock = vec![VectorClockEntry {
+                device_uuid: [0xB0 + i as u8; 16],
+                counter: spec.counter,
+            }];
+            let nonce = random_bytes::<24>();
+            match spec.forgery {
+                None => {
+                    genuine.push(vec![(clock[0].device_uuid, clock[0].counter)]);
+                    write_manifest_at(&folder_a, &names[i], clock, &nonce);
+                }
+                Some(true) => write_forged_manifest_at(
+                    &folder_a, &names[i], clock, &nonce,
+                    ManifestForgery::VaultUuid(random_bytes::<16>()),
+                ),
+                Some(false) => write_forged_manifest_at(
+                    &folder_a, &names[i], clock, &nonce,
+                    ManifestForgery::AuthorFingerprint(random_bytes::<16>()),
+                ),
+            }
+        }
+        genuine.sort();
+
+        // Sibling i takes the name sibling (i + shift) % n had in A. A
+        // shift in 1..n moves every sibling once there are two or more.
+        let n = specs.len();
+        let shift = if n > 1 { 1 + rotation % (n - 1) } else { 0 };
+        for i in 0..n {
+            let j = (i + shift) % n;
+            std::fs::copy(folder_a.join(&names[i]), folder_b.join(&names[j])).unwrap();
+        }
+
+        let identity = open_identity(&folder_a);
+        let bundle_a = concurrent_bundle(&folder_a, &identity);
+        let bundle_b = concurrent_bundle(folder_b, &identity);
+
+        prop_assert_eq!(copy_clocks(&bundle_a), genuine.clone(),
+            "exactly the genuine siblings authenticate");
+        prop_assert_eq!(copy_clocks(&bundle_b), genuine,
+            "renaming the siblings changes which ones authenticate");
     }
 }
