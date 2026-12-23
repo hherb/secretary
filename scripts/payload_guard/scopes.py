@@ -39,9 +39,9 @@ CFG_TEST_RE = re.compile(r"#\[cfg(?:_attr)?\s*\([^\]]*\btest\b[^\]]*\)\s*\]")
 # The STRICT form, for the consumers where an exclusion is fail-OPEN (#496).
 #
 # `CFG_TEST_RE` matches on the PRESENCE of the token `test` anywhere in the
-# attribute's parentheses. For the CREDIT registries above that is the
-# fail-CLOSED direction, exactly as their docstrings say: over-matching drops
-# a declaration, so fewer names vouch for anything.
+# attribute's parentheses. For the CREDIT registries in `discovery.py` that is
+# the fail-CLOSED direction, exactly as their docstrings say: over-matching
+# drops a declaration, so fewer names vouch for anything.
 #
 # For the three rules that consume these spans as a SKIP LIST
 # (`rules/e2.py`, `rules/e3.py`'s construction sites, `rules/e5.py`, plus

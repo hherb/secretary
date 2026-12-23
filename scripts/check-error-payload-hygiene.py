@@ -927,7 +927,7 @@ Filing a new one means adding it here AND there.
         gates the io payload ARGUMENT, and nothing gates it out of root.
         Not reachable from the bridge today.
 - #495  CLOSED IN CODE: the `use`-tree / foreign-name parser moved verbatim
-        to `payload_guard/use_tree.py`. See #874 for what is left.
+        to `payload_guard/use_tree.py`. #874 finished the split.
 - #498  STRUCTURAL half only. Its cheaper half (E3's string-literal hint
         rule) landed in #500; a closed `enum Context` / `enum ArgField` is
         what would make a leaked `&'static str` unrepresentable. See the
