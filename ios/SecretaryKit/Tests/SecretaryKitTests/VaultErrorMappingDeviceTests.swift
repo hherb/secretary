@@ -46,6 +46,7 @@ final class VaultErrorMappingDeviceTests: XCTestCase {
             return XCTFail("expected .syncFailed")
         }
         XCTAssertFalse(detail.contains(sentinel), detail)
+        XCTAssertTrue(detail.contains("<undisclosed "), detail)
     }
 
     // #374: the open path promotes crash residue out of CorruptVault into

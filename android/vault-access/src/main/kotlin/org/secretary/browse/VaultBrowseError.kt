@@ -90,7 +90,7 @@ sealed class VaultBrowseError(message: String? = null) : Exception(message), Sec
      *   Rust `detail`.
      * - [Failed]: gated at construction — every producer passes `diagnosticDetail`
      *   output, a fixed Kotlin string literal, or both (never raw Rust/JDK content).
-     *   Ten producers: four gated (`BrowseMapping.kt:50, RecordEditModel.kt:117,162,
+     *   Ten producers: four gated (`BrowseMapping.kt:54, RecordEditModel.kt:117,162,
      *   VaultBrowseModel.kt:113`); five literals (`UniffiVaultOpenPort.kt:111,298,309,437,
      *   UniffiVaultDeviceSlotPort.kt:34`); one hybrid, fixed prefix plus `diagnosticDetail`
      *   (`UniffiVaultOpenPort.kt:313`). Scoped to `VaultBrowseError.Failed` ONLY.

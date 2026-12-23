@@ -9,6 +9,6 @@ import java.io.File
  * Android never writes, and those checks are silently inactive. Call once per process, before the
  * first open, with the SAME dir the app's sync passes persist to. Repeating the same path is a
  * no-op; a different path, a relative one, or any set after the bridge has already read its
- * default throws [VaultBrowseError.Failed].
+ * default throws [VaultBrowseError.SyncFailed] (the bridge's `SyncFailed`, mapped since #755).
  */
 fun setPlatformSyncStateDir(dir: File): Unit = mapErrors { ffiSetPlatformStateDir(dir.path) }
