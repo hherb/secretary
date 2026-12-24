@@ -3009,12 +3009,10 @@ as closed — **#502** (`desktop/src-tauri` builds its own
 (`Path.rglob` does not recurse symlinked directories — invisible to EVERY
 rule), **#512** (a renaming import defeats the `Detail` newtype's E2 credit
 — the guarantee is per declaration, not per root; covers the `GatedDetail`
-trait twin as one root cause), **#517** (`E6` and the derived
+trait twin as one root cause), and **#517** (`E6` and the derived
 `SHADOWABLE_PARAM_IDENTS` set carry E4's alias/macro blind spots, and
 unlike `GatedDetail` there is no `Sealed` equivalent for a tuple-struct
-constructor — same root cause as #512), and **#883** (a local named after a
-gated TYPE but bound by a parameter, closure, `match` / `for` arm or inside
-a pattern still launders on the wrapper roots — the rest of #509).
+constructor — same root cause as #512).
 **#501** is closed **in code** by #879: `test.yml` runs ffi-py's pytest
 suite, and `ci wiring` pins that step. **#874** is closed **in code**:
 `payload_guard/discovery.py` (1012 lines after #495) moved its span
@@ -3025,8 +3023,10 @@ closed **in code** for its `let` form: a `let` whose bound name is a gated
 TYPE spelling (`let String = ..`) is now an `E3` finding
 (`payload_guard/rules/e3_type_binding.py`), since arm 3 reads a bare
 `String` as a declaration's type position and cannot tell a local of that
-name apart. The parameter and pattern-bind spellings stay open, as #883
-and LIMITS shape (e) in the guard. **#495** is closed **in code**: the
+name apart. **#883** closed the rest **in code**: the check reads pattern
+spans, so a `fn` or closure parameter, a `match` / `for` binding and a name
+inside a `let` pattern are findings too. What the span finder cannot reach
+is LIMITS shape (e) in the guard. **#495** is closed **in code**: the
 `use`-tree / foreign-name parser, `foreign_use_names` included, moved
 verbatim to `payload_guard/use_tree.py`. **#506** is closed **in code**:
 `check-test-support-placement.py` (1810 lines by then) is a thin entry
