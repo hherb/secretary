@@ -33,7 +33,6 @@
 
 #![forbid(unsafe_code)]
 
-use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -41,20 +40,18 @@ use rand_chacha::{rand_core::SeedableRng, ChaCha20Rng};
 
 use secretary_core::crypto::kem::{self, MlKem768Secret};
 use secretary_core::crypto::secret::{SecretBytes, Sensitive};
-use secretary_core::crypto::sig::{
-    Ed25519Secret, MlDsa65Public, MlDsa65Secret, ED25519_SIG_LEN, ML_DSA_65_SIG_LEN,
-};
-use secretary_core::identity::card::{ContactCard, CARD_VERSION_V1};
+use secretary_core::crypto::sig::{Ed25519Secret, MlDsa65Public, MlDsa65Secret};
+use secretary_core::identity::card::ContactCard;
 use secretary_core::identity::fingerprint::fingerprint;
-use secretary_core::unlock::{self, bundle::IdentityBundle};
+use secretary_core::unlock;
 use secretary_core::vault::block::encode_plaintext;
 use secretary_core::vault::{
-    decode_block_file, decrypt_block, open_vault, revoke_block_recipient, save_block, BlockFile,
-    BlockPlaintext, BlockUuid, DeviceUuid, RecipientUuid, Unlocker,
+    decode_block_file, decrypt_block, format_uuid_hyphenated, open_vault, revoke_block_recipient,
+    save_block, BlockFile, BlockPlaintext, BlockUuid, DeviceUuid, RecipientUuid, Unlocker,
 };
 
 mod fast_vault;
-use fast_vault::write_fast_vault;
+use fast_vault::{make_signed_card, make_simple_plaintext, write_fast_vault};
 
 // ---------------------------------------------------------------------------
 // Fixture paths
@@ -82,51 +79,8 @@ fn inputs_path() -> PathBuf {
 // ---------------------------------------------------------------------------
 // Fixture helpers. The vault itself comes from the shared `fast_vault`
 // builder, called through `write_fast_vault` so the generator's one seeded
-// RNG drives it.
+// RNG drives it. The card and plaintext helpers draw nothing from that RNG.
 // ---------------------------------------------------------------------------
-
-fn format_uuid_hyphenated(uuid: &[u8; 16]) -> String {
-    let mut s = String::with_capacity(36);
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    for (i, b) in uuid.iter().enumerate() {
-        if matches!(i, 4 | 6 | 8 | 10) {
-            s.push('-');
-        }
-        s.push(HEX[(b >> 4) as usize] as char);
-        s.push(HEX[(b & 0x0f) as usize] as char);
-    }
-    s
-}
-
-/// Build a self-signed [`ContactCard`] from an [`IdentityBundle`].
-fn make_signed_card(id: &IdentityBundle) -> ContactCard {
-    let pq_sk = MlDsa65Secret::from_bytes(id.ml_dsa_65_sk.expose()).unwrap();
-    let mut card = ContactCard {
-        card_version: CARD_VERSION_V1,
-        contact_uuid: id.user_uuid,
-        display_name: id.display_name.clone(),
-        x25519_pk: id.x25519_pk,
-        ml_kem_768_pk: id.ml_kem_768_pk.clone(),
-        ed25519_pk: id.ed25519_pk,
-        ml_dsa_65_pk: id.ml_dsa_65_pk.clone(),
-        created_at_ms: id.created_at_ms,
-        self_sig_ed: [0u8; ED25519_SIG_LEN],
-        self_sig_pq: vec![0u8; ML_DSA_65_SIG_LEN],
-    };
-    card.sign(&id.ed25519_sk, &pq_sk).unwrap();
-    card
-}
-
-fn make_simple_plaintext(block_uuid: [u8; 16], block_name: &str) -> BlockPlaintext {
-    BlockPlaintext {
-        block_version: 1,
-        block_uuid,
-        block_name: block_name.to_string(),
-        schema_version: 1,
-        records: Vec::new(),
-        unknown: BTreeMap::new(),
-    }
-}
 
 /// Decrypt a block file for the given reader identity using a sender card.
 /// Returns the recovered [`BlockPlaintext`]. Used both by the generator (to

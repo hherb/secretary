@@ -190,21 +190,9 @@ pub fn parse_uuid(s: &str) -> [u8; 16] {
     parse_hex_array::<16>(&stripped, "uuid")
 }
 
-/// Format a 16-byte UUID as 8-4-4-4-12 lowercase hex, matching
-/// `vault::create_vault`'s `format_uuid_hyphenated` (file paths in the vault
-/// folder use this form).
-pub fn format_uuid_hyphenated(uuid: &[u8; 16]) -> String {
-    let mut s = String::with_capacity(36);
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    for (i, b) in uuid.iter().enumerate() {
-        if matches!(i, 4 | 6 | 8 | 10) {
-            s.push('-');
-        }
-        s.push(HEX[(b >> 4) as usize] as char);
-        s.push(HEX[(b & 0x0f) as usize] as char);
-    }
-    s
-}
+/// The vault folder's 8-4-4-4-12 lowercase uuid form, re-exported from core
+/// rather than copied (#953).
+pub use secretary_core::vault::format_uuid_hyphenated;
 
 pub fn hex_encode(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len() * 2);
@@ -276,7 +264,7 @@ pub fn identity_from_inputs(id: &InputsIdentity) -> IdentityBundle {
 }
 
 /// Build a self-signed [`ContactCard`] from a pinned [`IdentityBundle`].
-/// Mirrors `share_block.rs::make_signed_card` but consumes a pre-built bundle.
+/// Mirrors `fast_vault::make_signed_card` but consumes a pre-built bundle.
 pub fn signed_card_from(id: &IdentityBundle) -> ContactCard {
     let pq_sk = MlDsa65Secret::from_bytes(id.ml_dsa_65_sk.expose()).expect("ml-dsa-65 seed length");
     let mut card = ContactCard {

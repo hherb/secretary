@@ -14,33 +14,18 @@
 
 #![forbid(unsafe_code)]
 
-use std::collections::BTreeMap;
-
 use proptest::prelude::*;
 use proptest::test_runner::Config;
 use rand_chacha::{rand_core::SeedableRng, ChaCha20Rng};
 
-use secretary_core::vault::{
-    open_vault, restore_block, save_block, trash_block, BlockPlaintext, Unlocker,
-};
+use secretary_core::vault::{open_vault, restore_block, save_block, trash_block, Unlocker};
 
 // ---------------------------------------------------------------------------
 // Fixture: the shared `fast_vault` builder.
 // ---------------------------------------------------------------------------
 
 mod fast_vault;
-use fast_vault::make_fast_vault;
-
-fn make_simple_plaintext(block_uuid: [u8; 16], block_name: String) -> BlockPlaintext {
-    BlockPlaintext {
-        block_version: 1,
-        block_uuid,
-        block_name,
-        schema_version: 1,
-        records: Vec::new(),
-        unknown: BTreeMap::new(),
-    }
-}
+use fast_vault::{make_fast_vault, make_simple_plaintext};
 
 // ---------------------------------------------------------------------------
 // proptest body
@@ -65,7 +50,7 @@ proptest! {
         let mut open = open_vault(folder, Unlocker::Password(&pw), None).unwrap();
         let device_uuid = [0xd0; 16];
 
-        let plaintext = make_simple_plaintext(block_uuid, block_name);
+        let plaintext = make_simple_plaintext(block_uuid, &block_name);
         let recipients = vec![open.owner_card.clone()];
         save_block(folder, &mut open, plaintext, &recipients, device_uuid, 1_000, &mut rng).unwrap();
         let fp_after_save = open

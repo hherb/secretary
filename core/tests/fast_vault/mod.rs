@@ -10,6 +10,11 @@
 //! vault costs milliseconds. Only the KDF strength differs from the
 //! production layout.
 //!
+//! It also holds the small block/card fixture helpers those files shared
+//! as hand copies until #953: [`make_signed_card`], [`mint_external_card`]
+//! and [`make_simple_plaintext`]. For a uuid's folder form, import
+//! `secretary_core::vault::format_uuid_hyphenated`; never hand-roll it.
+//!
 //! Each `tests/*.rs` file is its own crate; pull this in with
 //! `mod fast_vault;`. The `fast_vault/mod.rs` layout keeps Cargo from
 //! building it as a test target of its own. A helper that is itself a
@@ -29,10 +34,12 @@ use secretary_core::crypto::secret::SecretBytes;
 use secretary_core::crypto::sig::{MlDsa65Secret, ED25519_SIG_LEN, ML_DSA_65_SIG_LEN};
 use secretary_core::identity::card::{ContactCard, CARD_VERSION_V1};
 use secretary_core::identity::fingerprint::fingerprint;
-use secretary_core::unlock::{create_vault_unchecked, mnemonic::Mnemonic, vault_toml};
+use secretary_core::unlock::{
+    bundle::IdentityBundle, create_vault_unchecked, mnemonic::Mnemonic, vault_toml,
+};
 use secretary_core::vault::{
-    encode_manifest_file, format_uuid_hyphenated, sign_manifest, KdfParamsRef, Manifest,
-    ManifestHeader,
+    encode_manifest_file, format_uuid_hyphenated, sign_manifest, BlockPlaintext, KdfParamsRef,
+    Manifest, ManifestHeader,
 };
 use secretary_core::version::{FORMAT_VERSION, SUITE_ID};
 
@@ -69,21 +76,9 @@ pub fn write_fast_vault(
     // Re-parse vault.toml to recover vault_uuid + salt, as create_vault does.
     let vt = vault_toml::decode(std::str::from_utf8(&created.vault_toml_bytes).unwrap()).unwrap();
 
-    // Owner card (self-signed).
+    // Owner card (self-signed). Draws nothing from `rng`.
+    let card = make_signed_card(&created.identity);
     let pq_sk = MlDsa65Secret::from_bytes(created.identity.ml_dsa_65_sk.expose()).unwrap();
-    let mut card = ContactCard {
-        card_version: CARD_VERSION_V1,
-        contact_uuid: created.identity.user_uuid,
-        display_name: created.identity.display_name.clone(),
-        x25519_pk: created.identity.x25519_pk,
-        ml_kem_768_pk: created.identity.ml_kem_768_pk.clone(),
-        ed25519_pk: created.identity.ed25519_pk,
-        ml_dsa_65_pk: created.identity.ml_dsa_65_pk.clone(),
-        created_at_ms: created.identity.created_at_ms,
-        self_sig_ed: [0u8; ED25519_SIG_LEN],
-        self_sig_pq: vec![0u8; ML_DSA_65_SIG_LEN],
-    };
-    card.sign(&created.identity.ed25519_sk, &pq_sk).unwrap();
     let owner_card_bytes = card.to_canonical_cbor().unwrap();
     let author_fp = fingerprint(&owner_card_bytes);
 
@@ -174,4 +169,51 @@ pub fn make_fast_vault_seeded_password(
     let pw = SecretBytes::new(pw_bytes.to_vec());
     let mnemonic = write_fast_vault(dir.path(), &mut rng, &pw, display_name);
     (dir, mnemonic, pw)
+}
+
+/// Build the self-signed [`ContactCard`] for `id`. Mirrors the orchestrator's
+/// crate-private `build_owner_card_from_bundle`. Draws no randomness from any
+/// caller RNG.
+pub fn make_signed_card(id: &IdentityBundle) -> ContactCard {
+    let pq_sk = MlDsa65Secret::from_bytes(id.ml_dsa_65_sk.expose()).unwrap();
+    let mut card = ContactCard {
+        card_version: CARD_VERSION_V1,
+        contact_uuid: id.user_uuid,
+        display_name: id.display_name.clone(),
+        x25519_pk: id.x25519_pk,
+        ml_kem_768_pk: id.ml_kem_768_pk.clone(),
+        ed25519_pk: id.ed25519_pk,
+        ml_dsa_65_pk: id.ml_dsa_65_pk.clone(),
+        created_at_ms: id.created_at_ms,
+        self_sig_ed: [0u8; ED25519_SIG_LEN],
+        self_sig_pq: vec![0u8; ML_DSA_65_SIG_LEN],
+    };
+    card.sign(&id.ed25519_sk, &pq_sk).unwrap();
+    card
+}
+
+/// Mint an independent self-signed [`ContactCard`] to use as an additional
+/// block recipient. No vault is written; only the card is kept. The password
+/// (16 bytes) and the identity both come from an RNG seeded with `seed`, so
+/// pick a seed distinct from the owner's to keep the keys independent.
+pub fn mint_external_card(seed: u8, display_name: &str) -> ContactCard {
+    let mut rng = ChaCha20Rng::from_seed([seed; 32]);
+    let mut pw_bytes = [0u8; 16];
+    rng.fill_bytes(&mut pw_bytes);
+    let pw = SecretBytes::new(pw_bytes.to_vec());
+    let created =
+        create_vault_unchecked(&pw, display_name, CREATED_AT_MS, fast_kdf(), &mut rng).unwrap();
+    make_signed_card(&created.identity)
+}
+
+/// A minimal [`BlockPlaintext`] with no records.
+pub fn make_simple_plaintext(block_uuid: [u8; 16], block_name: &str) -> BlockPlaintext {
+    BlockPlaintext {
+        block_version: 1,
+        block_uuid,
+        block_name: block_name.to_string(),
+        schema_version: 1,
+        records: Vec::new(),
+        unknown: BTreeMap::new(),
+    }
 }
