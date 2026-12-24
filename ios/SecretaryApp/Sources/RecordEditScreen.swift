@@ -25,6 +25,8 @@ struct RecordEditScreen: View {
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                 }
+                // Until the edit prefill lands, typing would be overwritten by it (#980).
+                .disabled(!viewModel.hasLoaded)
                 Section("Tags") {
                     ForEach(viewModel.tags.indices, id: \.self) { i in
                         TextField("tag", text: $viewModel.tags[i])
@@ -33,6 +35,7 @@ struct RecordEditScreen: View {
                     .onDelete { viewModel.tags.remove(atOffsets: $0) }
                     Button("Add tag") { viewModel.tags.append("") }
                 }
+                .disabled(!viewModel.hasLoaded)
                 Section("Fields") {
                     ForEach($viewModel.fields) { $field in
                         VStack(alignment: .leading, spacing: 6) {
@@ -57,6 +60,7 @@ struct RecordEditScreen: View {
                     .onDelete { viewModel.fields.remove(atOffsets: $0) }
                     Button("Add field") { viewModel.addField() }
                 }
+                .disabled(!viewModel.hasLoaded)
                 Section {
                     Button("Save") { Task { await viewModel.commit() } }
                         .buttonStyle(.borderedProminent)

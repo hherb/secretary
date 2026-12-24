@@ -62,8 +62,8 @@ public final class RecordEditViewModel: ObservableObject {
     /// Reveal each field of an existing record into the editable rows. Text →
     /// plaintext; bytes → lowercase hex. Throws if a field cannot be revealed,
     /// leaving the form untouched. The reveals run off the main actor (#980):
-    /// each is an FFI call.
-    public func loadForEdit(record: RecordView) async throws {
+    /// each is an FFI call. Private: only `load(record:)` sets `hasLoaded`.
+    private func loadForEdit(record: RecordView) async throws {
         let reveals = record.fields.map(\.reveal)
         let values = try await runOffMainActor { try reveals.map { try $0() } }
         recordType = record.type
