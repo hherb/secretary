@@ -15,7 +15,7 @@
 // and the session-state mutex) rather than by the `From<FfiVaultError>`
 // impl. They appear in the wire-format schema so the frontend's TS
 // `AppError` union (`desktop/src/lib/errors.ts`) mirrors the full surface,
-// with the Rust producers living in `commands/` and `session.rs`.
+// with the Rust producers living in `commands/` and `session/`.
 //
 // `AppWarning::SettingsCorrupt` is constructed by the settings vault-load
 // path when the settings record decodes but its field shapes don't match
