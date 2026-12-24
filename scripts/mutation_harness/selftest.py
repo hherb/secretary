@@ -25,7 +25,7 @@ hardcoded `| {Outcome.RESTORE_FAILED}`, so deleting a check's INVOCATION — the
 function left intact — printed "18/18 checks passed" and a green coverage line
 having actually run 17.
 
-Deriving the total from the tables is only HALF that fix, which PR #652's review
+Deriving the total from the tables is only HALF that fix, which that review's fix round
 measured rather than assumed: with the total derived and the invocation LOOP
 deleted, `--self-test` printed "19/19 checks passed", exit 0, having run 14 —
 the same fail-open one level up, because a denominator read off a declaration
@@ -278,8 +278,8 @@ def check_restore_failed_is_observable() -> tuple[bool, str]:
         # backup this control's own gate deleted can never be restored), so
         # its atexit hook would otherwise fire at INTERPRETER shutdown, long
         # after this function has already made its assertion, printing a
-        # `JOURNAL DRAIN FAILED` line after an otherwise-green summary (PR
-        # #652 review, the finding that motivated `uninstall_handlers`). In a
+        # `JOURNAL DRAIN FAILED` line after an otherwise-green summary (#644's
+        # pre-PR review, the finding that motivated `uninstall_handlers`). In a
         # `finally` so it runs even if an assertion below fails. This is
         # the ONLY call site in the tree — see `journal.py`'s module
         # docstring for why a real `RestoreFailed` must never take this
