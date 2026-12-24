@@ -159,7 +159,9 @@ struct MacSettingsView: View {
                     // share the sheet's message area, and letting Save fire while a
                     // "Forget This Mac" revocation is in flight could clobber that
                     // banner/error state with a concurrent, unrelated write.
-                    .disabled(viewModel.isWriting || deviceViewModel.isBusy)
+                    // Also off until the settings have loaded (#933): until then
+                    // the fields hold no persisted value to edit.
+                    .disabled(viewModel.isWriting || deviceViewModel.isBusy || !viewModel.hasLoaded)
             }
             .padding()
         }

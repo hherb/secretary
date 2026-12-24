@@ -110,7 +110,8 @@ final class ViewModelsOffMainTests: XCTestCase {
 
     /// A save issued while the screen's load is still in flight must wait for it:
     /// saving first would write the bounds defaults the controls start with over
-    /// the user's persisted settings.
+    /// the user's persisted settings. The load then replaces the values the save
+    /// was asked to write, so it writes nothing and claims nothing.
     func testASaveWaitsForAnInFlightLoad() async {
         let persisted = VaultSettings(autoLockTimeoutMs: 600_000, requirePasswordBeforeEdits: true,
                                       reauthGraceWindowMs: 600_000, retentionWindowMs: 30 * 86_400_000)
@@ -132,7 +133,102 @@ final class ViewModelsOffMainTests: XCTestCase {
         await load.value
         await save.value
 
-        XCTAssertEqual(port.writtenSettings, [persisted], "the save must not write the defaults")
+        XCTAssertEqual(port.writtenSettings, [], "the save must not write the defaults")
+        XCTAssertNil(vm.banner, "no write happened, so nothing may say it was saved")
+        XCTAssertEqual(vm.retentionDays, 30)
+        XCTAssertTrue(vm.hasLoaded)
+    }
+
+    /// The awaited load failed, so the controls hold the bounds defaults: the
+    /// save must not write them over the persisted settings.
+    func testASaveAfterAFailedInFlightLoadWritesNothing() async {
+        let port = FakeSettingsPort()
+        port.failNextRead = .corruptVault("x")
+        let latch = FirstCallLatch(expectation(description: "the load's read started"))
+        port.onReadSettings = { latch.hold() }
+        let vm = SettingsViewModel(port: port, gate: retargetableGate())
+
+        let load = Task { await vm.load() }
+        await fulfillment(of: [latch.started], timeout: 5)
+        let save = Task { await vm.save() }
+        for _ in 0..<1000 where !vm.isWriting { await Task.yield() }
+        XCTAssertTrue(vm.isWriting, "the save never started")
+        latch.release()
+        await load.value
+        await save.value
+
+        XCTAssertEqual(port.writtenSettings, [])
+        XCTAssertNotNil(vm.error)
+        XCTAssertNil(vm.banner)
+    }
+
+    /// A load that lands while a save is between its re-auth and its write must
+    /// change neither what the save writes nor what the screen then shows.
+    func testALoadLandingMidSaveDoesNotChangeWhatIsWritten() async {
+        let port = FakeSettingsPort()                       // persisted: 90 days
+        let vm = SettingsViewModel(port: port, gate: retargetableGate())
+        await vm.load()
+        let latch = FirstCallLatch(expectation(description: "the save's re-read started"))
+        port.onReadSettings = { latch.hold() }
+        vm.setRetentionDays(30)
+
+        let save = Task { await vm.save() }
+        await fulfillment(of: [latch.started], timeout: 5)
+        await vm.load()                                     // lands with 90 days
+        latch.release()
+        await save.value
+
+        XCTAssertEqual(port.writtenSettings.map(\.retentionWindowMs), [30 * 86_400_000])
+        XCTAssertEqual(vm.retentionDays, 30, "the screen must show what was written")
+        XCTAssertNotNil(vm.banner)
+    }
+
+    /// The retention sheet's count and the purge must use one window. A load
+    /// still in flight when the sheet opens has not refreshed the cached window,
+    /// and landing between preview and purge it changes it: here the load read
+    /// 7 days before the setting moved to 14, so it caches 7 after the preview
+    /// showed 14.
+    func testARetentionPurgeUsesThePreviewsWindow() async {
+        let sevenDays: UInt64 = 7 * 86_400_000, fourteenDays: UInt64 = 14 * 86_400_000
+        let port = FakeTrashPort(trashedBlocks: [tb(1, at: 100)])
+        let settings = FakeSettingsPort(settings: VaultSettings(
+            autoLockTimeoutMs: 600_000, requirePasswordBeforeEdits: true,
+            reauthGraceWindowMs: 120_000, retentionWindowMs: sevenDays))
+        let latch = FirstCallLatch(expectation(description: "the load's list read started"))
+        port.onListTrashedBlocks = { latch.hold() }
+        let vm = TrashViewModel(port: port, settingsPort: settings, gate: FakeWriteReauthGate())
+
+        let load = Task { await vm.load() }
+        await fulfillment(of: [latch.started], timeout: 5)   // the load has read 7 days
+        settings.settings.retentionWindowMs = fourteenDays
+        await vm.previewRetention()
+        latch.release()
+        await load.value
+        XCTAssertEqual(vm.retentionWindowMs, sevenDays)
+        await vm.runRetention()
+
+        XCTAssertEqual(vm.previewWindowMs, fourteenDays)
+        XCTAssertEqual(port.previewWindows, [fourteenDays], "the preview did not read the current window")
+        XCTAssertEqual(port.autoPurgeWindows, [fourteenDays], "the purge used a window the sheet never showed")
+    }
+
+    /// Closing the retention sheet drops a preview still being computed, so a
+    /// reopened sheet does not flash it.
+    func testClearPreviewDropsAnInFlightPreview() async {
+        let port = FakeTrashPort(expiredEntries: [ExpiredEntryInfo(blockUuid: [3], tombstonedAtMs: 1, ageMs: 2)])
+        let settings = FakeSettingsPort()
+        let latch = FirstCallLatch(expectation(description: "the preview's settings read started"))
+        settings.onReadSettings = { latch.hold() }
+        let vm = TrashViewModel(port: port, settingsPort: settings, gate: FakeWriteReauthGate())
+
+        let preview = Task { await vm.previewRetention() }
+        await fulfillment(of: [latch.started], timeout: 5)
+        vm.clearPreview()
+        latch.release()
+        await preview.value
+
+        XCTAssertNil(vm.preview)
+        XCTAssertNil(vm.previewWindowMs)
     }
 
     func testDeviceSlotForgetRunsOffTheMainThread() async {
@@ -189,6 +285,30 @@ final class ViewModelsOffMainTests: XCTestCase {
 
         XCTAssertNil(vm.revealedValue(recordUuidHex: record.uuidHex, fieldName: "password"))
         XCTAssertNil(vm.error)
+    }
+
+    /// A re-read (block switch, refresh) drops revealed plaintext; a reveal
+    /// still running across it must not put its value back.
+    func testARevealOvertakenByAReReadDoesNotLand() async {
+        let latch = FirstCallLatch(expectation(description: "the reveal started"))
+        let field = FieldView(name: "password", kind: .text) {
+            latch.hold()
+            return .text("hunter2")
+        }
+        let record = RecordView(uuid: Array(repeating: 1, count: 16), type: "login", tags: [], fields: [field])
+        let summary = BlockSummary(uuid: block, name: "B", createdAtMs: 1, lastModMs: 2)
+        let session = FakeVaultSession(vaultUuidHex: "ab", blocks: [summary],
+                                       recordsByBlock: [block: [record]])
+        let vm = VaultBrowseViewModel(session: session, gate: FakeWriteReauthGate())
+        await vm.selectBlock(summary)
+
+        let reveal = Task { await vm.reveal(record: record, field: field) }
+        await fulfillment(of: [latch.started], timeout: 5)
+        await vm.selectBlock(summary)
+        latch.release()
+        await reveal.value
+
+        XCTAssertNil(vm.revealedValue(recordUuidHex: record.uuidHex, fieldName: "password"))
     }
 }
 

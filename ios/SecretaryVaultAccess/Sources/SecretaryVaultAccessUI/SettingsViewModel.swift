@@ -24,6 +24,10 @@ public final class SettingsViewModel: ObservableObject {
     /// Set on a successful save; cleared at the start of any new save. Failures
     /// surface via `error`, not here (a save has no partial-failure state).
     @Published public private(set) var banner: SettingsBanner?
+    /// False until the first `load()` lands (its values or its error). The
+    /// screens keep Save disabled until then, since the controls still hold the
+    /// bounds defaults rather than the persisted settings (#933).
+    @Published public private(set) var hasLoaded = false
 
     private let port: SettingsPort
     private let gate: RetargetableReauthGate
@@ -76,6 +80,7 @@ public final class SettingsViewModel: ObservableObject {
             self.error = .other(foldDiagnostic(error))
             resetControlsToDefault()
         }
+        hasLoaded = true
     }
 
     private func resetControlsToDefault() {
@@ -120,11 +125,14 @@ public final class SettingsViewModel: ObservableObject {
     /// The two *edited* fields (retention / grace) are WYSIWYG from the bound
     /// controls — whatever value the screen shows is exactly what is written. The
     /// Settings screen's `.onAppear` starts `load()`, and because that read now
-    /// runs off the main actor a Save can be tapped before it lands (#933). So a
-    /// save first WAITS for the last load issued: saving earlier would write the
-    /// bounds defaults the controls start with over the persisted values. A value
-    /// set before that load landed is overwritten by it, so the save then writes
-    /// the persisted values back, a no-op rather than a silent change.
+    /// runs off the main actor a Save could be issued before it lands (#933). The
+    /// screens disable Save until `hasLoaded`, and the VM does not rely on that: a
+    /// save first WAITS for the last load issued, because saving earlier would
+    /// write the bounds defaults the controls start with over the persisted
+    /// values. If that load then failed, or replaced the values the save was
+    /// asked to write, the save writes nothing and shows no banner. The values
+    /// written are the ones captured at entry, so a load landing mid-save cannot
+    /// change them.
     ///
     /// `isWriting` is set before the gate await so a second save during the
     /// biometric prompt is rejected; `banner` and any prior `error` are cleared so
@@ -137,7 +145,17 @@ public final class SettingsViewModel: ObservableObject {
         error = nil
         defer { isWriting = false }
 
+        // What the user committed, captured before any await: a load landing
+        // during the save must not change what it writes.
+        let wantedRetentionDays = retentionDays, wantedGraceMinutes = graceMinutes
         await pendingLoad?.value
+        // The awaited load failed (its controls are now the bounds defaults), or
+        // it replaced what the user committed with the persisted values: either
+        // way the controls no longer show what the user asked for, so write
+        // nothing and claim nothing. The screens disable Save until the first
+        // load lands, so this is reachable only through a VM caller.
+        guard error == nil,
+              retentionDays == wantedRetentionDays, graceMinutes == wantedGraceMinutes else { return }
 
         // Gate the save against the CURRENT (pre-save) grace window.
         do {
@@ -167,8 +185,8 @@ public final class SettingsViewModel: ObservableObject {
         let newSettings = VaultSettings(
             autoLockTimeoutMs: current.autoLockTimeoutMs,
             requirePasswordBeforeEdits: current.requirePasswordBeforeEdits,
-            reauthGraceWindowMs: msFromGraceMinutes(graceMinutes),
-            retentionWindowMs: msFromRetentionDays(retentionDays))
+            reauthGraceWindowMs: msFromGraceMinutes(wantedGraceMinutes),
+            retentionWindowMs: msFromRetentionDays(wantedRetentionDays))
 
         // Persist. On failure, do NOT retarget or banner.
         do {
@@ -181,8 +199,12 @@ public final class SettingsViewModel: ObservableObject {
             return
         }
         // A load issued during the save may have read the pre-save values; it
-        // must not put them back on screen now.
+        // must not put them back on screen now, and one that already landed
+        // during the awaits above is undone here.
         loadGeneration &+= 1
+        retentionDays = wantedRetentionDays
+        graceMinutes = wantedGraceMinutes
+        hasLoaded = true    // the controls now hold exactly what is persisted
 
         // SUCCESS — retarget the live gate strictly after the save (so the
         // just-persisted save was evaluated against the pre-save window), but

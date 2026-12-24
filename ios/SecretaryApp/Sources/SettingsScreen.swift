@@ -150,7 +150,9 @@ struct SettingsScreen: View {
                 }
                 // Symmetric with the Forget button: both writers share this screen,
                 // so a settings save must not fire while a revocation is in flight.
-                .disabled(viewModel.isWriting || deviceViewModel.isBusy)
+                // Also off until the settings have loaded (#933): until then the
+                // fields hold no persisted value to edit.
+                .disabled(viewModel.isWriting || deviceViewModel.isBusy || !viewModel.hasLoaded)
                 .accessibilityIdentifier("settings-save")
             }
         }

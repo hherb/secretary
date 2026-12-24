@@ -260,9 +260,10 @@ public final class VaultBrowseViewModel: ObservableObject {
     /// `FieldView` (not just string ids) because it must call `field.reveal()` —
     /// the on-demand closure that pulls plaintext across the FFI boundary.
     ///
-    /// The closure runs off the main actor (#933): it reads the session's
-    /// retained block handle, which waits on the session lock behind a sync pass.
-    /// A reveal that a newer read, `hideAll` or `lock` overtook while it ran
+    /// The closure runs off the main actor (#933) as defence in depth: today's
+    /// real closure takes only its own field handle's lock, not the session lock,
+    /// but it is an FFI call made from a UI action and nothing pins it staying
+    /// that cheap. A reveal that a newer read, `hideAll` or `lock` overtook while it ran
     /// drops its result, so plaintext never lands after the screen hid it.
     public func reveal(record: RecordView, field: FieldView) async {
         guard recordsGeneration == readGeneration else { return }  // replaced records

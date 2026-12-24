@@ -137,7 +137,7 @@ private struct MacRetentionSheet: View {
         VStack(spacing: 20) {
             Text("Run retention").font(.headline)
             if let preview = viewModel.preview {
-                Text(retentionSummary(entries: preview, windowMs: viewModel.retentionWindowMs))
+                Text(retentionSummary(entries: preview, windowMs: viewModel.previewWindowMs ?? viewModel.retentionWindowMs))
                     .multilineTextAlignment(.center)
                 if !preview.isEmpty {
                     Button(role: .destructive) {

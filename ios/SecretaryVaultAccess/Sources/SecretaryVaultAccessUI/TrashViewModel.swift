@@ -18,6 +18,10 @@ public final class TrashViewModel: ObservableObject {
     @Published public private(set) var isWriting = false
     /// Populated by `previewRetention()`; drives the retention sheet summary.
     @Published public private(set) var preview: [ExpiredEntryInfo]?
+    /// The retention window `preview` was computed with. `runRetention()` purges
+    /// with exactly this window, so the purge matches what the sheet showed even
+    /// if a `load()` landing later changes `retentionWindowMs` (#933).
+    @Published public private(set) var previewWindowMs: UInt64?
     /// The last destructive op's outcome, rendered as an inline banner (#411).
     /// Cleared at the start of any new write; set on a successful op.
     @Published public private(set) var purgeNotice: PurgeNotice?
@@ -79,9 +83,15 @@ public final class TrashViewModel: ObservableObject {
     public func previewRetention() async {
         previewGeneration &+= 1
         let generation = previewGeneration
-        let port = self.port, window = cachedRetentionWindowMs
-        let expired = await runOffMainActor { port.expiredTrashEntries(windowMs: window) }
+        let port = self.port, settingsPort = self.settingsPort
+        // Read the window here rather than using the cache: a `load()` still in
+        // flight has not refreshed it yet, and would leave the default in place.
+        let (window, expired) = await runOffMainActor { () -> (UInt64, [ExpiredEntryInfo]) in
+            let window = Self.effectiveRetentionWindowMs(port: port, settingsPort: settingsPort)
+            return (window, port.expiredTrashEntries(windowMs: window))
+        }
         guard generation == previewGeneration else { return }
+        previewWindowMs = window
         preview = expired
     }
 
@@ -91,6 +101,7 @@ public final class TrashViewModel: ObservableObject {
     public func clearPreview() {
         previewGeneration &+= 1
         preview = nil
+        previewWindowMs = nil
     }
 
     public func restore(uuid: [UInt8]) async {
@@ -118,8 +129,10 @@ public final class TrashViewModel: ObservableObject {
         }
     }
 
+    /// Purge with the window the shown preview was computed with (the cached
+    /// window when no preview is shown).
     public func runRetention() async {
-        let port = self.port, window = cachedRetentionWindowMs
+        let port = self.port, window = previewWindowMs ?? cachedRetentionWindowMs
         let report = await reauthedWrite(reason: "Confirm permanently deleting expired trash") {
             try port.autoPurgeExpired(windowMs: window)
         }

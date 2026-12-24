@@ -108,7 +108,7 @@ private struct RetentionSheet: View {
             VStack(spacing: 20) {
                 if let preview = viewModel.preview {
                     Text(retentionSummary(entries: preview,
-                                          windowMs: viewModel.retentionWindowMs))
+                                          windowMs: viewModel.previewWindowMs ?? viewModel.retentionWindowMs))
                         .multilineTextAlignment(.center)
                     if !preview.isEmpty {
                         Button(role: .destructive) {
