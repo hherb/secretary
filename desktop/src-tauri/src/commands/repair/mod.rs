@@ -17,8 +17,9 @@
 //! may still be writing the folder, so a cancelled repair keeps the slot
 //! reserved until its bridge call returns (#962,
 //! [`VaultSession::begin_repair`]): no unlock, repair or preview starts
-//! alongside it. Core's `repair_vault` also re-checks the on-disk manifest
-//! before it writes (`ensure_manifest_unchanged_on_disk`).
+//! alongside it; each is refused with `AppError::RepairFinishing` (#989).
+//! Core's `repair_vault` also re-checks the on-disk manifest before it
+//! writes (`ensure_manifest_unchanged_on_disk`).
 //!
 //! `preview_repair` returns [`crate::dtos::RepairPreviewDto`], letting the
 //! frontend show an informed-consent prompt (recipient names + fingerprints)

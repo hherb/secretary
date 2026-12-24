@@ -87,7 +87,8 @@ fn abandoning_a_stale_ticket_leaves_the_current_attempt_alone() {
 
 /// #962: a repair that `lock()` cancels may still be writing the vault
 /// folder, so it keeps the slot reserved — no unlock or repair starts —
-/// until its own finish releases it.
+/// until its own finish releases it. #989: the refusal says so, since the
+/// vault is locked and `AlreadyUnlocked` would be false.
 #[test]
 fn lock_keeps_a_cancelled_repair_reserved_until_it_finishes() {
     let dir = tempdir().unwrap();
@@ -98,11 +99,11 @@ fn lock_keeps_a_cancelled_repair_reserved_until_it_finishes() {
         // A second lock() must not free it either.
         assert!(matches!(
             session.begin_unlock(),
-            Err(AppError::AlreadyUnlocked)
+            Err(AppError::RepairFinishing)
         ));
         assert!(matches!(
             session.begin_repair(),
-            Err(AppError::AlreadyUnlocked)
+            Err(AppError::RepairFinishing)
         ));
         session.lock();
     }
@@ -125,7 +126,7 @@ fn abandoning_a_cancelled_repair_frees_the_slot() {
     session.abandon_unlock(&older);
     assert!(matches!(
         session.begin_unlock(),
-        Err(AppError::AlreadyUnlocked)
+        Err(AppError::RepairFinishing)
     ));
     session.abandon_unlock(&repair);
     session.begin_unlock().expect("abandon freed the slot");

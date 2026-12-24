@@ -54,6 +54,7 @@ export const APP_ERROR_CODES = [
   'vault_needs_repair',
   'repair_rejected',
   'rollback_detected',
+  'repair_finishing',
   'internal'
 ] as const;
 export type AppErrorCode = (typeof APP_ERROR_CODES)[number];
@@ -109,6 +110,7 @@ export type AppError =
   | { code: 'vault_needs_repair'; block_uuid_hex: string }
   | { code: 'repair_rejected'; block_uuid_hex: string; detail: string }
   | { code: 'rollback_detected' }
+  | { code: 'repair_finishing' }
   | { code: 'internal' };
 
 export type AppWarning =
@@ -330,6 +332,9 @@ export function userMessageFor(err: AppError): UserMessage {
         actionHint:
           'This device last saw a newer version of this vault. That can happen after restoring a backup, but it can also mean your storage provider is serving an old copy. Only continue if you restored this vault from a backup or are sure this copy is current.'
       };
+    case 'repair_finishing':
+      // #989: a repair cancelled by a lock is still finishing; the vault is locked.
+      return { title: 'Busy finishing a repair', actionHint: 'Try again in a moment.' };
     case 'internal':
       return {
         title: 'Internal error',

@@ -8,8 +8,9 @@
 //!   identity keys themselves are zeroized.
 //! - `unlock()` rejects with `AlreadyUnlocked` if a session is in progress,
 //!   and so does `begin_unlock()` while another unlock's KDF is running
-//!   outside the session mutex (#144), or while a repair that `lock()`
-//!   cancelled may still be writing the vault folder (#962).
+//!   outside the session mutex (#144). While a repair that `lock()`
+//!   cancelled may still be writing the vault folder (#962) it rejects with
+//!   `RepairFinishing` instead (#989): the vault is locked then.
 //! - `notify_activity()` is a silent no-op when locked.
 //! - `with_unlocked<F>(f)` is the only path commands have to reach into
 //!   the unlocked state — borrows the manifest immutably, returns `f`'s
@@ -275,8 +276,8 @@ impl VaultSession {
 
     /// #144, stage 1 of a two-stage unlock: reserve the unlock slot. Rejects
     /// with `AlreadyUnlocked` when a vault is unlocked OR another unlock is
-    /// already in flight (or a cancelled repair still holds the slot,
-    /// #962), so overlapping unlocks are refused
+    /// already in flight, and with `RepairFinishing` when a cancelled repair
+    /// still holds the slot (#962, #989), so overlapping unlocks are refused
     /// deterministically. The caller then runs the open with the session
     /// mutex released and hands its result to [`Self::finish_unlock`] — or,
     /// on any exit that never reaches it, to [`Self::abandon_unlock`].
@@ -293,11 +294,12 @@ impl VaultSession {
     }
 
     fn reserve_slot(&mut self, repair: bool) -> Result<UnlockTicket, AppError> {
-        if self.inner.is_some()
-            || self.unlock_in_flight.is_some()
-            || self.cancelled_repair.is_some()
-        {
+        if self.inner.is_some() || self.unlock_in_flight.is_some() {
             return Err(AppError::AlreadyUnlocked);
+        }
+        // #989: the vault is locked here; only a cancelled repair holds the slot.
+        if self.cancelled_repair.is_some() {
+            return Err(AppError::RepairFinishing);
         }
         self.next_unlock_ticket += 1;
         self.unlock_in_flight = Some(InFlight {

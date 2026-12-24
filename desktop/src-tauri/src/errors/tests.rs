@@ -420,6 +420,13 @@ fn rollback_detected_serializes_code_and_is_promoted() {
 }
 
 #[test]
+fn repair_finishing_serializes_its_own_code() {
+    // #989: the frontend keys its "busy finishing a repair" copy on this code.
+    let v = serde_json::to_value(AppError::RepairFinishing).unwrap();
+    assert_eq!(v, serde_json::json!({ "code": "repair_finishing" }));
+}
+
+#[test]
 fn sync_block_copy_unavailable_serializes_code_and_maps_from_ffi() {
     let v = serde_json::to_value(AppError::SyncBlockCopyUnavailable).unwrap();
     assert_eq!(

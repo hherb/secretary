@@ -10,7 +10,8 @@
 //!   logged via `tracing` on the Rust side but NEVER cross the IPC seam.
 
 // `AppError` variants `VaultPathNotFound` / `VaultPathNotAVault` /
-// `VaultPathLocked` / `AlreadyUnlocked` / `NotUnlocked` are constructed by
+// `VaultPathLocked` / `AlreadyUnlocked` / `RepairFinishing` / `NotUnlocked`
+// are constructed by
 // the command handlers and `VaultSession` (which have access to the user-picked path
 // and the session-state mutex) rather than by the `From<FfiVaultError>`
 // impl. They appear in the wire-format schema so the frontend's TS
@@ -57,6 +58,12 @@ pub enum AppError {
 
     #[error("Vault already unlocked")]
     AlreadyUnlocked,
+
+    /// #989: an unlock, repair or preview was refused because a repair that
+    /// `lock()` cancelled is still finishing (#962). The vault is locked, so
+    /// this is deliberately not `AlreadyUnlocked`.
+    #[error("Busy finishing a repair. Try again in a moment.")]
+    RepairFinishing,
 
     #[error("No vault currently unlocked")]
     NotUnlocked,
