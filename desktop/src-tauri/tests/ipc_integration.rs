@@ -18,8 +18,9 @@
 //!    pin the same property in isolation; these tests pin it end-to-end).
 //!
 //! Hermeticity: each test injects its own `TempDir` for the per-vault
-//! device UUID file via `VaultSession::new`, and write-path tests
-//! additionally copy the golden vault into a `TempDir` before mutating.
+//! device UUID file via `new_session`, which also pins the bridge's sync-state
+//! dir to a private temp dir (#978), and write-path tests additionally copy
+//! the golden vault into a `TempDir` before mutating.
 
 mod isolated_state;
 

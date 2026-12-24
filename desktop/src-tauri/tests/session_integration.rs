@@ -6,9 +6,10 @@
 //! (the golden vault stays read-only — write tests mutate a copy).
 //!
 //! Hermeticity: each test injects its own `TempDir` for the per-vault
-//! device UUID file via [`VaultSession::new`], so no test pollutes the
+//! device UUID file via `new_session`, so no test pollutes the
 //! user's real `~/Library/Application Support/secretary-desktop/` (or
-//! XDG equivalent on Linux).
+//! XDG equivalent on Linux), and that helper pins the bridge's sync-state dir
+//! to a private temp dir, so no open reads the user's real sync state (#978).
 
 mod isolated_state;
 
