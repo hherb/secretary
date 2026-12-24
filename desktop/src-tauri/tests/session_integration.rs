@@ -6,12 +6,16 @@
 //! (the golden vault stays read-only — write tests mutate a copy).
 //!
 //! Hermeticity: each test injects its own `TempDir` for the per-vault
-//! device UUID file via [`VaultSession::new`], so no test pollutes the
+//! device UUID file via `new_session`, so no test pollutes the
 //! user's real `~/Library/Application Support/secretary-desktop/` (or
-//! XDG equivalent on Linux).
+//! XDG equivalent on Linux), and that helper pins the bridge's sync-state dir
+//! to a private temp dir, so no open reads the user's real sync state (#978).
+
+mod isolated_state;
 
 use std::path::PathBuf;
 
+use isolated_state::new_session;
 use secretary_desktop::errors::AppError;
 use secretary_desktop::session::VaultSession;
 use secretary_desktop::settings::Settings;
@@ -43,7 +47,7 @@ fn golden_vault_path() -> PathBuf {
 /// variable to keep it alive.
 fn fresh_session() -> (VaultSession, TempDir) {
     let device_dir = tempfile::tempdir().expect("device-uuid tempdir");
-    let session = VaultSession::new(device_dir.path().to_path_buf());
+    let session = new_session(device_dir.path().to_path_buf());
     (session, device_dir)
 }
 
@@ -237,7 +241,7 @@ fn set_settings_persists_and_reloads() {
 
     // First unlock + save.
     {
-        let mut session = VaultSession::new(device_dir.path().to_path_buf());
+        let mut session = new_session(device_dir.path().to_path_buf());
         session
             .unlock(&vault_path, &golden_vault_password())
             .expect("unlock #1");
@@ -252,7 +256,7 @@ fn set_settings_persists_and_reloads() {
 
     // Second unlock + verify the new value was persisted to disk + loaded.
     {
-        let mut session = VaultSession::new(device_dir.path().to_path_buf());
+        let mut session = new_session(device_dir.path().to_path_buf());
         session
             .unlock(&vault_path, &golden_vault_password())
             .expect("unlock #2");
@@ -270,7 +274,7 @@ fn set_settings_out_of_range_errors_without_writing() {
     let device_dir = tempfile::tempdir().expect("device tempdir");
 
     {
-        let mut session = VaultSession::new(device_dir.path().to_path_buf());
+        let mut session = new_session(device_dir.path().to_path_buf());
         session
             .unlock(&vault_path, &golden_vault_password())
             .expect("unlock");
@@ -302,7 +306,7 @@ fn set_settings_out_of_range_errors_without_writing() {
 
     // Verify no write actually happened: a fresh unlock must observe defaults.
     {
-        let mut session = VaultSession::new(device_dir.path().to_path_buf());
+        let mut session = new_session(device_dir.path().to_path_buf());
         session
             .unlock(&vault_path, &golden_vault_password())
             .expect("unlock #2");
@@ -332,7 +336,7 @@ use secretary_desktop::timer::{tick, TickOutcome};
 /// owns the device-UUID storage and must outlive the session.
 fn locked_session_mutex() -> (Mutex<VaultSession>, TempDir) {
     let device_dir = tempfile::tempdir().expect("device-uuid tempdir");
-    let session = VaultSession::new(device_dir.path().to_path_buf());
+    let session = new_session(device_dir.path().to_path_buf());
     (Mutex::new(session), device_dir)
 }
 
@@ -510,5 +514,26 @@ fn unlock_retains_vault_folder_on_the_unlocked_session() {
         retained, folder,
         "unlock() must retain the vault folder on the UnlockedSession (re-auth \
          and purge residue checks read it)"
+    );
+}
+
+/// #978: an open's §10 check must read this bin's private temp dir, never the
+/// developer's real sync state. Re-setting the bridge's dir to ours succeeds
+/// only if the process already resolved exactly that path.
+#[test]
+fn unlock_reads_the_bins_private_sync_state_dir_not_the_real_default() {
+    let (mut session, _device_dir) = fresh_session();
+    session
+        .unlock(&golden_vault_path(), &golden_vault_password())
+        .expect("unlock golden vault");
+
+    let dir = isolated_state::isolate_sync_state();
+    assert_ne!(
+        Some(dir),
+        secretary_cli::state::default_state_dir().as_deref()
+    );
+    assert!(
+        dir.starts_with(std::env::temp_dir()),
+        "{dir:?} is not under the OS temp dir"
     );
 }

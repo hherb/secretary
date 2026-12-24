@@ -7,9 +7,12 @@
 //! ephemeral copy of the golden vault and a `TempDir` state dir, so nothing
 //! touches the user's real sync-state directory.
 
+mod isolated_state;
+
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use isolated_state::new_session;
 use secretary_core::crypto::secret::SecretBytes;
 use secretary_core::sync::SyncState;
 use secretary_core::vault::{open_vault, Unlocker, VectorClockEntry};
@@ -35,7 +38,7 @@ fn golden_vault_path() -> PathBuf {
 /// A locked session with `vault` approved, as a `pick_vault_folder` would.
 fn approved_state(vault: &Path) -> (Mutex<VaultSession>, TempDir) {
     let device_dir = tempfile::tempdir().expect("device tempdir");
-    let state = Mutex::new(VaultSession::new(device_dir.path().to_path_buf()));
+    let state = Mutex::new(new_session(device_dir.path().to_path_buf()));
     state.lock().unwrap().approve_path(
         PathPurpose::VaultFolder,
         canonicalize_for_auth(vault).unwrap(),
@@ -126,7 +129,7 @@ fn reset_sync_state_and_unlock_refuses_an_unapproved_folder() {
     let state_file = poison(state_dir.path(), vault_dir.path());
     let before = std::fs::read(&state_file).unwrap();
     let device_dir = tempfile::tempdir().unwrap();
-    let state = Mutex::new(VaultSession::new(device_dir.path().to_path_buf()));
+    let state = Mutex::new(new_session(device_dir.path().to_path_buf()));
 
     let err = unlock::reset_sync_state_and_unlock_in_impl(
         &state,

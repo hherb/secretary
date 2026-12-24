@@ -18,12 +18,16 @@
 //!    pin the same property in isolation; these tests pin it end-to-end).
 //!
 //! Hermeticity: each test injects its own `TempDir` for the per-vault
-//! device UUID file via `VaultSession::new`, and write-path tests
-//! additionally copy the golden vault into a `TempDir` before mutating.
+//! device UUID file via `new_session`, which also pins the bridge's sync-state
+//! dir to a private temp dir (#978), and write-path tests additionally copy
+//! the golden vault into a `TempDir` before mutating.
+
+mod isolated_state;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
 
+use isolated_state::new_session;
 use secretary_desktop::commands::{
     browse, create, delete, edit, lock, presence, reauth, recent, settings, sync, unlock, vault,
 };
@@ -77,7 +81,7 @@ fn golden_vault_path() -> PathBuf {
 /// drops the per-vault UUID file is reclaimed.
 fn fresh_state() -> (Mutex<VaultSession>, TempDir) {
     let device_dir = tempfile::tempdir().expect("device-uuid tempdir");
-    let session = VaultSession::new(device_dir.path().to_path_buf());
+    let session = new_session(device_dir.path().to_path_buf());
     (Mutex::new(session), device_dir)
 }
 
@@ -202,7 +206,7 @@ fn successful_unlock_records_recent_vault_and_prefills_next_session() {
     assert_eq!(canonicalize_for_auth(&recorded).unwrap(), canonical_golden);
 
     // Relaunch analogue: fresh session over the same device dir.
-    let state = Mutex::new(VaultSession::new(device_dir.path().to_path_buf()));
+    let state = Mutex::new(new_session(device_dir.path().to_path_buf()));
     let display = recent::use_recent_vault_impl(&state)
         .expect("recent lookup is infallible on a readable dir")
         .expect("recorded vault pre-fills");
@@ -485,7 +489,7 @@ fn get_settings_after_clean_unlock_returns_defaults_in_camel_case() {
 fn set_settings_persists_and_subsequent_get_returns_new_value() {
     let (_vault_dir, vault_path) = ephemeral_golden_copy();
     let device_dir = tempfile::tempdir().expect("device tempdir");
-    let state = Mutex::new(VaultSession::new(device_dir.path().to_path_buf()));
+    let state = Mutex::new(new_session(device_dir.path().to_path_buf()));
 
     state.lock().unwrap().approve_path(
         PathPurpose::VaultFolder,
@@ -517,7 +521,7 @@ fn set_settings_persists_and_subsequent_get_returns_new_value() {
 fn set_settings_below_minimum_returns_out_of_range_without_writing() {
     let (_vault_dir, vault_path) = ephemeral_golden_copy();
     let device_dir = tempfile::tempdir().expect("device tempdir");
-    let state = Mutex::new(VaultSession::new(device_dir.path().to_path_buf()));
+    let state = Mutex::new(new_session(device_dir.path().to_path_buf()));
 
     state.lock().unwrap().approve_path(
         PathPurpose::VaultFolder,
@@ -594,7 +598,7 @@ fn set_settings_while_locked_returns_not_unlocked() {
 fn settings_round_trip_persists_all_fields() {
     let (_vault_dir, vault_path) = ephemeral_golden_copy();
     let device_dir = tempfile::tempdir().expect("device tempdir");
-    let state = Mutex::new(VaultSession::new(device_dir.path().to_path_buf()));
+    let state = Mutex::new(new_session(device_dir.path().to_path_buf()));
 
     state.lock().unwrap().approve_path(
         PathPurpose::VaultFolder,
@@ -2648,6 +2652,7 @@ fn sync_now_refreshes_session_so_next_write_succeeds() {
 /// Seed `state_dir` with a clock concurrent with `vault`'s disk clock: one
 /// entry for a device the disk has never seen, and none of the disk's.
 fn seed_concurrent_state(state_dir: &std::path::Path, vault: &std::path::Path) {
+    isolated_state::isolate_sync_state();
     let out = secretary_ffi_bridge::open_vault_with_password(vault, &golden_vault_password())
         .expect("open to read the vault uuid");
     let vault_uuid: [u8; 16] = out.manifest.vault_uuid().try_into().unwrap();
