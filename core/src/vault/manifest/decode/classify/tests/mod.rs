@@ -55,7 +55,7 @@ fn sorted_manifest() -> Manifest {
 }
 
 // ---------------------------------------------------------------------------
-// find_encoding_violation — the payload/head distinction (#590 round 2)
+// find_encoding_violation — the payload/head distinction (#590 review)
 // ---------------------------------------------------------------------------
 
 /// **The regression this scan exists to prevent.** The first version of

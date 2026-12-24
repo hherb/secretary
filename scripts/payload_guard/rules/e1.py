@@ -4,7 +4,7 @@ data-free. Scans ALL FOUR roots — `core/src/**`, the FFI bridge, and (since
 "BOTH roots" this docstring claimed until #496 was stale from before the
 wrapper roots landed; `payload_guard/roots.py`'s `SCAN_ROOTS` is the
 authority, and `scan.py` runs `scan_source` for every entry in it. Moved out of the former single-file
-`scripts/check-error-payload-hygiene.py` in #486 (task 4). Read the entry
+`scripts/check-error-payload-hygiene.py` in #486. Read the entry
 point's module docstring first for the WHY and THE RULE.
 """
 
@@ -267,7 +267,7 @@ def scan_source(
         # error's `variant` IS already the owning type's own name (no
         # enclosing enum), so `owner` is `None` and no prefix is added.
         if bridge_mode:
-            # Deferred import (#486 task 4): `rules/e2.py` imports
+            # Deferred import (#486): `rules/e2.py` imports
             # `VARIANT_RE` / `parse_fields` back from THIS module at its own
             # top level, so a top-level import here of `rules.e2` would be
             # circular — whichever of the two loads first would ask the

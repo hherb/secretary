@@ -1,4 +1,4 @@
-//! D.4.3 task 4: replay the pinned origin-matching KAT corpus.
+//! D.4.3 origin-matching engine: replay the pinned origin-matching KAT corpus.
 //!
 //! `tests/data/origin_match_kat.json` is the contract for `origin_match::decide`
 //! (design §5). Every vector pins a `{fill | refuse}` + `reason` for a
@@ -43,7 +43,7 @@ fn replay_origin_match_kat() {
     // Exact count: the KAT is the contract — a silently dropped vector must
     // fail, not pass. Bump this deliberately when adding vectors (and the diff
     // is human-reviewed, per CLAUDE.md "Spec is normative").
-    // 24 at D.4.3 task 4; +4 in the 2026-09 security audit (BR-2/BR-4: IPv4
+    // 24 when the D.4.3 engine shipped; +4 in the 2026-09 security audit (BR-2/BR-4: IPv4
     // literals and unknown-TLD hosts must not cross-fill under
     // `registrable_domain` — the PSL unknown-suffix `*` rule is now gated on
     // `Suffix::is_known()`).

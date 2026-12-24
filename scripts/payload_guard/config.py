@@ -9,7 +9,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent.parent
 # DATA — `payload_guard.roots.SCAN_ROOTS` — rather than a module-level
 # constant here plus open-coded rule selection in `run_real_scan`. This
 # module used to also hold `SCAN_ROOT` / `BRIDGE_SCAN_ROOT`; both retired in
-# #486 (task 9) once `roots.py` carried the same paths as `ScanRoot.path`.
+# #486 once `roots.py` carried the same paths as `ScanRoot.path`.
 #
 # #480 rule E4: the ONE file permitted to declare `impl GatedDetail for X`.
 # Repo-relative and POSIX-spelled, matching `run_real_scan`'s `path_label`

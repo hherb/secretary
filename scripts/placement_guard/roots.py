@@ -125,7 +125,7 @@ def iter_manifests(roots: list[Path]) -> list[Path]:
 
     The result is DE-DUPLICATED by resolved path, first occurrence winning.
     `DEFAULT_ROOTS` are disjoint, but a custom invocation can nest one root
-    inside another, and since round 4 a manifest seen twice would be read as
+    inside another, and since the duplicate-name denial a manifest seen twice would be read as
     two manifests declaring the same `[package].name` — i.e. an overlapping
     root would manufacture a duplicate-name denial out of one innocent file.
     """

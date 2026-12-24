@@ -334,7 +334,7 @@ fn secret_entries_drop_invokes_the_wipe() {
 /// `as_slice()` before and after an explicit `wipe_for_test()` (no `Drop`
 /// involved, so it isolates the wipe's EFFECT from the fact that `Drop`
 /// called it — `secret_entries_drop_invokes_the_wipe` above covers the
-/// latter) and checks both a value and a KEY (the same I1 finding applies
+/// latter) and checks both a value and a KEY (the key-residue finding applies
 /// here: `SecretEntries`' keys are exactly as plaintext-bearing as
 /// `SecretValueTree`'s).
 #[test]

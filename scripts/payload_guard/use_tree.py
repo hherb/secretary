@@ -146,10 +146,10 @@ def foreign_use_names(raw: str) -> frozenset[str]:
     Everywhere else, a lexer bug that HIDES text loses a credit and so
     produces a finding — the fail-closed direction. This pass is the
     inversion: it WITHDRAWS credits, so hiding a `use` here would RESTORE
-    one. Round 5's review demonstrated exactly that against the round-4
+    one. A #474 review demonstrated exactly that against the earlier
     scanner — `fn zz_q() -> char { '"' }` desynced the string state across the
     following `use std::io::Error;`, the `use` was blanked, the withdrawal
-    never happened, and the bypass round 4 closed came back. Reading raw means
+    never happened, and the bypass an earlier fix closed came back. Reading raw means
     the failure mode is OVER-withdrawal (a `use` written inside a comment or a
     string costs that file a bare-name credit it may not have needed), which
     is noise in the safe direction and cannot resurrect a credit. The

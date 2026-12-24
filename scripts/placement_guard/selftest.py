@@ -240,7 +240,7 @@ def self_test() -> int:
             print(captured)
             fails += 1
 
-        # Round 4: OVERLAPPING scan roots must not read one manifest twice.
+        # Duplicate-name fix: OVERLAPPING scan roots must not read one manifest twice.
         # Since duplicate `[package].name` became a denial, a double-read
         # would manufacture a violation out of one innocent file — the
         # false-positive mirror of R1, introduced by R1's own fix.

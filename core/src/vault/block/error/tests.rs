@@ -4,7 +4,7 @@ use crate::vault::block::*;
 use crate::vault::canonical::CanonicalError;
 
 /// `From<CanonicalError> for BlockError` must preserve both fields of
-/// `CapacityBoundExceeded` unchanged (#547 round 2, N4). The error path
+/// `CapacityBoundExceeded` unchanged (#547's review). The error path
 /// itself is unreachable by construction on today's `Value` variant set
 /// (see `size.rs`'s tests), which is why this constructs the
 /// `CanonicalError` directly rather than driving it through

@@ -2,7 +2,7 @@
 `NEGATIVE_CONTROLS`, run through `payload_guard.selftest.scan_control`.
 
 Moved out of the former single-file `scripts/check-error-payload-hygiene.py`
-in #486 (task 5). Each control is self-contained Rust source text (declares
+in #486. Each control is self-contained Rust source text (declares
 any nested enum / alias / const / `use` it references in the same string),
 so the harness exercises the real discovery, collision-drop and
 import-shadow code paths rather than a hardcoded name list. Read the entry
@@ -419,7 +419,7 @@ POSITIVE_CONTROLS: list[tuple] = [
     ),
     (
         "P29 a RAW string with an odd number of internal quotes must not "
-        "re-expose its contents as code — the round-4 blanker had no notion "
+        "re-expose its contents as code — the earlier blanker had no notion "
         "of `r#\"...\"#`, so this walked straight through the fix that was "
         "supposed to have closed self-authorisation",
         '''
@@ -503,7 +503,7 @@ POSITIVE_CONTROLS: list[tuple] = [
     ),
     (
         "P33 a #[cfg(test)] ENUM must not vouch for a shipped message "
-        "either — round 4 applied the test exclusion to consts only, so a "
+        "either — an earlier fix applied the test exclusion to consts only, so a "
         "test-only error enum still registered its bare name tree-wide and "
         "a shipped struct of the same name rode on it",
         '''
@@ -529,7 +529,7 @@ POSITIVE_CONTROLS: list[tuple] = [
     # match against `DATA_FREE_TYPES`) before it ever looked at the alias
     # table, so a `type` alias that reused a trusted name was invisible. One
     # file, no collision, no ordering dependence, no `#[allow]` — the same
-    # reachability as the round-4 string-literal self-authorisation CRITICAL.
+    # reachability as the earlier string-literal self-authorisation CRITICAL.
     (
         "P34 `type CborFault = String;` must not launder a String through "
         "tier 1 — the shape rustc does NOT catch (already CamelCase, so "
@@ -580,7 +580,7 @@ POSITIVE_CONTROLS: list[tuple] = [
         "P37 Rust block comments NEST — `/* a /* b */ const … */` is comment "
         "all the way to the LAST `*/`, so the const inside it declares "
         "nothing. A C-style (non-nesting) scanner ends the comment at the "
-        "FIRST `*/`, promotes the const to code, and hands back the round-4 "
+        "FIRST `*/`, promotes the const to code, and hands back the earlier "
         "self-authorisation CRITICAL in a new costume. `LEXER_SAMPLE` "
         "carries a nested comment but only feeds the length/line invariants, "
         "which C semantics preserve — nothing pinned the SEMANTICS until "
@@ -598,7 +598,7 @@ POSITIVE_CONTROLS: list[tuple] = [
         "P38 an UNTERMINATED block comment must not hide a `use` from the "
         "withdrawal pass — `lex_spans` deliberately runs such a construct to "
         "end-of-input, which is fail-CLOSED for the credit registries and "
-        "fail-OPEN for `foreign_use_names`. THE control for round 5's "
+        "fail-OPEN for `foreign_use_names`. THE control for the lexer's "
         "headline fix (that pass reading RAW, unioned with the blanked "
         "read): pointing it at the blanked view alone leaves P31 green, "
         "because the lexer handles `'\\\"'` correctly today, and leaves this "

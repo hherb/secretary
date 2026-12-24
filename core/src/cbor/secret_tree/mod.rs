@@ -142,7 +142,7 @@ fn wipe_value(value: &mut Value) {
 /// `ciborium::Value` drop, unwiped. This is that second option, exposed so
 /// a caller does not have to hand-roll the same recursive walk
 /// [`wipe_value`] already performs (`unlock::bundle::from_canonical_cbor`'s
-/// non-string-key and unknown-field early returns, #548 fix-round-1 G1).
+/// non-string-key and unknown-field early returns, #548 review).
 ///
 /// Increments the same `WIPE_CALLS` counter [`SecretValueTree::wipe`] /
 /// [`SecretEntries::wipe`] use, so a caller's test can pin that this ran

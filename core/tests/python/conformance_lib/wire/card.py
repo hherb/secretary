@@ -80,7 +80,7 @@ def parse_and_verify_card(card_bytes: bytes) -> dict[str, Any]:
         raise ParseError(f"created_at {decoded['created_at']!r}")
     # crypto-design §6: display_name is a tstr bounded at
     # `MAX_DISPLAY_NAME_BYTES`. Neither check existed on this path before
-    # (#691, final whole-branch review, I7): `cbor2` alone would happily
+    # (#691, final whole-branch review): `cbor2` alone would happily
     # decode any text-string length or hand back a non-`str` value for a
     # malformed `display_name`, so a golden vault carrying either was
     # accepted by a §8 card reader inside the one script that exists to
@@ -93,7 +93,7 @@ def parse_and_verify_card(card_bytes: bytes) -> dict[str, Any]:
             f"display_name exceeds the {MAX_DISPLAY_NAME_BYTES}-byte bound"
         )
     # §6's fixed-width byte strings. NONE of these was checked on this path
-    # before (#698 review, C1), and for three of them nothing else on this
+    # before (#698 review), and for three of them nothing else on this
     # path checks them either: `contact_uuid`, `x25519_pk` and
     # `ml_kem_768_pk` are not consumed by `hybrid_verify`, so the signature
     # does not backstop them. `card.rs`'s `take_fixed_bytes::<N>` rejects a

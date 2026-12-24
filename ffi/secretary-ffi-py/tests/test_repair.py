@@ -199,7 +199,7 @@ def test_repair_without_approvals_mentions_consent(tmp_path: Path) -> None:
 
     with pytest.raises(VaultRepairRejected) as exc_info:
         # approvals defaults to None -> fails closed, same as omitting it
-        # entirely; this also proves existing (pre-Task-8) call sites that
+        # entirely; this also proves existing (pre-#374) call sites that
         # never pass `approvals` keep working unchanged.
         secretary_ffi_py.repair_with_password(
             str(vault).encode(), password, DEVICE_UUID, NOW_MS_BASE + 2_000

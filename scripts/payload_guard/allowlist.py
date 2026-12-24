@@ -1,7 +1,7 @@
 """Allowlist parsing for the error-payload hygiene guard (#474, #480, #486).
 
 Moved out of the former single-file `scripts/check-error-payload-hygiene.py`
-in #486 (task 3). Format is documented on `load_allowlist` itself; it is
+in #486. Format is documented on `load_allowlist` itself; it is
 IDENTICAL to the two shell guards' allowlist format so that
 `scripts/lib/hygiene-allowlist.sh::allowlisted` can parse this same file.
 """

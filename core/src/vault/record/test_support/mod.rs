@@ -148,7 +148,7 @@ pub(super) fn encode_entries_canonical(entries: &[(Value, Value)]) -> Vec<u8> {
 
 // ---- #547 differential oracle: the pre-change owned encoder ----------
 //
-// A verbatim copy of the pre-Task-4 production trio
+// A verbatim copy of the pre-#547 production trio
 // (`record_to_entries` + `fields_to_value` + `field_to_entries`),
 // deliberately kept `#[cfg(test)]` rather than deleted. It serves two
 // purposes: (1) the byte-identity oracle for

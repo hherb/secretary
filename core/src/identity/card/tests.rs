@@ -1,8 +1,8 @@
 use super::*;
 
 /// `canonical_error_to_card_error` must map `CapacityBoundExceeded` to
-/// `CardError::CanonicalSizeBoundExceeded`, not silently drop it (#547
-/// round 2, N4). The error path itself is unreachable by construction on
+/// `CardError::CanonicalSizeBoundExceeded`, not silently drop it (#547's
+/// review). The error path itself is unreachable by construction on
 /// today's `Value` variant set (see `size.rs`'s tests), which is why this
 /// constructs the `CanonicalError` directly rather than driving it through
 /// `encode_canonical_map` — but the mapping function is ordinary code

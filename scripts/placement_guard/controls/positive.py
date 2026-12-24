@@ -103,9 +103,9 @@ extra = ["secretary-ffi-bridge/hatch"]
         },
         expect=("[features] extra forwards 'secretary-ffi-bridge/hatch'",),
     ),
-    # --- Round 3 mechanisms, previously verified ad hoc, now pinned ---
+    # --- Alias-closure mechanisms, previously verified ad hoc, now pinned ---
     "transitive_chain": Control(
-        # `default` reaches only on the THIRD closure pass. Round 3's
+        # `default` reaches only on the THIRD closure pass. The alias fix's
         # mutation G5 (single pass instead of a fixed point) was verified by
         # hand; this control makes the iteration permanently load-bearing.
         files={
@@ -174,7 +174,7 @@ extra = ["secretary-ffi-bridge?/hatch"]
     ),
     # --- R1: a same-named manifest shadowing another's [features] table ---
     "r1_dup_name_shadow_last": Control(
-        # The reviewer's exact repro. Round 3 keyed the closure on
+        # The reviewer's exact repro. The alias fix keyed the closure on
         # `[package].name` with last-writer-wins, so the shadow SORTING
         # LAST erased the real declaration and the scan read "OK".
         files={
@@ -198,12 +198,12 @@ default = []
             "aa_bridge/Cargo.toml: [features] default's closure reaches",
             "duplicate [package].name 'secretary-ffi-bridge'",
         ),
-        # The shadow declares `default = []`. Blaming it too was round 3's
+        # The shadow declares `default = []`. Blaming it too was the alias fix's
         # false-positive half of R1; per-manifest keying is what ends it.
         forbid=("zz_shadow/Cargo.toml: [features] default's closure reaches",),
     ),
     "r1_dup_name_shadow_first": Control(
-        # Same exploit, opposite path ordering. Round 3 DENIED this one —
+        # Same exploit, opposite path ordering. The alias fix DENIED this one —
         # but flagged BOTH manifests, the false-positive half of R1.
         files={
             "aa_shadow/Cargo.toml": """

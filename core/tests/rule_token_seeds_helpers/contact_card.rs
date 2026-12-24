@@ -152,7 +152,7 @@ fn value_of(entries: &[Entry], key: &str) -> Vec<u8> {
 ///
 /// Both this and `without` used to return the entries UNCHANGED for a key
 /// that is not there, so a typo'd key name silently produced the accepting
-/// base as a "seed" (#698 review, S4). `assert_rust_names_its_token` does
+/// base as a "seed" (#698 review). `assert_rust_names_its_token` does
 /// catch that downstream, so this is defence in depth — but two of this
 /// file's four splice helpers already panicked, and an inconsistency of
 /// that kind is the sort that gets copied into the next one.
@@ -286,7 +286,7 @@ fn x25519_pk_short(base: &[u8]) -> Vec<u8> {
 
 fn display_name_over_cap(base: &[u8]) -> Vec<u8> {
     // crypto-design §6's cap is 4096 BYTES of UTF-8, not 4096 characters, and
-    // this plant plants exactly that distinction (#698 review, I7): 2049 two-
+    // this plant plants exactly that distinction (#698 review): 2049 two-
     // byte characters is 4098 bytes but only 2049 `char`s, so a reader
     // measuring length in characters ACCEPTS it while `card.rs`'s `s.len()`
     // -- a byte length -- rejects it. The ASCII `"a".repeat(4097)` this
@@ -306,7 +306,7 @@ fn card_version_text(base: &[u8]) -> Vec<u8> {
 /// Both sides answer `wrong_type` -- Rust because `take_u8` rejects it as
 /// `Malformed`, Python because `check_card_value` range-checks before the
 /// version comparison. That RANGE CHECK was implemented in both languages
-/// and pinned by nothing (#698 review, I7): deleting Python's leaves a body
+/// and pinned by nothing (#698 review): deleting Python's leaves a body
 /// answering `unsupported_version` against Rust's `wrong_type`, a live
 /// divergence on a strictly compared target, with the whole suite green.
 fn card_version_over_u8(base: &[u8]) -> Vec<u8> {

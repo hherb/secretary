@@ -45,7 +45,7 @@ class Control:
 # The interpreter a control's GATE runs under: the same one the harness and
 # its probes run under (`liveness.observe_python` uses `sys.executable` for
 # exactly this reason), not whatever `python3` is first on PATH — the two
-# coincide under `uv run` and do not have to (fix-wave review).
+# coincide under `uv run` and do not have to (PR #652 review).
 PY = shlex.quote(sys.executable)
 
 
@@ -103,7 +103,7 @@ def _build_c1(root: Path) -> MutationSpec:
     stale `.pyc` is created AFTER the baseline sweep already ran — and this
     harness has no mechanism that creates one mid-run to arrange that with.
     Scoping the baseline sweep, or a `Control` shape that supports more than
-    one `MutationSpec`, would each be a `runner.py`/Task-5-design change out
+    one `MutationSpec`, would each be a `runner.py` design change out
     of proportion to this finding; the docstring is corrected instead, per
     the design's own "an accurate weaker claim beats an inaccurate stronger
     one" guidance.

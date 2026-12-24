@@ -152,7 +152,7 @@ def section_record_unknown_subtree_canonicality() -> tuple[bool, list[str]]:
     def naive_accepts(body: bytes) -> bool:
         # Narrowed to the exception types cbor2 and the comparison can
         # legitimately raise -- same fix as `section_manifest_canonicality_kat`'s
-        # sibling helper and for the same reason (Finding C): a bare
+        # sibling helper and for the same reason (#595 review): a bare
         # `except Exception` would silently treat a `NameError`/
         # `AttributeError` programming error as "rejected" and satisfy the
         # divergence assertion below for the wrong reason.

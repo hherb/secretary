@@ -201,7 +201,7 @@ def section2_golden_vault_001() -> tuple[bool, list[str]]:
             return False, lines
         lines.append(f"PASS  tamper-check: {label} (verify rejected as expected)")
 
-    # §6 SHAPE checks on the card reader itself (#698 review, C1).
+    # §6 SHAPE checks on the card reader itself (#698 review).
     #
     # WHY THESE ASSERT ON THE MESSAGE. Planting a bad field changes the bytes
     # the self-signature commits to, so `hybrid_verify` rejects the body

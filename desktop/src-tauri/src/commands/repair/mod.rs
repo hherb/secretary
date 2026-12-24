@@ -150,9 +150,9 @@ pub(crate) fn read_vault_uuid_from_toml(folder: &Path) -> Result<[u8; 16], AppEr
 /// [`repair_vault_impl`].
 ///
 /// `password: Password` is the same zeroize-typed IPC boundary `unlock`
-/// uses — see `unlock_with_password`'s doc comment. `approvals` (#374 Task
-/// 9) is the frontend's consented recipient-widening set, built from a
-/// prior `preview_repair` result; an empty vec preserves the pre-Task-9
+/// uses — see `unlock_with_password`'s doc comment. `approvals` (#374)
+/// is the frontend's consented recipient-widening set, built from a
+/// prior `preview_repair` result; an empty vec preserves the pre-#374
 /// fail-closed behavior.
 #[tauri::command]
 pub async fn repair_vault(

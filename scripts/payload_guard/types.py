@@ -273,7 +273,7 @@ def is_bridge_field_safe(
        the moment a SECOND, conflicting `type Detail = ...;` appeared
        anywhere else in the root: a collision is stronger evidence the
        spelling is untrustworthy, not weaker, and dropping it from the
-       DENY set was backwards. Verified by execution: the fix-round-1
+       DENY set was backwards. Verified by execution: the one-file
        fixture alone produced 2 findings; adding a second bridge-root file
        declaring only `type Detail = Vec<u8>;` took it to zero.
     2. `discover_local_detail_decoys` — a `struct|enum|union|type Detail`

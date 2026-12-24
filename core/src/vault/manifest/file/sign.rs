@@ -158,16 +158,16 @@ pub fn verify_manifest(
 ///   `incoming` lacks) → rollback. Returns `true`.
 /// - **Concurrent** (some incoming counters strictly higher, some
 ///   strictly lower) → NOT a rollback per se. Returns `false`. Caller
-///   triggers merge (PR-C territory; not implemented here).
+///   triggers merge (`vault::conflict`; not implemented here).
 ///
 /// Duplicate device UUIDs in either input are NOT detected here —
 /// callers must reject them earlier. [`decode_manifest`] (§4.2's
 /// `vector_clock` array sort discipline) already does this on the
 /// incoming side.
 ///
-/// PR-C will replace this boolean with a richer `ClockRelation` enum
-/// (Equal / IncomingDominates / IncomingDominated / Concurrent); for
-/// PR-B the reject-on-rollback predicate is the only consumer.
+/// The richer four-way `ClockRelation` (Equal / IncomingDominates /
+/// IncomingDominated / Concurrent) lives in `vault::conflict::clock`;
+/// this boolean serves the reject-on-rollback check alone.
 ///
 /// [`decode_manifest`]: crate::vault::manifest::decode_manifest
 pub fn is_rollback(local: &[VectorClockEntry], incoming: &[VectorClockEntry]) -> bool {

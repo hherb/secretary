@@ -20,8 +20,8 @@ means.
 
 WHY THE BRIDGE IS EXCLUDED. The asymmetry is empirical. In the wrapper
 crates 100% of production `format!` is error-bound, so confinement costs
-nothing (census: `docs/superpowers/sdd/2026-08-08-486-guard-residual-
-closeout/task-11-report.md`, `.to_string()` census in this rule's own
+nothing (census: #486's `format!` census, a session report not kept in
+the tree, and the `.to_string()` census in this rule's own
 commit — every receiver in an error-mapping path is an already-scanned
 bridge error type, `e: &FfiVaultError`/`&FfiUnlockError` and friends). In
 the bridge it is not: the majority of its 24 `format!` sites build
@@ -110,8 +110,8 @@ runtime `String` values as `format!` is.
 
 Separately, `.to_string()` — which by itself only ever RENDERS one value and
 cannot combine several — IS additionally censused across every production
-(non-`#[cfg(test)]`) receiver in both wrapper crates (`.superpowers/sdd/2026-08-08-486-guard-
-residual-closeout/task-11-report.md`); the receiver is always one of exactly
+(non-`#[cfg(test)]`) receiver in both wrapper crates (#486's census, not
+kept in the tree); the receiver is always one of exactly
 two shapes, neither of which can carry runtime secret content: (1) an
 already-gated bridge error type's `Display` — `e: &FfiVaultError` /
 `&FfiUnlockError` in ffi-py's `errors.rs`, whose payloads rules E1-E3

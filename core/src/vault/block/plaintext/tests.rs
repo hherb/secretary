@@ -193,7 +193,7 @@ fn random_record_with_empty_fields_for_test(rng: &mut impl rand_core::RngCore) -
 /// compares `CanonicalMap::serialize` against the independently
 /// implemented `canonical_sort_entries`, but does not fail this one
 /// without the change below. (That evidence was cited as
-/// `task-5-report.md`'s fix-round-1 section until the #560 review; the
+/// a per-task SDD report until the #560 review; the
 /// per-task SDD reports are under a gitignored `.superpowers/` and not
 /// in the repo, so the conclusion is stated here instead of pointed
 /// at. Unlike the records-ORDER mutation on
@@ -268,7 +268,7 @@ fn random_block_plaintext(rng: &mut impl rand_core::RngCore, n: usize) -> BlockP
 /// cases are what catch it.
 ///
 /// (That evidence used to be cited as "the mutation check recorded in
-/// `task-5-report.md`". The per-task SDD reports live under a gitignored
+/// a per-task report". The per-task SDD reports live under a gitignored
 /// `.superpowers/` and are not in the repo, so the pointer could not be
 /// followed — it is re-run and inlined here instead.)
 #[test]

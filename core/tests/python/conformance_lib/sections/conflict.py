@@ -21,7 +21,7 @@ from conformance_lib.merge.trash import py_expired_trash_entries, py_merge_trash
 # the spec docs only and replays each KAT vector through the Python
 # implementation, asserting bit-equal output against the JSON's `expected`.
 #
-# This is the §15 cross-language conformance witness for Phase A.6 / PR-C.
+# This is the §15 cross-language conformance witness for Phase A.6 / #7.
 # A reader should be able to implement this section from §11 alone without
 # consulting any Rust source. Tombstone interactions are exercised by the
 # inline Rust unit tests + Rust integration tests; this section focuses on

@@ -352,7 +352,7 @@ class Journal:
         Once `_on_signal` has fired this is ALSO a no-op: the handler's
         `sys.exit` unwinds through `run_mutations`'s `finally`, and re-arming
         the default disposition there would let a second Ctrl-C interrupt
-        the `atexit` drain mid-`write_bytes` (fix-wave review). The process
+        the `atexit` drain mid-`write_bytes` (PR #652 review). The process
         is exiting; both signals stay ignored until it does."""
         if self._signalled:
             return

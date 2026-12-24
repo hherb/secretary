@@ -334,7 +334,7 @@ pub enum ManifestError {
     /// pairs. An indefinite-length map, array, text string or byte
     /// string, or a non-shortest-form integer or length prefix, ANYWHERE
     /// inside an unknown subtree therefore **is** caught (verified by
-    /// execution, #572 review rounds 1-2) — a real constraint on future
+    /// execution, #572's review) — a real constraint on future
     /// format extensions: such a subtree makes the vault unopenable by a
     /// v1 client. See [`Self::DuplicateKey`]'s doc for the residual that
     /// genuinely remains.

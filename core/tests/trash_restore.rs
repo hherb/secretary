@@ -1,5 +1,5 @@
 //! Integration tests for `secretary_core::vault::trash_block` and
-//! `secretary_core::vault::restore_block` — Task B.5 of PR-B. The trash
+//! `secretary_core::vault::restore_block` — the B.5 pair (#47). The trash
 //! side moves a live block file into `trash/` with a tombstone timestamp
 //! in the filename, removes the matching `BlockEntry` from
 //! `manifest.blocks`, appends a `TrashEntry` to `manifest.trash`, and

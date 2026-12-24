@@ -1,4 +1,4 @@
-"""`subproc.run_bounded`'s two kill paths (fix-wave review, I1).
+"""`subproc.run_bounded`'s two kill paths (PR #652 review).
 
 The timeout path is also covered end to end in `test_gate.py`; the INTERRUPT
 path had no test and had regressed: `subprocess.run` kills its child on any

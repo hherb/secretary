@@ -4,7 +4,7 @@ control in `payload_guard.controls.core` / `payload_guard.controls.bridge` /
 each fires (or does not fire) for the reason its label claims.
 
 Moved out of the former single-file `scripts/check-error-payload-hygiene.py`
-in #486 (task 5); extended with the wrapper-root controls in #486 (task 9).
+in #486, then extended there with the wrapper-root controls.
 Nothing in this package may import `selftest` — it sits at the TOP of the
 dependency order, alongside `controls/*`, consuming
 `config` -> `lexer`, `parsing` -> `types`, `use_tree` -> `discovery` ->
@@ -301,7 +301,7 @@ _EXPECTED_ROOT_FLAGS: dict[str, dict[str, object]] = {
         "bridge_mode": True, "construction_sites": True,
         "gated_detail_impls": True, "format_confinement": False,
         "allow_field_access": False,
-        # #500 (task 4): narrowed from {"String", "Detail"} now that every
+        # #500: narrowed from {"String", "Detail"} now that every
         # bridge declaration has moved off `String` — see roots.py.
         "gated_field_types": frozenset({"Detail"}),
     },
@@ -593,7 +593,7 @@ def scan_bridge_control(
 
     Rule E2's `gated_field_types` (#500) is read the same way, off the same
     `ScanRoot`: today `frozenset({"Detail"})` — narrowed from the migration-
-    duration `{"String", "Detail"}` by task 4 now that every bridge
+    duration `{"String", "Detail"}` by #500 now that every bridge
     declaration has moved off `String`, so a bridge control exercises the
     NARROWED carve-out `is_bridge_field_safe` grants.
 
@@ -652,7 +652,7 @@ def scan_bridge_control(
     return found
 
 
-# Rule E5's default self-test detail-module path (#486, task 11): read off
+# Rule E5's default self-test detail-module path (#486): read off
 # the ffi-py `ScanRoot` rather than duplicated as a bare string literal here,
 # for the same reason `_ROOTS_BY_LABEL`'s module comment gives for
 # `allow_field_access` — a control corpus that hardcodes the very path it
@@ -687,7 +687,7 @@ def scan_wrapper_control(
     """`scan_bridge_control`, but for a WRAPPER ROOT (#486): `bridge_mode=True`
     plus rules E2/E3, with rule E3's `allow_field_access` (shape 5) read off
     the roots rather than hardcoded — it is OFF everywhere since #497/#500 —
-    plus rule E5 (`format!` confinement, task 11) — and NO rule E4 at all.
+    plus rule E5 (`format!` confinement, #486) — and NO rule E4 at all.
 
     `gated_detail_impls` is `False` on both wrapper `ScanRoot`s
     (`payload_guard.roots.SCAN_ROOTS`) because `GatedDetail` is `pub(crate)`
@@ -1031,7 +1031,7 @@ def check_detail_naming_param_types_are_all_withdrawn_under_decoy() -> list[str]
     stand-in for a plausible future member, reproduces a red result here
     (`_ctor_params_are_safe` sanctions the synthetic member under
     `detail_param_ok=False` when it should deny) — see the #504 review
-    fix-round commit for the transcript.
+    fix commit for the transcript.
 
     `\bDetail\b` deliberately does NOT match `&impl GatedDetail` (no word
     boundary between `Gated` and `Detail`), so that spelling is correctly
@@ -1148,7 +1148,7 @@ def check_real_scan_shadow_wiring_is_live() -> list[str]:
     `shadowed_type_names = frozenset()` was verified (by the reviewer, then
     re-verified here) to leave `--self-test` FULLY green — every count
     unchanged — and the real scan green too, because today's tree has no
-    live decoy for an empty shadow set to fail to catch. `T4-I1`/`T4-I2`'s
+    live decoy for an empty shadow set to fail to catch. The two shadow-set
     fixes can be switched off tree-wide, undetectably, right up until an
     attacker actually plants the decoy the protection exists to catch —
     at which point the protection has already failed.

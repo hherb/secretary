@@ -48,11 +48,11 @@ AEAD_TAG_LEN = 16  # Poly1305.
 
 ED25519_SIG_LEN = 64
 ML_DSA_65_SIG_LEN = 3309  # FIPS 204 ML-DSA-65 signature length.
-# §6.1 declares sig_pq_len as a u16 length-prefixed field but does not
-# annotate the constant the way it annotates `sig_ed_len = 64`. Suite v1
-# (`secretary-v1-pq-hybrid`, §1.3) pins ML-DSA-65 / FIPS 204, so the wire
-# field is always 3309 bytes here. PR-B may add the explicit annotation
-# in §6.1 to remove the asymmetry.
+# §6.1 declares sig_pq_len as a u16 length-prefixed field and, since #5
+# (`c47c17c5`), annotates it `= u16, 3309 (suite v1)` as it annotates
+# `sig_ed_len = 64`, and so does §4.1. Suite v1 (`secretary-v1-pq-hybrid`, §1.3) pins
+# ML-DSA-65 / FIPS 204, so the wire field is always 3309 bytes here, the
+# value both sections print.
 
 # Fixed prefix of header up to and including last_mod_ms (§6.1).
 HEADER_PREFIX_LEN = 4 + 2 + 2 + 2 + VAULT_UUID_LEN + BLOCK_UUID_LEN + 8 + 8

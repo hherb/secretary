@@ -1,6 +1,6 @@
 """Section RTS check 5 -- LOCAL parity-order assertions for `record`,
-`block_file`, `contact_card` and `bundle_file`, split out of `rule_token_seeds.py` (fix
-round 1, task 10) once this file's own growth pushed the parent past the
+`block_file`, `contact_card` and `bundle_file`, split out of `rule_token_seeds.py`
+(#641/#691) once this file's own growth pushed the parent past the
 project's 500-line split threshold.
 
 CHECK 5 IS PARITY, NOT SPEC. Two-fault bodies built here (bar
@@ -256,7 +256,7 @@ _CARD_ORDER_ROWS = (
         label="narrow_bignum_created_at", token="rule4_tag_or_float",
         drift="the well-formedness walk's rule-4 check runs before the final "
         "canonical-form re-encode"),
-    # #698 review, I7/I2: the order BOTH decoders implement here was pinned
+    # #698 review: the order BOTH decoders implement here was pinned
     # by nothing. Row 1 covers a wrong TYPE beside a deferred `card_version`;
     # this covers a MISSING KEY beside one, which takes the other branch --
     # Rust answers `InvalidVersion` because `parse_card_map` requires and
@@ -272,7 +272,7 @@ _CARD_ORDER_ROWS = (
 
 
 def _card_ordering_cases() -> tuple[_OrderingCase, ...]:
-    """Eight two-fault card bodies. The first three (task 10) mirror
+    """Eight two-fault card bodies. The first three (#641/#691) mirror
     `card.rs::from_canonical_cbor`'s own precedence -- the `card_version !=
     1` comparison deferred until after the whole entry loop, a repeated
     key's SECOND copy checked for its own type before the duplicate is

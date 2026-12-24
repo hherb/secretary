@@ -148,7 +148,7 @@ impl CborScratch {
     /// counter-only test green (confirmed by mutation on this exact type;
     /// the conclusion is inlined here rather than pointed at, because the
     /// per-task SDD reports live under a gitignored `.superpowers/` and
-    /// are not in the repo — this cited `task-1-report.md` until the #575
+    /// are not in the repo — this cited a per-task report until the #575
     /// review, the same dangling-citation class #560 fixed in four
     /// sibling sites). `scratch_wipe_is_not_vacuous` below calls
     /// this method directly, bypassing `Drop` entirely, so it isolates the

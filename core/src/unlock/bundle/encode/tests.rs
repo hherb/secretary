@@ -106,7 +106,7 @@ fn to_canonical_cbor_returns_a_zeroizing_wrapper() {
     assert!(!encoded.expose().is_empty());
 }
 
-// --- canonical_error_to_bundle_error (#548 fix-round-1 G2) -------------
+// --- canonical_error_to_bundle_error (#548 review) ---------------------
 //
 // Zero coverage before this section: three of its four arms are
 // structurally unreachable from `to_canonical_cbor`'s own call into

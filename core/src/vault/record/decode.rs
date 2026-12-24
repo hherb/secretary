@@ -130,7 +130,7 @@ pub(crate) fn decode_value(value: &Value) -> Result<Record, RecordError> {
 ///
 /// **The unavoidable cost of borrowing, stated as a class rather than a
 /// count** (an earlier version of this comment named "the two conversion
-/// sites below", which was wrong — a fix-round-1 review found five more it
+/// sites below", which was wrong — a later review found five more it
 /// missed, and a wrong count is worse than none): every `take_*` helper
 /// this function and [`parse_field_map`] call — `take_uuid`, `take_text`,
 /// `take_tags`, `take_u64`, `take_bool` — plus the inline `Value::Map` key

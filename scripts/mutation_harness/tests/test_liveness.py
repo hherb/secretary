@@ -386,7 +386,7 @@ def test_rust_artifact_hashes_passes_its_timeout_argument_to_run_bounded(tmp_pat
     assert captured.get("timeout") == 456
 
 
-# --- fix-wave review, S3 and S4 ---------------------------------------------
+# --- PR #652 review ---------------------------------------------------------
 
 
 @pytest.mark.parametrize(

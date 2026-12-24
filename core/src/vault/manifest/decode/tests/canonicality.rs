@@ -63,7 +63,7 @@ fn decode_manifest_rejects_a_non_canonical_body() {
     }
 }
 
-/// **#590 round 2 — a peer must not be able to choose the reported cause.**
+/// **#590 review — a peer must not be able to choose the reported cause.**
 ///
 /// The first version of the classifier read the CBOR head at the first
 /// differing byte. `Manifest::unknown` keys are wire data, so a peer that

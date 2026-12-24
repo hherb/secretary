@@ -190,7 +190,7 @@ def test_signal_dispositions_are_handed_back_after_a_run(tmp_path):
     assert {sig: signal.getsignal(sig) for sig in before} == before
 
 
-# --- fix-wave review, I3 and S7: the abort paths past `journal.record` ------
+# --- PR #652 review: the abort paths past `journal.record` ------------------
 
 
 def test_a_restore_failure_keeps_the_rows_own_measurement(tmp_path):
@@ -227,7 +227,7 @@ def test_a_restore_failure_keeps_the_rows_own_measurement(tmp_path):
 def test_a_gate_that_cannot_be_spawned_after_the_mutation_is_restored_and_reported(
     tmp_path, monkeypatch
 ):
-    """S7: the abort path AFTER `journal.record` — the `finally` restore,
+    """The abort path AFTER `journal.record` — the `finally` restore,
     then the outer handler — exercised by an `OSError` out of the
     post-mutation gate (the baseline gate, called first, succeeds)."""
     from mutation_harness import runner as runner_module

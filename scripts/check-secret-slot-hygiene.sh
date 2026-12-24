@@ -367,7 +367,7 @@ self_test() {
   printf '%s\n%s\n%s\n%s\n' '#[cfg(test)]' 'mod tests {' '    fn t() { mem::swap(a, b); }' '}' \
     > "$d/core/src/P10.rs"
   # The two comment-hole shapes. Both are REAL CODE and must be caught; both
-  # defeated an earlier `is_comment_line` (round 1, and #475).
+  # defeated an earlier `is_comment_line` (#472's review, and #475).
   write_case P11 '    /* set up */ std::mem::swap(a, b);'
   printf '%s\n%s\n' '    /* two-line' '    */ std::mem::swap(a, b);' > "$d/core/src/P12.rs"
 

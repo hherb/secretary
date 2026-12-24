@@ -42,7 +42,7 @@
 //! `to_canonical_vec`, was deleted from this file during #547's review,
 //! for returning a `Result<_, CanonicalError>` that was unnameable
 //! through `canonical_test_api`, which did not re-export `CanonicalError`.
-//! (That sentence cited `task-2-report.md` until the #560 review; the
+//! (That sentence cited a per-task report until the #560 review; the
 //! per-task SDD reports live under a gitignored `.superpowers/` and are not
 //! in the repo, so the pointer could not be followed — the conclusion is
 //! inlined here instead.) `block.rs`'s own plaintext encode was

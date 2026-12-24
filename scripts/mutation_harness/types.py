@@ -183,7 +183,7 @@ class RustObservation:
     kind: RustReadingKind
     # `hash=False`: a frozen dataclass synthesises `__hash__` over every
     # field, and a dict field would make that RAISE at the first `set` or
-    # dict key rather than fail to type-check (fix-wave review).
+    # dict key rather than fail to type-check (PR #652 review).
     hashes: dict[str, str] = dataclasses.field(default_factory=dict, hash=False)
     detail: str = ""
 

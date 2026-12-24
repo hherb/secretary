@@ -110,7 +110,7 @@ _CONTACT_CARD_CLASSES: dict[str, str] = {
 # lookup instead of an `elif target == ...` per target, so another
 # class-checked target is one dict entry, not a new branch.
 #
-# DEFAULT-DENY ACROSS TARGETS (#698 review, C2).  This was a bare
+# DEFAULT-DENY ACROSS TARGETS (#698 review).  This was a bare
 # `_SEED_CLASSES.get(target)` whose `None` meant "skip every class assertion
 # for this target", so renaming or mistyping one key silently switched off all
 # 17 `contact_card` class checks AND `block_file`'s 23 -- restoring the exact

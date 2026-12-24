@@ -1,8 +1,8 @@
 //! The ONLY place in this crate permitted to build a `PyErr` detail string
 //! via `format!` (rule E5, #486).
 //!
-//! Rule E3 gates GATED-FIELD INITIALIZERS in the bridge and, as of #486
-//! task 9, in this crate too — but this crate's platform sink is not a
+//! Rule E3 gates GATED-FIELD INITIALIZERS in the bridge and, as of #486,
+//! in this crate too — but this crate's platform sink is not a
 //! gated-field initializer:
 //!
 //! ```ignore
@@ -18,7 +18,7 @@
 //! `String` and `.join()` would all do the same and none is inspected; see
 //! `scripts/payload_guard/rules/e5.py`, which retracts this exact
 //! phrasing at length) — is confined to this one file. Same move
-//! `ffi/secretary-ffi-uniffi/src/detail.rs` makes for uniffi (#486 task 10),
+//! `ffi/secretary-ffi-uniffi/src/detail.rs` makes for uniffi (#486),
 //! `error/detail.rs` for the bridge (#480), `SecretaryLog` for Android
 //! logcat (#472), and `diagnosticDetail` for iOS `privacy: .public` (#467):
 //! do not police call sites, make the unsafe call unrepresentable and
@@ -40,7 +40,7 @@
 //! empty. Every other constructor's inputs are authored by THIS crate (a
 //! field name, a byte-length count, a bounds value), so they stay
 //! `&'static str`/integer-only, holding the line
-//! `ffi/secretary-ffi-uniffi/src/detail.rs` set in task 10.
+//! `ffi/secretary-ffi-uniffi/src/detail.rs` set in #486.
 //!
 //! Guard rule E5 enforces that this module is the only source of these
 //! strings (`scripts/check-error-payload-hygiene.py`); a missing/unreadable

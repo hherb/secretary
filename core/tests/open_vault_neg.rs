@@ -1,5 +1,5 @@
 //! Integration negatives for `secretary_core::vault::open_vault` —
-//! Group A of the post-PR-B coverage closure. Each test forges one
+//! coverage added in #5 (manifest layer + orchestrators). Each test forges one
 //! specific on-disk inconsistency (mis-matched contact card,
 //! tampered manifest header field, swapped vault.toml KDF block)
 //! and asserts that `open_vault` surfaces the matching typed

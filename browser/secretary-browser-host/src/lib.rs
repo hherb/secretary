@@ -106,7 +106,7 @@ impl Context {
         };
         // Page-level gate (origin-match rules 1+2): never surface an affordance
         // on a non-HTTPS page or inside a cross-origin iframe — even though the
-        // per-credential, origin-aware *count* (rule 3) is still D.4.3 task 5.
+        // per-credential, origin-aware *count* (rule 3) is still pending in D.4.3.
         // Until that lands this ensures the casual-vault block count is not
         // leaked to a foreign top frame or over plain http. The casual default
         // binding is `registrable_domain` (design §10.6.5).

@@ -1,5 +1,5 @@
-//! End-to-end coverage suite for PR-B follow-ups #3 and #4 — surfaced
-//! by PR-A's parallel reviewers as missing-but-important block-layer
+//! End-to-end coverage suite added in #5 for two gaps the reviewers of
+//! #3 (the block file format) flagged as missing-but-important block-layer
 //! coverage.
 //!
 //! Three tests, each targeting a single contract:

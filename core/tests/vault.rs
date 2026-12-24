@@ -18,7 +18,7 @@
 //!
 //! All tests are deterministic ([`ChaCha20Rng`] with fixed seed bytes;
 //! [`bundle::generate`] consumes the RNG to derive the four `(sk, pk)`
-//! pairs). The Task-3/4/5 smoke tests under `core/src/vault/block/`
+//! pairs). The header/seal smoke tests under `core/src/vault/block/`
 //! (`header/tests.rs`, `seal/tests.rs`) are intentionally minimal; this
 //! file delivers the rest.
 
@@ -1073,7 +1073,7 @@ fn decode_rejects_sig_pq_wrong_length() {
     // Mutate sig_pq_len u16 BE to 3308 (instead of 3309). The decoder pins
     // the expected value at ML_DSA_65_SIG_LEN (3309) and surfaces
     // SigPqWrongLength { found } before reading the bytes. (Symmetry with
-    // SigEdWrongLength was the point of the Task-5 fix `1e85e2b`.)
+    // SigEdWrongLength was the point of fix `1e85e2b`.)
     let (_, _, mut bytes) = corrupt_fixture(0xA6);
     let aead_ct_len = u32::from_be_bytes([
         bytes[OFF_AEAD_CT_LEN],
@@ -1183,11 +1183,11 @@ fn every_python_ordering_row_has_its_rust_twin() {
 // TODO: a dedicated test for [`BlockError::BlockUuidMismatch`] requires
 // either (a) a path that calls `encode_plaintext` with a deliberately
 // different `block_uuid` than the header before AEAD-encrypting, or (b)
-// orchestrator-level test fixtures (envisaged in PR-B's higher-level
+// orchestrator-level test fixtures (envisaged in #5's higher-level
 // vault wrappers). Today the cross-check is exercised manually by the
 // `smoke_block_header_and_plaintext_roundtrip` test in
 // `core/src/vault/block/header/tests.rs` (which asserts the invariant
-// directly rather than going through `decrypt_block`). Revisit once PR-B's full
+// directly rather than going through `decrypt_block`). Revisit once #5's full
 // orchestrators land, at which point flipping the plaintext block_uuid
 // becomes a one-liner via the higher-level builder.
 

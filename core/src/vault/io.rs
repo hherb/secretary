@@ -4,7 +4,7 @@
 //! The format mandates that every file write be atomic: write to a
 //! `<filename>.tmp.<random>` sibling, fsync the data, rename over the
 //! target, then fsync the parent directory. The block-and-manifest
-//! sequencing in PR-B's orchestrators (`create_vault`, `save_block`,
+//! sequencing in the orchestrators (`create_vault`, `save_block`,
 //! `share_block`) writes the block first and the manifest second; a
 //! crash between the two leaves a fresh block plus a stale manifest,
 //! which subsequent code can detect and recover from. None of that

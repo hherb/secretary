@@ -118,7 +118,7 @@ def test_open_wrong_length_secret_raises_value_error(tmp_path: Path) -> None:
     """31-byte device_secret (not 32) -> ValueError (programmer error, not
     data error), and the message reports the ACTUAL wrong length.
 
-    Regression test (#486 task-11 review finding): `open_with_device_secret`
+    Regression test (#486 review finding): `open_with_device_secret`
     used to call `device_secret.zeroize()` (which clears the underlying
     `Vec<u8>`) BEFORE reading its length for this message, so every
     wrong-length `device_secret` reported "got 0" regardless of what was

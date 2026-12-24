@@ -34,7 +34,7 @@ MAX_DISPLAY_NAME_BYTES = 4096
 # §6 fixed-size fields, in bytes. Public because `wire/card.py` -- the §8
 # parse+verify path -- reads the same table: a §6 MUST binds every conformant
 # card reader, and a second copy of these widths is a second thing to keep in
-# step (#698 review, C1).
+# step (#698 review).
 FIXED_BYTE_LENGTHS = {
     "contact_uuid": 16,
     "x25519_pk": 32,
@@ -182,7 +182,7 @@ def py_decode_contact_card(data: bytes) -> dict:
     try:
         entries, _ = _scan_map_entries(data, 0)
     except ValueError as e:
-        # DEFAULT-DENY on the token, not on one named class (#698 review, I6).
+        # DEFAULT-DENY on the token, not on one named class (#698 review).
         # This was `except MalformedCbor: raise` followed by the re-token
         # below, which named one of the THREE tokened `ValueError` subclasses
         # `codec/scanner.py` defines: `NonCanonicalItem` (rule 2/3/4) and

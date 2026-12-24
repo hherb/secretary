@@ -377,7 +377,7 @@ pub(super) fn build_manifest_map_with_sentinels(
 
 /// Pinned 32-byte test IBK. The `Sensitive` wrapper zeroizes on drop,
 /// so each test gets a fresh instance — we don't share one across
-/// tests. Same fixture style as PR-A's block.rs tests.
+/// tests. Same fixture style as #3's block.rs tests.
 pub(super) fn test_ibk(byte: u8) -> AeadKey {
     Sensitive::new([byte; 32])
 }

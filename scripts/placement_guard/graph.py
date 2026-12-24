@@ -144,7 +144,7 @@ def build_feature_graph(
     inherited: dict[str, set[str]] | None = None,
 ) -> tuple[dict[Path, set[str]], dict[str, set[str]]]:
     """Fixed-point closure of "which `[features]` keys reach `test-support`",
-    computed over ALL scanned manifests together (#500 Finding B, R1, R2).
+    over ALL scanned manifests (#500: alias Finding B, shadow R1, rename R2).
 
     Returns `(by_manifest, by_name)`:
       - `by_manifest[path]` — that ONE manifest's own reaching features.

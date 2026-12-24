@@ -155,8 +155,8 @@ mod tests {
         );
     }
 
-    /// A "large in-process integer" — the scenario #547 round 2's review
-    /// (N5) worried the scalar wildcard under-reserves — does NOT reach
+    /// A "large in-process integer" — the scenario #547's review
+    /// worried the scalar wildcard under-reserves — does NOT reach
     /// `Value::Integer` in this pinned ciborium (0.2.2). Verified by
     /// reading the source (`ciborium-0.2.2/src/value/integer.rs`):
     /// `ciborium::value::Integer` has no infallible `From<i128>`/

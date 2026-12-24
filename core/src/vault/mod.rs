@@ -12,9 +12,9 @@
 //! subsequent build-sequence step and will plug into the [`VaultError`]
 //! umbrella below via an additional `#[from]` variant.
 //!
-//! ## PR-B orchestrators
+//! ## Orchestrators
 //!
-//! The PR-B orchestrators ([`create_vault`], [`open_vault`],
+//! The orchestrators (#5: [`create_vault`], [`open_vault`],
 //! [`save_block`], [`share_block`]) compose the lower pure-function
 //! layers into a single side-effecting entry point per user-visible
 //! operation. They live in the `orchestrators` module (re-exported here so the
@@ -146,7 +146,7 @@ pub enum VaultError {
         incoming_clock: Vec<VectorClockEntry>,
     },
 
-    /// Unlock-layer failure surfaced by the PR-B orchestrators (§3 / §4 /
+    /// Unlock-layer failure surfaced by the orchestrators (§3 / §4 /
     /// §5): KDF params below the v1 floor, a malformed `vault.toml` that
     /// the orchestrator round-trips through, an `IdentityBundle` with a
     /// rejected ML-DSA-65 seed, etc. `#[from]` propagates from
@@ -154,14 +154,14 @@ pub enum VaultError {
     #[error("unlock error: {0}")]
     Unlock(#[from] crate::unlock::UnlockError),
 
-    /// Contact-card encode / sign failure surfaced by the PR-B
+    /// Contact-card encode / sign failure surfaced by the
     /// orchestrators when minting the owner's self-signed card.
     /// `#[from]` propagates from [`crate::identity::card::CardError`]
     /// through `?`.
     #[error("contact-card error: {0}")]
     Card(#[from] crate::identity::card::CardError),
 
-    /// Cryptographic-signature primitive failure surfaced by the PR-B
+    /// Cryptographic-signature primitive failure surfaced by the
     /// orchestrators when reconstructing typed key/sig objects from the
     /// `IdentityBundle`'s raw byte fields. `#[from]` propagates from
     /// [`crate::crypto::sig::SigError`] through `?`.
@@ -169,7 +169,7 @@ pub enum VaultError {
     Sig(#[from] crate::crypto::sig::SigError),
 
     /// Filesystem I/O failure during a §9 atomic write or directory
-    /// validation in a PR-B orchestrator. The wrapped
+    /// validation in an orchestrator. The wrapped
     /// [`std::io::Error`] carries the underlying OS error;
     /// `context` describes which orchestrator step produced it (e.g.
     /// `"vault folder is not empty"`).
@@ -271,7 +271,7 @@ pub enum VaultError {
     },
 
     /// [`share_block`] precondition: the caller is not the block's
-    /// original author. PR-B's share_block is "author-only re-sign" —
+    /// original author. [`share_block`] is "author-only re-sign" —
     /// adding a recipient extends the §6.2 recipient table, which is
     /// inside the §6.1 signed range, so the new block file must carry
     /// a fresh author signature. Re-signing with a different identity
