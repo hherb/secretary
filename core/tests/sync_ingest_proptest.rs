@@ -314,7 +314,7 @@ proptest! {
 
         // Each genuine sibling's block conflict copy: the owner-signed
         // canonical block bytes, which its manifest's unchanged fingerprint
-        // binds. Written after the manifests, whose writer opens the vault.
+        // binds.
         let canonical_block = std::fs::read(block_file_path(&folder_a, &block)).unwrap();
         for (spec, name) in specs.iter().zip(&names) {
             if spec.forgery.is_none() {
