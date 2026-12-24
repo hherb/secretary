@@ -20,8 +20,8 @@
   --color-danger: #dc2626;
   --color-danger-bg: #fef2f2;
   /* Text/foreground laid over a --color-danger fill (e.g. the confirm
-     dialog's destructive button). Kept white in both themes for contrast
-     against the saturated danger fill. */
+     dialog's destructive button). White over the saturated light-theme red;
+     the dark theme overrides it below. */
   --color-on-danger: #fff;
   --color-warning: #d97706;
   --color-warning-bg: #fffbeb;
@@ -55,9 +55,9 @@
 
   /* Text/foreground laid over a --color-primary fill (e.g. the selected
      record row — see RecordRow.svelte / BlockCard.svelte). Kept separate from
-     --color-on-danger — same value in the light theme, but the two fills are
-     unrelated and reusing the danger token over a primary fill would be a token
-     misuse; the dark theme already gives them different values. */
+     --color-on-danger: the values match today, but the two fills are
+     unrelated, so reusing the danger token over a primary fill would be a
+     token misuse that breaks the day either fill changes. */
   --color-on-primary: #fff;
 
   /* Typography */
@@ -87,7 +87,10 @@
     --color-primary-hover: #93c5fd;
     --color-danger: #f87171;
     --color-danger-bg: #2a1414;
-    --color-on-danger: #fff;
+    /* The dark-theme danger is a light red: white over it was ~2.8:1 (fails
+       WCAG AA); this near-black meets it (#889, pinned by
+       tests/themeContrast.test.ts). */
+    --color-on-danger: #0f0f10;
     /* The dark-theme primary is a light blue, so text over it as a fill must
        be dark: white was 2.54:1 (fails WCAG AA); this near-black is ~7.5:1
        (#529, pinned by tests/themeContrast.test.ts). */

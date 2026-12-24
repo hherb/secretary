@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import themeCss from '../src/theme.css?raw';
 import refreshCss from '../src/visual-refresh.css?raw';
 
-// WCAG AA contrast for text laid over a primary fill (#529). Each stylesheet
-// layer is checked on its own: visual-refresh.css overrides theme.css today,
-// but a failing pair in theme.css is one removed import away from shipping.
+// WCAG AA contrast for text laid over a primary (#529) or danger (#889) fill.
+// Each stylesheet layer is checked on its own: visual-refresh.css overrides
+// theme.css today, but a failing pair in theme.css is one removed import away
+// from shipping.
 
 const AA_NORMAL_TEXT = 4.5;
 // The trailing ` {` matters: theme.css's header comment names the media query
@@ -65,33 +66,51 @@ describe.each([
   // The token only helps if fills use it: theme.css's buttons hard-coded
   // `color: white` over --color-primary until #529.
   it('every rule with a primary fill takes its text colour from --color-on-primary', () => {
-    const fills = css
-      .split('}')
-      .filter((rule) => /background(-color)?:\s*var\(--color-primary(-hover)?\)/.test(rule));
+    const { fills, offenders } = fillOffenders(css, 'color-primary(-hover)?', 'color-on-primary');
     // Floor: a parse that finds no fills would pass the check below vacuously.
-    expect(fills.length).toBeGreaterThan(0);
-    const offenders = fills.flatMap((rule) => {
-      const colors = [...rule.matchAll(/(?:^|[;{\s])color:\s*([^;]+);/g)].map((m) => m[1].trim());
-      // A rule setting no colour inherits --color-text (light in dark mode):
-      // allowed only on a :hover state, whose base rule sets the colour.
-      if (colors.length === 0) return rule.includes(':hover') ? [] : [rule.trim()];
-      return colors.filter((value) => value !== 'var(--color-on-primary)');
-    });
+    expect(fills).toBeGreaterThan(0);
     expect(offenders).toEqual([]);
+  });
+
+  // Only theme.css paints a danger fill today (the two dialogs' destructive
+  // buttons); the floor for this parse is the theme.css-only test below.
+  it('every rule with a danger fill takes its text colour from --color-on-danger', () => {
+    expect(fillOffenders(css, 'color-danger', 'color-on-danger').offenders).toEqual([]);
   });
 
   describe.each([
     ['light', () => rootBlock(css, 0)],
     ['dark', () => rootBlock(css, darkAt)]
   ])('%s theme', (_theme, block) => {
-    it.each(['color-primary', 'color-primary-hover'])(
-      '--color-on-primary over --%s meets WCAG AA',
-      (fill) => {
-        const b = block();
-        expect(contrast(token(b, 'color-on-primary'), token(b, fill))).toBeGreaterThanOrEqual(
-          AA_NORMAL_TEXT
-        );
-      }
-    );
+    it.each([
+      ['color-on-primary', 'color-primary'],
+      ['color-on-primary', 'color-primary-hover'],
+      // #889: white over the dark theme's light red was 2.34:1 as shipped.
+      ['color-on-danger', 'color-danger']
+    ])('--%s over --%s meets WCAG AA', (fg, fill) => {
+      const b = block();
+      expect(contrast(token(b, fg), token(b, fill))).toBeGreaterThanOrEqual(AA_NORMAL_TEXT);
+    });
   });
 });
+
+it('theme.css has danger fills for the on-danger rule to check', () => {
+  expect(fillOffenders(themeCss, 'color-danger', 'color-on-danger').fills).toBeGreaterThan(0);
+});
+
+// Rules whose background is `var(--<fill>)`, and any colour they set other
+// than `var(--<on>)`. `fill` is a regex fragment; the closing `\)` keeps
+// `color-danger` from matching `--color-danger-bg`.
+function fillOffenders(css: string, fill: string, on: string) {
+  const rules = css
+    .split('}')
+    .filter((rule) => new RegExp(`background(-color)?:\\s*var\\(--${fill}\\)`).test(rule));
+  const offenders = rules.flatMap((rule) => {
+    const colors = [...rule.matchAll(/(?:^|[;{\s])color:\s*([^;]+);/g)].map((m) => m[1].trim());
+    // A rule setting no colour inherits --color-text (light in dark mode):
+    // allowed only on a :hover state, whose base rule sets the colour.
+    if (colors.length === 0) return rule.includes(':hover') ? [] : [rule.trim()];
+    return colors.filter((value) => value !== `var(--${on})`);
+  });
+  return { fills: rules.length, offenders };
+}
