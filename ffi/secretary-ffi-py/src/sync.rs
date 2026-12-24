@@ -17,11 +17,6 @@ use crate::errors::{ffi_vault_error_to_pyerr, uuid_array_or_value_error};
 use crate::identity::UnlockedIdentity;
 use crate::vault::OpenVaultManifest;
 
-// `Clone` is required because this DTO is nested inside a `get_all` `Vec`
-// getter (`SyncStatusDto.device_clocks`), which hands Python a clone of the
-// field. `skip_from_py_object` opts out of the (now deprecated) auto
-// `FromPyObject` derive for `Clone` pyclasses — this is an output-only DTO,
-// never extracted from Python.
 /// Make `state_dir` the directory every bridge call without an explicit
 /// `state_dir` reads this device's §10 baseline from: the opens, and repair and
 /// its preview. Call it before the first open; the pytest suite does so from
@@ -34,6 +29,11 @@ pub fn set_platform_state_dir(state_dir: PathBuf) -> PyResult<()> {
     secretary_ffi_bridge::set_platform_state_dir(&state_dir).map_err(ffi_vault_error_to_pyerr)
 }
 
+// `Clone` is required because this DTO is nested inside a `get_all` `Vec`
+// getter (`SyncStatusDto.device_clocks`), which hands Python a clone of the
+// field. `skip_from_py_object` opts out of the (now deprecated) auto
+// `FromPyObject` derive for `Clone` pyclasses — this is an output-only DTO,
+// never extracted from Python.
 #[pyclass(frozen, get_all, skip_from_py_object)]
 #[derive(Clone)]
 pub struct DeviceClockDto {
