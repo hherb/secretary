@@ -37,7 +37,7 @@
 //! enforced all four rules and the writer enforced none, so
 //! `encode_manifest` could emit, and `sign_manifest` sign, a body
 //! `decode_manifest` refuses to open. Both directions now call
-//! [`first_repeat_index`] (the decoder through [`has_repeat`]), so
+//! [`first_repeat_index`], directly or through [`has_repeat`], so
 //! deleting it reds both.
 
 use std::collections::BTreeSet;
@@ -60,8 +60,9 @@ pub(super) fn first_repeat_index<T: Ord>(ids: impl IntoIterator<Item = T>) -> Op
 }
 
 /// Whether `ids` holds the same value twice: [`first_repeat_index`] for
-/// the decode side, whose variants carry no position.
-pub(super) fn has_repeat<T: Ord>(ids: Vec<T>) -> bool {
+/// callers whose variant carries no element position — the decoder's
+/// three scans and the encoder's two vector-clock checks.
+pub(super) fn has_repeat<T: Ord>(ids: impl IntoIterator<Item = T>) -> bool {
     first_repeat_index(ids).is_some()
 }
 
