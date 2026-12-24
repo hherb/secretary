@@ -90,7 +90,7 @@ struct MacRecordEditView: View {
                 Spacer()
                 Button("Save") { Task { await viewModel.commit() } }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(viewModel.loadFailed || viewModel.committed || viewModel.isWriting)
+                    .disabled(!viewModel.hasLoaded || viewModel.loadFailed || viewModel.committed || viewModel.isWriting)
             }
             .padding()
         }

@@ -60,7 +60,7 @@ struct RecordEditScreen: View {
                 Section {
                     Button("Save") { Task { await viewModel.commit() } }
                         .buttonStyle(.borderedProminent)
-                        .disabled(viewModel.loadFailed || viewModel.committed || viewModel.isWriting)
+                        .disabled(!viewModel.hasLoaded || viewModel.loadFailed || viewModel.committed || viewModel.isWriting)
                 }
                 if let err = viewModel.error {
                     Section("Error") {

@@ -51,11 +51,75 @@ final class ViewModelsOffMainTests: XCTestCase {
         let uuid = Array(repeating: UInt8(0xA0), count: 16)   // the fake's first minted uuid
         let edit = RecordEditViewModel(session: session, blockUuid: block,
                                        mode: .edit(recordUuid: uuid), gate: FakeWriteReauthGate())
+        await edit.load(record: RecordView(uuid: uuid, type: "login", tags: [], fields: [])).value
         edit.recordType = "note"
         await edit.commit()
         XCTAssertTrue(edit.committed)
         XCTAssertNil(edit.error)
         XCTAssertEqual(session.mainThreadCalls, 0, "a session call ran on the main thread")
+    }
+
+    /// #980: the edit form's prefill reveals each field, an FFI call per field.
+    func testRecordEditPrefillRevealsOffTheMainThread() async {
+        let ranOnMain = LockedFlag()
+        let field = FieldView(name: "password", kind: .text) {
+            ranOnMain.set(Thread.isMainThread)
+            return .text("hunter2")
+        }
+        let uuid: [UInt8] = [0xE1]
+        let session = FakeVaultSession(vaultUuidHex: "ab", blocks: [], recordsByBlock: [block: []])
+        let vm = RecordEditViewModel(session: session, blockUuid: block,
+                                     mode: .edit(recordUuid: uuid), gate: FakeWriteReauthGate())
+        await vm.load(record: RecordView(uuid: uuid, type: "login", tags: [], fields: [field])).value
+
+        XCTAssertFalse(ranOnMain.value, "the prefill's reveal ran on the main thread")
+        XCTAssertEqual(vm.fields.map(\.rawText), ["hunter2"])
+        XCTAssertTrue(vm.hasLoaded)
+    }
+
+    /// A Save issued while the prefill is still revealing must not write the
+    /// empty starting rows over the record's real values.
+    func testACommitDuringThePrefillWritesNothing() async throws {
+        let uuid: [UInt8] = [0xE2]
+        let latch = FirstCallLatch(expectation(description: "the prefill's reveal started"))
+        let field = FieldView(name: "user", kind: .text) {
+            latch.hold()
+            return .text("alice")
+        }
+        let existing = RecordView(uuid: uuid, type: "login", tags: [], fields: [field])
+        let session = FakeVaultSession(vaultUuidHex: "ab", blocks: [], recordsByBlock: [block: [existing]])
+        let vm = RecordEditViewModel(session: session, blockUuid: block,
+                                     mode: .edit(recordUuid: uuid), gate: FakeWriteReauthGate())
+
+        let load = vm.load(record: existing)
+        await fulfillment(of: [latch.started], timeout: 5)
+        XCTAssertFalse(vm.hasLoaded)
+        await vm.commit()
+        latch.release()
+        await load.value
+
+        XCTAssertFalse(vm.committed, "a commit before the prefill landed must be refused")
+        let stored = try XCTUnwrap(try session.readBlock(blockUuid: block, includeDeleted: false).first)
+        XCTAssertEqual(stored.type, "login")
+        XCTAssertEqual(stored.fields.map(\.name), ["user"], "the record's fields were overwritten")
+        XCTAssertEqual(vm.fields.map(\.rawText), ["alice"])
+    }
+
+    /// An edit VM that was never prefilled holds empty rows; it must not write them.
+    func testAnEditThatWasNeverLoadedCannotCommit() async throws {
+        let uuid: [UInt8] = [0xE3]
+        let existing = RecordView(uuid: uuid, type: "login", tags: [],
+                                  fields: [FieldView(name: "user", kind: .text) { .text("alice") }])
+        let session = FakeVaultSession(vaultUuidHex: "ab", blocks: [], recordsByBlock: [block: [existing]])
+        let vm = RecordEditViewModel(session: session, blockUuid: block,
+                                     mode: .edit(recordUuid: uuid), gate: FakeWriteReauthGate())
+        XCTAssertFalse(vm.hasLoaded)
+        vm.recordType = "note"
+        await vm.commit()
+
+        XCTAssertFalse(vm.committed)
+        let stored = try XCTUnwrap(try session.readBlock(blockUuid: block, includeDeleted: false).first)
+        XCTAssertEqual(stored.fields.map(\.name), ["user"])
     }
 
     func testTrashCallsRunOffTheMainThread() async {

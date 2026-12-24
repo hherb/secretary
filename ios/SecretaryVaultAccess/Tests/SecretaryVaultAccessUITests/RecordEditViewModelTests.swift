@@ -75,7 +75,8 @@ final class RecordEditViewModelTests: XCTestCase {
             fields: [FieldView(name: "user", kind: .text) { .text("alice") }])
         let s = session([existing])
         let vm = RecordEditViewModel(session: s, blockUuid: block, mode: .edit(recordUuid: id), gate: FakeWriteReauthGate())
-        try vm.loadForEdit(record: existing)
+        await vm.load(record: existing).value
+        XCTAssertTrue(vm.hasLoaded)
         XCTAssertEqual(vm.recordType, "login")
         XCTAssertEqual(vm.fields.first?.rawText, "alice")
         vm.fields[0].rawText = "bob"
@@ -96,8 +97,9 @@ final class RecordEditViewModelTests: XCTestCase {
             }])
         let s = session([bad])
         let vm = RecordEditViewModel(session: s, blockUuid: block, mode: .edit(recordUuid: id), gate: FakeWriteReauthGate())
-        vm.load(record: bad)                       // non-throwing wrapper
+        await vm.load(record: bad).value           // non-throwing wrapper
         XCTAssertTrue(vm.loadFailed)
+        XCTAssertTrue(vm.hasLoaded, "a failed prefill has still landed")
         XCTAssertEqual(vm.error, .corruptVault("boom"))
         await vm.commit()                          // must be refused
         XCTAssertFalse(vm.committed)
@@ -123,7 +125,7 @@ final class RecordEditViewModelTests: XCTestCase {
             fields: [FieldView(name: "user", kind: .text) { .text("alice") }])
         let s = session([good])
         let vm = RecordEditViewModel(session: s, blockUuid: block, mode: .edit(recordUuid: id), gate: FakeWriteReauthGate())
-        vm.load(record: good)
+        await vm.load(record: good).value
         XCTAssertFalse(vm.loadFailed)
         vm.fields[0].rawText = "bob"
         await vm.commit()
