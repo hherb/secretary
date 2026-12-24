@@ -7,9 +7,12 @@
 //! read here from the per-vault device file rather than from the session, so
 //! a wrong field in `commands/sync.rs` cannot agree with itself.
 
+mod isolated_state;
+
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
+use isolated_state::new_session;
 use secretary_core::crypto::secret::SecretBytes;
 use secretary_core::sync::SyncState;
 use secretary_core::vault::{open_vault, Unlocker, VectorClockEntry};
@@ -42,7 +45,7 @@ fn password() -> SecretBytes {
 /// A password-unlocked session over `vault`, plus its device-data dir.
 fn unlocked_over(vault: &Path) -> (Mutex<VaultSession>, TempDir) {
     let device_dir = tempfile::tempdir().expect("device tempdir");
-    let state = Mutex::new(VaultSession::new(device_dir.path().to_path_buf()));
+    let state = Mutex::new(new_session(device_dir.path().to_path_buf()));
     state.lock().unwrap().approve_path(
         PathPurpose::VaultFolder,
         canonicalize_for_auth(vault).unwrap(),
