@@ -210,18 +210,24 @@ impl UnknownValue {
     /// `debug_assert!`, since this crate's only `debug-assertions = true` is
     /// `core/fuzz`, excluded from the workspace. It DETECTS an under-reserve
     /// after the fact; the realloc it catches has already happened.
-    pub fn to_canonical_cbor(&self) -> Result<Vec<u8>, RecordError> {
+    ///
+    /// Returns [`SecretBytes`] (#900): the output is always decrypted
+    /// content, so the wrapper is in the return type rather than left to
+    /// callers, and `try_build` wipes a partly written buffer on BOTH error
+    /// paths (`into_writer` failing, and the tripwire).
+    pub fn to_canonical_cbor(&self) -> Result<SecretBytes, RecordError> {
         let bound = cbor_size_bound(&self.0);
-        let mut buf = Vec::with_capacity(bound);
-        ciborium::ser::into_writer(&self.0, &mut buf)
-            .map_err(|e| RecordError::CborEncode(classify_ser(&e)))?;
-        if buf.len() > bound {
-            let actual = buf.len();
-            // Wipe the written subtree rather than dropping it bare.
-            drop(SecretBytes::new(buf));
-            return Err(RecordError::CanonicalSizeBoundExceeded { actual, bound });
-        }
-        Ok(buf)
+        SecretBytes::try_build(Vec::with_capacity(bound), |buf| {
+            ciborium::ser::into_writer(&self.0, &mut *buf)
+                .map_err(|e| RecordError::CborEncode(classify_ser(&e)))?;
+            if buf.len() > bound {
+                return Err(RecordError::CanonicalSizeBoundExceeded {
+                    actual: buf.len(),
+                    bound,
+                });
+            }
+            Ok(())
+        })
     }
 
     /// Borrow the wrapped CBOR value.

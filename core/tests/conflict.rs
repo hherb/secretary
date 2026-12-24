@@ -218,7 +218,7 @@ fn record_unknown_lex_larger_canonical_cbor_wins_on_collision() {
     // 5 does. The lex-larger-bytes rule picks the larger-encoding side.
     let bytes_5 = unknown_int(5).to_canonical_cbor().unwrap();
     let bytes_10 = unknown_int(10).to_canonical_cbor().unwrap();
-    let expected = if bytes_5 >= bytes_10 {
+    let expected = if bytes_5.expose() >= bytes_10.expose() {
         unknown_int(5)
     } else {
         unknown_int(10)
