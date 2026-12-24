@@ -22,6 +22,18 @@ use crate::vault::OpenVaultManifest;
 // field. `skip_from_py_object` opts out of the (now deprecated) auto
 // `FromPyObject` derive for `Clone` pyclasses — this is an output-only DTO,
 // never extracted from Python.
+/// Make `state_dir` the directory every bridge call without an explicit
+/// `state_dir` reads this device's §10 baseline from: the opens, and repair and
+/// its preview. Call it before the first open; the pytest suite does so from
+/// `tests/conftest.py` (#977). Mirrors uniffi's `set_platform_state_dir`.
+///
+/// Raises `VaultSyncFailed` if `state_dir` is relative, or a different
+/// directory is already fixed (set, or read as the default by an earlier call).
+#[pyfunction]
+pub fn set_platform_state_dir(state_dir: PathBuf) -> PyResult<()> {
+    secretary_ffi_bridge::set_platform_state_dir(&state_dir).map_err(ffi_vault_error_to_pyerr)
+}
+
 #[pyclass(frozen, get_all, skip_from_py_object)]
 #[derive(Clone)]
 pub struct DeviceClockDto {
