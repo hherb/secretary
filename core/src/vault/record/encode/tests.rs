@@ -29,7 +29,7 @@ use crate::vault::canonical::encode_canonical_map;
 /// cross-wiring bug was planted deliberately and this loop caught it
 /// where the single-flag version could not have. (The conclusion is
 /// inlined rather than cited — this pointed at
-/// `task-4-report.md`'s fix-round-1 section until the #575 review, and
+/// a per-task SDD report until the #575 review, and
 /// the per-task SDD reports live under a gitignored `.superpowers/`,
 /// so they are not in the repo to be read.)
 ///

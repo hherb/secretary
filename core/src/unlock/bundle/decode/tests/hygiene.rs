@@ -67,7 +67,7 @@ fn secret_entries_drop_runs_wipe() {
 /// not just a counter increment on an already-empty container.
 ///
 /// **Exact count, not `> before`** (#560 review). This test used the
-/// weaker form its two G1 siblings below explicitly reject, and their
+/// weaker form its two #548 siblings below explicitly reject, and their
 /// reasoning applies here too: `> before` cannot distinguish "the
 /// remainder was wiped" from "something, anything, ticked the counter".
 /// The delta was MEASURED at exactly 1 — one `SecretEntries::drop`,
@@ -180,13 +180,13 @@ fn duplicate_field_bundle_cbor_for_test() -> Vec<u8> {
     buf
 }
 
-/// #548 fix-round-1 G1 — the non-string-key early return.
+/// #548 review — the non-string-key early return.
 ///
 /// `k` failing the `Value::Text` shape check says nothing about `v`:
-/// before the G1 fix, `v` was simply dropped as a bare, unwiped
+/// before the #548 fix, `v` was simply dropped as a bare, unwiped
 /// `ciborium::Value` on this path. The value here is deliberately
 /// secret-key-shaped (32 runtime-random bytes under a non-string key)
-/// to stand in for the failure scenario reviewer G1 named: a
+/// to stand in for the failure scenario #548's review named: a
 /// forward-compatible v2 bundle field whose KEY encoding a v1 reader
 /// cannot even interpret as text.
 ///
@@ -205,7 +205,7 @@ fn duplicate_field_bundle_cbor_for_test() -> Vec<u8> {
 /// `SecretEntries::wipe` increments the shared counter UNCONDITIONALLY
 /// at its top, before it even looks at whether anything remains to
 /// wipe. That one tick is a constant here, present with or without the
-/// G1 fix, and `> before` cannot tell "map's own drop fired" apart from
+/// #548 fix, and `> before` cannot tell "map's own drop fired" apart from
 /// "map's own drop fired AND `wipe_leaked_value` also ran". Exactly two
 /// ticks (`SecretEntries::drop` + the two `wipe_leaked_value` calls) is
 /// what the fix actually adds; one entry means one `take_next` call, so
@@ -225,7 +225,7 @@ fn duplicate_field_bundle_cbor_for_test() -> Vec<u8> {
 /// `from_secret_reader`, before the field loop that rejects the
 /// non-string key even starts — so the scratch wipe fires on every call
 /// to this function regardless of this test's own error path, on top of
-/// the 3 the G1 fix itself accounts for.
+/// the 3 the #548 fix itself accounts for.
 #[test]
 fn non_string_map_key_wipes_its_value() {
     let mut rng = ChaCha20Rng::from_seed([88u8; 32]);
@@ -256,15 +256,15 @@ fn non_string_map_key_wipes_its_value() {
          wipe_leaked_value on BOTH `k` and `v`) — the non-string-key early \
          return must wipe the key as well as the value, since the check it \
          just failed guarantees `k` is some non-text Value and Value::Bytes \
-         is in that set (#548 fix-round-1 G1, key half added in review; \
+         is in that set (#548, key half added in its review; \
          #561)"
     );
 }
 
-/// #548 fix-round-1 G1 — the `UnknownField` early return.
+/// #548 review — the `UnknownField` early return.
 ///
 /// An unrecognised key means no `match` arm ever examines `v`; before
-/// the G1 fix it fell through to a bare, unwiped `ciborium::Value`
+/// the #548 fix it fell through to a bare, unwiped `ciborium::Value`
 /// drop, same as the non-string-key case above. This is the reviewer's
 /// own named failure scenario, not a hypothetical: a v2 bundle carrying
 /// a new secret-key field, opened by a v1 client, hits exactly this
@@ -277,7 +277,7 @@ fn non_string_map_key_wipes_its_value() {
 /// non-string-key test above: `from_canonical_cbor` now parses through
 /// `crate::cbor::from_secret_reader`, whose `CborScratch` wipes
 /// unconditionally on drop, before the field loop that rejects the
-/// unknown field even starts — one further wipe on top of the 2 the G1
+/// unknown field even starts — one further wipe on top of the 2 the #548
 /// fix itself accounts for.
 #[test]
 fn unknown_field_wipes_its_value() {
@@ -305,6 +305,6 @@ fn unknown_field_wipes_its_value() {
         "expected 3 wipes (from_secret_reader's scratch wipe, plus \
          SecretEntries::drop on the now-empty map, plus \
          wipe_leaked_value on `v`) — the UnknownField early return did \
-         not wipe its value (#548 fix-round-1 G1, #561)"
+         not wipe its value (#548, #561)"
     );
 }

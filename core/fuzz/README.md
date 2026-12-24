@@ -101,7 +101,7 @@ new `cov` and `corp` for the last >=10% of executions.
 
 | Target          | ASan exec floor | careful exec floor | Reference wall-clock (combined) |
 |-----------------|-----------------|------------------|---------------------------------|
-| `vault_toml`    | _TBD — fill in during Task 12_ | _TBD_ | _TBD_ |
+| `vault_toml`    | _TBD_           | _TBD_            | _TBD_                           |
 | `record`        | _TBD_           | _TBD_            | _TBD_                           |
 | `contact_card`  | _TBD_           | _TBD_            | _TBD_                           |
 | `bundle_file`   | _TBD_           | _TBD_            | _TBD_                           |

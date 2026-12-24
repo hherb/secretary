@@ -21,7 +21,7 @@ three call sites cannot drift (PR #652 review):
   (`except: process.kill(); raise`) and the first version of this module
   dropped it, so an interrupted `cargo test` kept running against a tree the
   signal handler was restoring underneath it — the exact hazard the first
-  bullet claims to close, reintroduced on the signal path (fix-wave review).
+  bullet claims to close, reintroduced on the signal path (PR #652 review).
 """
 
 from __future__ import annotations

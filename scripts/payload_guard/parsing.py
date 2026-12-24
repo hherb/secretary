@@ -6,7 +6,7 @@ modules: `discovery.py`'s `discover_error_struct_declarations`
 (`skip_attributes`) and `_use_bound_names` (`split_top_level`; in
 `discovery.py` when this was written, in `use_tree.py` since #495), plus
 `rules/e1.py`'s `scan_source` (both) and `rules/e2.py`'s
-`_bridge_plain_enum_variant_findings` (both) (#486 task 4). Neither
+`_bridge_plain_enum_variant_findings` (both) (#486). Neither
 `discovery.py` importing from `rules/e1.py` nor the reverse is acceptable —
 `discovery.py` sits BELOW `rules/*` in this package's dependency order — so
 the shared code has to live in a module below BOTH. This one does, beside

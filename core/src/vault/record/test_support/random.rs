@@ -50,7 +50,7 @@ pub(crate) enum TombstoneState {
 /// every `(tags_present, tombstone_state)` combination for exactly
 /// this reason; see its own doc, whose inlined note records the
 /// mutation check. (That read "see the mutation check recorded in
-/// `task-4-report.md`'s fix-round-1 section" until the #575 review —
+/// a per-task SDD report" until the #575 review —
 /// the per-task SDD reports live under a gitignored `.superpowers/`
 /// and are not in the repo, so the pointer could not be followed.)
 ///

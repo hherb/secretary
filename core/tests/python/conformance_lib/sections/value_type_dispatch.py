@@ -110,7 +110,7 @@ def dispatch_totality_issues() -> list[str]:
             f"unrepresentable is gone, so a future known key would be accepted unchecked"
         )
 
-    # `codec/card.py`'s `check_card_value`, same two halves (#698 review, I8).
+    # `codec/card.py`'s `check_card_value`, same two halves (#698 review).
     for key in sorted(KNOWN_CARD_KEYS):
         try:
             check_card_value(key, probe)

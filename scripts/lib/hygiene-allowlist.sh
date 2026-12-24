@@ -97,11 +97,11 @@ allowlisted() {
 # exactly that, and both are the SAME mistake made on opposite sides of a block
 # comment:
 #
-#   1. (#472 review round 1, CRITICAL) any line OPENING with `/*` was called
+#   1. (#472 review, CRITICAL) any line OPENING with `/*` was called
 #      prose without checking whether the comment closed on that line. Kotlin's
 #      `/* */` is a complete no-op, so `/* */ Log.w(TAG, secretValue.toString())`
 #      is live code wearing a comment as camouflage.
-#   2. (#475 review) the same hole on the CLOSING side, which the round-1 fix
+#   2. (#475 review) the same hole on the CLOSING side, which the #472 fix
 #      did not cover: `*/ android.util.Log.w(TAG, "x", e)` is the second line of
 #
 #          /*

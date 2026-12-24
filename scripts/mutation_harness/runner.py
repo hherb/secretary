@@ -65,7 +65,7 @@ class RunAborted(Exception):
     `partial_results` is every row measured before the abort. When the cause
     is a `RestoreFailed`, that includes the aborting row's OWN measurement if
     it completed (a four-hour gate's verdict is not thrown away because the
-    restore after it failed — fix-wave review), followed by a
+    restore after it failed — PR #652 review), followed by a
     `RESTORE_FAILED` row for the same spec. `restore_failed` is True iff the
     cause was a `RestoreFailed`, i.e. the tree may still be mutated;
     otherwise the restore succeeded and the failure is the harness's own

@@ -32,7 +32,7 @@ is the control for exactly this shape. The NAME must be a whole token on that
 line — not adjacent to an identifier character, a dot, a slash or a hyphen —
 so a sibling `…_names_that_key_at_the_top_level` failing does not satisfy
 `…_names_that_key`, and a file path `tests/test_bravo.py` does not satisfy
-`test_bravo` (fix-wave review: the first line-scoped version still matched
+`test_bravo` (PR #652 review: the first line-scoped version still matched
 the name as a bare substring). A module prefix (`mod::name`) and a pytest
 parameter suffix (`name[case]`) are both still accepted.
 

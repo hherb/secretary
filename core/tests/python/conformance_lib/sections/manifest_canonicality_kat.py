@@ -73,7 +73,7 @@ def section_manifest_canonicality_kat() -> tuple[bool, list[str]]:
         the `==` comparison can legitimately raise -- `cbor2.CBORError`
         (the common base of `CBORDecodeError`/`CBOREncodeError` and its
         two subclasses), plus `ValueError`/`TypeError` -- NOT a bare
-        `Exception` (Finding C): a bare catch would silently treat a
+        `Exception` (#595 review): a bare catch would silently treat a
         `NameError`/`AttributeError` from a programming error in this
         helper as "rejected", satisfying the divergence assertion below
         for the wrong reason instead of surfacing the bug.

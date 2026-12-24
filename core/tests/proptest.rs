@@ -1287,8 +1287,8 @@ mod vault {
 }
 
 // ---------------------------------------------------------------------------
-// PR-B properties F, G, H — manifest round-trip, tamper detection,
-// verify-before-decrypt. Mirror block-layer properties (PR-A) for
+// #5's properties F, G, H — manifest round-trip, tamper detection,
+// verify-before-decrypt. Mirror block-layer properties (#3) for
 // the §4.1 manifest envelope.
 // ---------------------------------------------------------------------------
 //
@@ -1729,7 +1729,7 @@ mod manifest_props {
         ///
         /// Silent acceptance (the file decodes cleanly, the signature
         /// verifies, AND the AEAD body decrypts) is a security violation.
-        /// Mirrors PR-A's block-layer Property E discipline.
+        /// Mirrors #3's block-layer Property E discipline.
         ///
         /// The §4.1 envelope has one byte region — `author_fingerprint`
         /// (16 bytes between `aead_tag` and `sig_ed_len`) — that is NOT
@@ -1820,7 +1820,7 @@ mod manifest_props {
         /// enforces verify-then-decrypt; this property pins the verify
         /// half rejects independently.
         ///
-        /// Mirrors PR-A's block-layer Property E. The orchestrator
+        /// Mirrors #3's block-layer Property E. The orchestrator
         /// ordering itself is enforced separately (orchestrator unit
         /// tests, not proptest-tractable here).
         #[test]

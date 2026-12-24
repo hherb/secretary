@@ -5,8 +5,8 @@ E5 on the two wrapper roots) against every `.rs` file, honouring the
 allowlist. The wrapper roots also carried E3's shape-5 acceptance until
 #497/#500 retired it; `allow_field_access` is False on every root now.
 Moved out of the former single-file
-`scripts/check-error-payload-hygiene.py` in #486 (task 4); rewritten in
-#486 (task 9) to loop over `SCAN_ROOTS` instead of open-coding two hand-written
+`scripts/check-error-payload-hygiene.py` in #486; rewritten later in
+#486 to loop over `SCAN_ROOTS` instead of open-coding two hand-written
 passes — see `payload_guard.roots` for why.
 """
 

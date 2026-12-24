@@ -51,7 +51,7 @@ ML_DSA_65_SIG_LEN = 3309  # FIPS 204 ML-DSA-65 signature length.
 # §6.1 declares sig_pq_len as a u16 length-prefixed field but does not
 # annotate the constant the way it annotates `sig_ed_len = 64`. Suite v1
 # (`secretary-v1-pq-hybrid`, §1.3) pins ML-DSA-65 / FIPS 204, so the wire
-# field is always 3309 bytes here. PR-B may add the explicit annotation
+# field is always 3309 bytes here. A later spec edit may add the annotation
 # in §6.1 to remove the asymmetry.
 
 # Fixed prefix of header up to and including last_mod_ms (§6.1).

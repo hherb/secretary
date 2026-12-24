@@ -1,6 +1,6 @@
 """Section RTS -- every committed single-fault seed for a token-compared
 `block_file`, `bundle_file`, `record` or `contact_card` target is rejected with the rule
-its file name says, in this package as in Rust (#641, task 10).
+its file name says, in this package as in Rust (#641).
 
 WHAT THIS PINS.  `core/tests/rule_token_seeds.rs` generates one seed per
 `(token, shape)` row, binds each committed file's BYTES to its row, and
@@ -43,7 +43,7 @@ though the specific check is gone.  Each `block_file`, `bundle_file` and
 `contact_card` seed's Python class is therefore required by name, default-deny, as
 `rule_token_seeds.rs` requires its Rust variant.  The 37 LABELLED `record`
 seeds map one to one onto their tokens, so a class name there would add
-nothing -- measured, not assumed (#698 review, S4).  State that as a property
+nothing -- measured, not assumed (#698 review).  State that as a property
 of the CENSUS, not of the target: tree-wide, `malformed_cbor` is carried by
 two classes, `cbor_faults.MalformedCbor` and its subclass
 `cbor_faults.NestingTooDeep`, so `record` does have a collapse surface of the
@@ -207,7 +207,7 @@ _TOKENED_MODULES = (card_rules, cbor_faults, record_rules, envelope_rules)
 #: Floor on how many of those the discovery half actually scans. A count
 #: derived from execution still proves nothing if the tuple it iterates was
 #: emptied, so the floor is what makes the derived PASS-line figure load
-#: bearing (#698 review, S1).
+#: bearing (#698 review).
 _MIN_TOKENED_MODULES = 4
 
 def _labelled_seeds(target: str) -> list[Path]:
@@ -262,7 +262,7 @@ def _identity_issues() -> tuple[list[str], int, int]:
     to print `len(_TOKENED_CLASSES)` -- a DECLARATION -- and the discovery
     half (the `_TOKENED_MODULES` loop, which is what catches a new
     `card_rules` class nobody listed) had no PASS line at all, so emptying
-    `_TOKENED_MODULES` produced byte-identical output (#698 review, S1).
+    `_TOKENED_MODULES` produced byte-identical output (#698 review).
     """
     issues = []
     classes_checked = 0
@@ -350,7 +350,7 @@ def _seed_issues(target: str, floor: int, want_tokens: frozenset[str]) -> tuple[
         )
     # The summary reports classes CHECKED, not seeds listed: the figure a
     # reader uses to notice the class half went missing has to move when it
-    # does (#698 review, C2).
+    # does (#698 review).
     if class_table is None:
         class_note = f"no class table ({_NO_CLASS_TABLE.get(target, 'UNDECLARED')})"
     else:

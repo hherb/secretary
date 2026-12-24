@@ -134,7 +134,7 @@ def _walk(buf: bytes, pos: int) -> int:
     fail-open one keyword argument away, with no caller and no test.  That is
     strictly worse than the state #689's ruling condemned, and the docstring
     still advertised "both entry points" fifty lines above a comment reading
-    "One traversal, one entry point" (#698 review, I5).
+    "One traversal, one entry point" (#698 review).
     """
     stack: list[_Frame] = []
     first_rule4: NonCanonicalItem | None = None

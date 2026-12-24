@@ -523,7 +523,7 @@ t_assert_fail "main --setup-labels never takes the run lock" \
   [ -d "$SETUP_LOOP_HOME/lock" ]
 t_teardown
 
-# ---- TERM/INT must actually terminate the loop (review finding, task 7) ----
+# ---- TERM/INT must actually terminate the loop (#819 review finding) -------
 # Old bug: `trap release_lock EXIT INT TERM` ran release_lock on TERM/INT
 # but never exited — bash resumes the interrupted loop afterward, so a
 # `kill <pid>` released the lock while the driver kept running and spawned

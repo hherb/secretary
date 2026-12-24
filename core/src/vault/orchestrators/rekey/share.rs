@@ -25,7 +25,7 @@ use crate::vault::VaultError;
 ///    invalidates the existing signature and requires a fresh one.
 /// 2. Producing a fresh signature requires the original author's
 ///    secret keys — anyone else's signature would silently change
-///    `author_fingerprint` and break attribution. PR-B's `share_block`
+///    `author_fingerprint` and break attribution. `share_block`
 ///    is consequently **author-only**: the caller MUST hold the
 ///    matching `author_sk_ed` / `author_sk_pq`, and the function
 ///    cross-checks them against the block's `author_fingerprint`
@@ -33,7 +33,7 @@ use crate::vault::VaultError;
 ///
 /// The "share-as-fork" path (decrypt the block as a recipient, mint a
 /// fresh authored block under the caller's own identity) is NOT
-/// implemented in PR-B. That path produces a different
+/// implemented. That path produces a different
 /// `author_fingerprint` and a different `block_uuid`, which is a
 /// distinct user-visible operation; deferring it keeps `share_block`'s
 /// surface focused on the "owner extends access" case.
@@ -83,7 +83,7 @@ use crate::vault::VaultError;
 ///   the orchestrator can recompute the author's fingerprint from
 ///   canonical bytes (rather than from the public-key tuple — the
 ///   spec-aligned identity is "the fingerprint of the canonical
-///   contact card", §6). PR-B's `share_block` is restricted to the
+///   contact card", §6). `share_block` is restricted to the
 ///   single-owner case: `author_card.contact_uuid` must equal
 ///   `open.identity.user_uuid`, else [`VaultError::NotAuthor`]. A
 ///   future "share-as-fork" PR lifts this restriction. There is no
@@ -170,7 +170,7 @@ pub fn share_block(
         });
     }
 
-    // Step 4: PR-B single-owner restriction. The decrypt at step 7 of
+    // Step 4: single-owner restriction. The decrypt at step 7 of
     // `rewrite_block_with_recipients` (`rekey/mod.rs`) uses
     // `open.identity.{x25519_sk, ml_kem_768_sk}` as the reader-side
     // decap material while passing `author_fp` as the reader-side

@@ -33,7 +33,7 @@ use crate::vault::VaultError;
 /// Owner verify/decrypt key material, built once per `repair_vault` /
 /// `preview_repair` run and passed by reference into [`classify_block`]
 /// for every mismatched block. Holds the same `Sensitive`-typed secrets
-/// the pre-Task-4 inline loop held — moved here verbatim, never cloned
+/// the pre-#390 inline loop held — moved here verbatim, never cloned
 /// out, so the zeroize-on-drop discipline is unchanged.
 pub(crate) struct OwnerVerifyCtx<'a> {
     pub owner_card: &'a ContactCard,
@@ -82,7 +82,7 @@ pub(crate) enum BlockClassification {
 }
 
 /// Classify one manifest block against its on-disk file. Pure move of
-/// the pre-Task-4 `repair_vault` loop body: every hard rejection, every
+/// the pre-#390 `repair_vault` loop body: every hard rejection, every
 /// detail string, and the gate order (authenticity → binding → clock
 /// sanity → decrypt → recipient resolution → widening shape →
 /// equal-set-different-bytes) are preserved verbatim. The one thing

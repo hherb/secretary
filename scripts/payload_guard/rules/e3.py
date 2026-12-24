@@ -3,7 +3,7 @@ field must build its value from a sanctioned source — the other half of rule
 E2's carve-out (such a type may carry prose under a `GATED_FIELD_NAMES` name
 instead of denying it by type; this rule gates what that field is actually
 set to). Moved out of the former single-file
-`scripts/check-error-payload-hygiene.py` in #486 (task 4). Read the entry
+`scripts/check-error-payload-hygiene.py` in #486. Read the entry
 point's module docstring first for the WHY and THE BRIDGE RULES.
 
 WHAT THIS RULE IS, PER ROOT (#500) — the two are NOT the same and flattening
@@ -595,7 +595,7 @@ IO_PAYLOAD_FIELD = "<io::Error payload>"
 # the acceptance can be re-enabled with a fresh review if a future DTO needs
 # it; nothing reaches it today, and `WP7` pins the denial.
 #
-# EXACTLY ONE DOT, on purpose (review finding, task 9): the four sites that
+# EXACTLY ONE DOT, on purpose (#486 review finding): the four sites that
 # once justified it were single-hop (`a.uuid_hex`, `w.block_uuid_hex`) — all
 # four moved to `detail::project(...)` in #500 — arm 5's own docstring
 # describes a single hop, and an earlier unbounded-depth version of this
@@ -1218,7 +1218,7 @@ def scan_bridge_construction_sites(
     so two textually IDENTICAL construction sites in one file share a key.
     That is the same characteristic the two shell guards' exact-trimmed-line
     keys have, and it is why the intended remedy for an E3 finding is to
-    rewrite the site through `detail::*` (Tasks 4-7), not to allowlist it.
+    rewrite the site through `detail::*` (as #486 did), not to allowlist it.
     """
     src = strip_comments(raw)
     depth_view = discovery_view(raw)

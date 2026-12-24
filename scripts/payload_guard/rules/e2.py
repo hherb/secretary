@@ -12,7 +12,7 @@ rule module `e1`) and this module's `scan_bridge_plain_declarations`
 (plain-derive `*Error`/`*Warning` declarations with no `#[error(...)]`
 attribute to anchor on) both funnel into `bridge_declaration_findings` here.
 Moved out of the former single-file `scripts/check-error-payload-hygiene.py`
-in #486 (task 4). Read the entry point's module docstring first for the WHY
+in #486. Read the entry point's module docstring first for the WHY
 and THE BRIDGE RULES.
 
 Despite every "bridge" in the names below, this rule runs over THREE crates

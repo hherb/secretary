@@ -377,7 +377,7 @@ fn every_decode_path_enforces_exactly_the_v1_limit() {
 /// `every_decode_path_enforces_exactly_the_v1_limit` tests only shapes
 /// ciborium also charges a level for, so ciborium satisfies that test's card
 /// row with the walk removed. A short bignum is the one shape where the walk
-/// and ciborium DIFFER, so only this test separates them (#698 review, I4).
+/// and ciborium DIFFER, so only this test separates them (#698 review).
 /// Only `IdentityBundle` still relies on ciborium and does NOT refuse these
 /// bodies for depth; that is #677's, not a gap this test hides.
 #[test]

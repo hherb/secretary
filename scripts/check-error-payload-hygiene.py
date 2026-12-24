@@ -288,7 +288,7 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   (`payload_guard/scan.py`'s `run_real_scan` walks them independently) — a
   wrapper-local (or bridge-local) alias/const/enum must not vouch for a
   field in a DIFFERENT root. The wrapper roots take rules E1/E2/E3 and rule
-  E5 (#486 task 11, `payload_guard/rules/e5.py`), which the bridge
+  E5 (#486, `payload_guard/rules/e5.py`), which the bridge
   does NOT take either — every `format!` in a wrapper crate outside its own
   `detail.rs` is a finding, gating the SOURCE (a hand-rolled `format!`)
   rather than the SINK (E3's gated-field initializer), since a wrapper's
@@ -394,7 +394,7 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
       (`VaultError::RepairRejected { detail, .. } => Detail(detail
       .clone())`). That third site is SHIPPED code — `detail.rs`'s
       `#[cfg(test)]` begins at line 448 (both re-measured at #729, from a
-      stale 285 and 387) — and #500's own fix round
+      stale 285 and 387) — and #500's own review
       introduced it, in the commit that REPLACED the `error/vault/mod.rs:
       558` site this paragraph used to name with a `detail::
       repair_rejection(e)` call. The bind moved INTO the sanctioned module;
@@ -577,7 +577,7 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   owns_detail_type` — so setting it `True` on a wrapper root re-opens TWO
   decoy classes, not one.
   The same spelling caveat applies to `&secretary_core::vault::VaultError`,
-  added in the #500 fix round for `detail::repair_rejection`. It grants
+  added in the #500 review for `detail::repair_rejection`. It grants
   nothing new — `&impl GatedDetail` is already in the set and `VaultError` is
   one of the E4-reviewed impls — but naming the concrete type lets that one
   constructor destructure core's `RepairRejected { detail }` inside
@@ -879,7 +879,7 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   a KEM trait impl), and anything local to a `fn` body. `const` discovery
   additionally skips `#[cfg(test)]`-gated items (`cfg_test_spans`, also
   `payload_guard/scopes.py`): six of the
-  134 bare const names the round-3 rule harvested tree-wide came from test
+  134 bare const names the old rule harvested tree-wide came from test
   modules, one of them named `SECRET_FIELD_NAME`. (An earlier draft of this
   comment said 136; that measurement was taken with two of the measuring
   session's own throwaway attack files still in the tree. 134 is the
@@ -1006,7 +1006,7 @@ Filing a new one means adding it here AND there.
         own limits are LIMITS shape (e).
 
 CLOSED IN CODE by #515: #505, #507, #511 (above), plus the six review
-findings that produced this round — the `resolver = "2"` precondition is
+findings of #515's review — the `resolver = "2"` precondition is
 now itself denied when absent, a workspace-inherited `package = "..."`
 rename can no longer smuggle the feature onto a normal edge, every
 `SAFE_PARAM_TYPES` member (not two) carries a decoy withdrawal, the

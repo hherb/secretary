@@ -153,7 +153,7 @@ pub fn create_vault(
     // 32-byte Argon2id `salt`. Both are needed for the manifest's
     // `kdf_params` mirror (§4.2) and the manifest header (§4.1). We
     // do not thread these through `CreatedVault`'s API to
-    // keep that struct's surface stable across PR-B; parsing the
+    // keep that struct's surface stable across #5; parsing the
     // 8-field TOML once is cheap. Any malformed-TOML failure here is
     // a bug in `unlock::create_vault`, not user input — but using the
     // `?` chain through `VaultError::Unlock` keeps the diagnostic
@@ -237,7 +237,7 @@ pub fn create_vault(
     // Step 11: ensure `contacts/` exists, then atomically write all
     // four files. Order does not affect correctness (each write is
     // atomic in isolation), but writing the manifest last mirrors the
-    // PR-B convention: blocks first, manifest second, so a crash mid-
+    // orchestrators' convention: blocks first, manifest second, so a crash mid-
     // sequence leaves a stale manifest pointing at a fresh block —
     // the recovery direction we want.
     let contacts_dir = folder.join(CONTACTS_SUBDIR);

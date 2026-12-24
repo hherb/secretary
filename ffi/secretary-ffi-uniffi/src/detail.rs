@@ -24,7 +24,7 @@
 //! a review surface, not a proof. See the entry point's LIMITS.
 //!
 //! Rule **E5** is what makes this module the only SOURCE of composed
-//! strings — `format!` is confined here (#486 task 11). Rule E3 gates the
+//! strings — `format!` is confined here (#486). Rule E3 gates the
 //! gated-field INITIALIZERS that consume them, and accepts a bare string
 //! literal just as readily, so E3 alone never established confinement; this
 //! paragraph credited it until #496. E3 does own the fail-closed hinge: a

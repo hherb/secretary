@@ -88,7 +88,7 @@ pub(crate) use well_formed::{walk_first_item, WalkFault};
 // it) rather than into a zeroizing wrapper. Unconditional, not test-only:
 // `unlock::bundle::from_canonical_cbor`'s non-string-key and
 // unknown-field early returns are real production call sites (#548
-// fix-round-1 G1). See the function's own doc for the seam this closes.
+// review). See the function's own doc for the seam this closes.
 pub(crate) use secret_tree::wipe_leaked_value;
 
 // `wipe_calls` counts wipe invocations on the thread-local `WIPE_CALLS`

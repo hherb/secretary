@@ -394,7 +394,7 @@ mod tests {
     //
     // Each duplicates an assertion `parse_rejects_wrong_word_count` /
     // `parse_rejects_unknown_word` above already made before this fix
-    // existed (fix-round-1 review finding); they're kept anyway, named
+    // existed (a review finding); they're kept anyway, named
     // explicitly after the two leaking paths, as the tests this fix's own
     // history point to. `parse_rejects_an_unknown_word_by_index_only` below
     // additionally carries over the #358 redaction assertion so it is a

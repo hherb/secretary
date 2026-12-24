@@ -109,7 +109,7 @@ pub fn revoke_block_recipient(
         });
     }
 
-    // Step 3 (author check, part 2 of 2): PR-B single-owner restriction
+    // Step 3 (author check, part 2 of 2): single-owner restriction
     // (mirror share_block's single-owner check). The §6.4 decrypt inside
     // the helper pairs `open.identity` reader secret-keys with
     // `author_fp`; that pairing is sound only when caller == author. See

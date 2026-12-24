@@ -436,8 +436,8 @@ def _check_canonical_item(buf: bytes, pos: int) -> int:
     those five numbered rules but that `cbor2.loads` / `ciborium::Value`
     each enforce IMPLICITLY at parse time by construction of their own
     output types, and which this byte-retaining scanner must therefore
-    check EXPLICITLY, since it never materialises either type (#592
-    findings A/B): a major-3 text string's content must be valid UTF-8
+    check EXPLICITLY, since it never materialises either type
+    (#592): a major-3 text string's content must be valid UTF-8
     (a `str`/`String` cannot hold anything else), and a major-7 item must
     be one of false/true/null, in its one-byte form (measured 2026-09-15:
     ciborium reads `undefined` as `null`, and the two-byte forms `f8 14`..

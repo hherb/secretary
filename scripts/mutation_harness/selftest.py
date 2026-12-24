@@ -25,7 +25,7 @@ hardcoded `| {Outcome.RESTORE_FAILED}`, so deleting a check's INVOCATION — the
 function left intact — printed "18/18 checks passed" and a green coverage line
 having actually run 17.
 
-Deriving the total from the tables is only HALF that fix, which the fix round
+Deriving the total from the tables is only HALF that fix, which PR #652's review
 measured rather than assumed: with the total derived and the invocation LOOP
 deleted, `--self-test` printed "19/19 checks passed", exit 0, having run 14 —
 the same fail-open one level up, because a denominator read off a declaration
@@ -278,8 +278,8 @@ def check_restore_failed_is_observable() -> tuple[bool, str]:
         # backup this control's own gate deleted can never be restored), so
         # its atexit hook would otherwise fire at INTERPRETER shutdown, long
         # after this function has already made its assertion, printing a
-        # `JOURNAL DRAIN FAILED` line after an otherwise-green summary (fix
-        # round 3, the finding that motivated `uninstall_handlers`). In a
+        # `JOURNAL DRAIN FAILED` line after an otherwise-green summary (PR
+        # #652 review, the finding that motivated `uninstall_handlers`). In a
         # `finally` so it runs even if an assertion below fails. This is
         # the ONLY call site in the tree — see `journal.py`'s module
         # docstring for why a real `RestoreFailed` must never take this
@@ -446,7 +446,7 @@ def run_self_test() -> int:
 
     # The census is reported beside the count, not inside it: folding it
     # into `failures` let the numerator go negative when every check AND
-    # the census failed (fix-wave review).
+    # the census failed (PR #652 review).
     total = len(declared)
     print("=" * 60)
     print(f"{total - failures}/{total} checks passed" + ("" if census_ok else "; census FAILED"))

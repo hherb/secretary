@@ -113,7 +113,7 @@ def discover_declarations(
     """
     src = discovery_view(raw)
     segments = module_path_segments(path_label) if path_label else []
-    # ONE exclusion set for ALL THREE registries. Round 4 applied the
+    # ONE exclusion set for ALL THREE registries. An earlier fix applied the
     # `#[cfg(test)]` half to consts only, which left the enum and alias
     # registries able to be vouched for by test-only code: a
     # `#[cfg(test)] mod tests { enum ZzShared { #[error("code {0}")] A(u32) } }`
@@ -206,10 +206,10 @@ def _owning_enum_name(spans: list[tuple[int, int, str]], pos: int) -> str | None
     return None
 
 
-# Needed by `discover_error_struct_declarations` below (#486 task 3: moved
+# Needed by `discover_error_struct_declarations` below (#486: moved
 # here verbatim because it moved). `STRUCT_RE`, defined just below, stays
 # here for the same reason. Only `rules/e1.py`'s `scan_source` imports these
-# two back (#486 task 4) — `_bridge_plain_enum_variant_findings`
+# two back (#486) — `_bridge_plain_enum_variant_findings`
 # (`rules/e2.py`) does not use either; it uses `skip_attributes` /
 # `split_top_level` instead, which moved to `payload_guard.parsing` in the
 # same task (see this module's own docstring for why).
@@ -238,7 +238,7 @@ def discover_error_struct_declarations(raw: str) -> list[tuple[str, int, int]]:
 
     RUNS OVER THE DISCOVERY VIEW (comments AND string contents blanked).
     ONE walk feeds TWO consumers with DIFFERENT keying needs (#480 review
-    round 2, NEW-1), and the two need different things from the view:
+    finding), and the two need different things from the view:
 
     - `scan_bridge_plain_declarations`'s "already swept" struct check wants
       POSITIONS. A bare-name registry there was proven fail-open by two

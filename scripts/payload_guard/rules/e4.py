@@ -4,8 +4,8 @@ guard actually scans. This is the allowlist rule E3's `detail::*`
 constructors rest on: because the trait is `pub(crate)` and its constructors
 take `&impl GatedDetail`, pinning the impls to one file pins the whole set of
 types a detail string can be built from to one review. Moved out of the
-former single-file `scripts/check-error-payload-hygiene.py` in #486
-(task 4). Read the entry point's module docstring first for the WHY and THE
+former single-file `scripts/check-error-payload-hygiene.py` in
+#486. Read the entry point's module docstring first for the WHY and THE
 BRIDGE RULES.
 """
 

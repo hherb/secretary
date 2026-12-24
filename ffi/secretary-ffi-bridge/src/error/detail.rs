@@ -48,7 +48,7 @@ use std::path::Path;
 ///
 /// It is about the ASSIGNMENT, not about reachability of every runtime string.
 /// No constructor below accepts a caller-supplied `String` or `&str` (the one
-/// that did, `from_core_gated`, was replaced in #500's fix round by
+/// that did, `from_core_gated`, was replaced in #500's review by
 /// `repair_rejection`, which takes the whole `VaultError` and destructures
 /// it here) — but `gated` and its siblings take `&impl GatedDetail`, and one
 /// allowlisted impl, `std::io::Error`, is a CARRIER whose `Display` renders
@@ -309,7 +309,7 @@ pub(crate) fn counted(context: &'static str, n: usize) -> Detail {
 ///
 /// # Why the parameter is the whole `VaultError`
 ///
-/// Taking `reason: String` — which is what this was until the fix round for
+/// Taking `reason: String` — which is what this was until the review of
 /// #500 — made the provenance a COMMENT. Rule E3's allowlist keys on exact
 /// text per FILE, and `error/vault/from_core.rs` (`error/vault/mod.rs` until
 /// #729) is precisely the `From<VaultError>` match-arm block where a future

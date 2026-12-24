@@ -15,7 +15,7 @@
 //!
 //! Before this module existed, each of `block.rs` and `record.rs` carried
 //! a private copy of all three helpers. The duplication was defensible
-//! when there were two callers; PR-B's manifest layer would have made it
+//! when there were two callers; #5's manifest layer would have made it
 //! a third copy. Pulling them here keeps the canonical-encoding
 //! discipline centralised and makes any future tightening (e.g.
 //! threading a depth bound into the walker) a one-place change.
@@ -116,7 +116,7 @@
 //! returning `Result<_, CanonicalError>` while `CanonicalError` itself was
 //! not test-API-reachable, making its error type unnameable by the one
 //! caller that could have used it — that reasoning was cited to
-//! `task-2-report.md` until the #560 review, which found the per-task SDD
+//! a per-task report until the #560 review, which found the per-task SDD
 //! reports live under a gitignored `.superpowers/` and are not in the repo,
 //! so the conclusion is inlined rather than pointed at). It is declared
 //! `pub(crate)`, not `pub` — as, since that same review, are

@@ -136,12 +136,12 @@ def check_vector(vector: dict) -> VectorReport:
 
 
 # ---------------------------------------------------------------------------
-# Section 1 entry point (PR-A): block_kat.json structural conformance
+# Section 1 entry point (#3): block_kat.json structural conformance
 # ---------------------------------------------------------------------------
 
 
 def section1_block_kat() -> tuple[bool, list[str]]:
-    """Run the PR-A block_kat.json structural conformance vectors.
+    """Run the #3 block_kat.json structural conformance vectors.
 
     Returns (ok, lines_to_print). Lines are printed regardless of
     pass/fail so a CI log keeps the per-vector breakdown.

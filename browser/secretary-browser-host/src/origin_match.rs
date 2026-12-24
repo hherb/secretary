@@ -126,7 +126,7 @@ pub fn decide(
 /// The per-fill count path uses this so an affordance is never surfaced on a
 /// non-HTTPS page or inside a cross-origin iframe, even while per-credential
 /// origin matching (rule 3 — the bit that makes the *count itself* origin-aware)
-/// is still deferred to D.4.3 task 5. HTTPS is derived from the **parsed**
+/// is still deferred (D.4.3's `per_fill_count` integration). HTTPS is derived from the **parsed**
 /// origins, never from the extension's advisory `https` flag.
 ///
 /// This mirrors the rule-1 / rule-2 logic in [`decide`]; the

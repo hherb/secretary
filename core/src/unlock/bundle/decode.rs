@@ -97,7 +97,7 @@ impl IdentityBundle {
             // that returns without doing so. The non-string-key check below
             // is exactly such a path: `k` failing the shape check says
             // nothing about `v`, which may still be a secret-key-shaped
-            // `Value::Bytes` (#548 fix-round-1 G1).
+            // `Value::Bytes` (#548 review).
             let key = match k {
                 Value::Text(key) => key,
                 mut other_key => {
@@ -108,7 +108,7 @@ impl IdentityBundle {
                     // check that just failed is "is the key a text string",
                     // so the key reaching this arm is by construction some
                     // OTHER `Value` — a `Value::Bytes` among them. Through
-                    // #548 fix-round-1 this arm wiped `v` alone and let `k`
+                    // #548's first fix this arm wiped `v` alone and let `k`
                     // fall to a bare `ciborium::Value` drop, which is the
                     // same residue class the arm exists to close, one field
                     // over.
@@ -188,7 +188,7 @@ impl IdentityBundle {
                     // unrecognised key means `v` is never examined by any
                     // arm above, so it must be wiped explicitly here rather
                     // than falling through to a bare, unwiped `Value` drop
-                    // (#548 fix-round-1 G1) — a forward-compatible v2
+                    // (#548 review) — a forward-compatible v2
                     // bundle carrying a new secret-key field, opened by a
                     // v1 reader, is exactly the non-hypothetical case.
                     crate::cbor::wipe_leaked_value(&mut v);

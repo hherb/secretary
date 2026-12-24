@@ -149,7 +149,7 @@ fn decoder_rejects_missing_vault_uuid() {
 /// suggested as the first candidate) classifies as `ciborium::de::Error::Io`
 /// (`UnexpectedEof`), whose Debug text contains none of the tokens this
 /// test checks for — that input was tried first and confirmed vacuous
-/// (see task-7 report). `0xFF` instead provokes `Error::Semantic(None,
+/// by execution. `0xFF` instead provokes `Error::Semantic(None,
 /// "invalid type: break, expected non-break")`, so the assertion actually
 /// exercises the passthrough this fix removes.
 #[test]

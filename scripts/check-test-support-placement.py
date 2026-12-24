@@ -17,7 +17,7 @@ entry, a `[target.*.dependencies]` entry, or a Cargo feature ALIAS that
 transitively enables it — puts the hatch into the shipped artifact, and
 nothing else in CI would notice.
 
-REWRITE HISTORY (#500 review, round 2)
+REWRITE HISTORY (#500 review: the tomllib rewrite)
 ---------------------------------------
 The original guard was a line-based `awk` matcher over `find | Cargo.toml`.
 An independent reviewer found three Important-severity bypasses, every one
@@ -33,13 +33,13 @@ with exit 0), M7 (run from the repo root, `find .` swept in every sibling
 manifests and failing closed on zero (I3), and scanning an explicit,
 hardcoded root list (M7).
 
-FIX ROUND 3 — two more Important findings, both from the SAME reviewer
+MISSING ROOTS AND FEATURE ALIASES — two more Important findings, same reviewer
 ------------------------------------------------------------------------
-Finding A (I3 was only half closed, and the round-2 rewrite WIDENED it):
+Finding A (I3 was only half closed, and the tomllib rewrite WIDENED it):
 `iter_manifests` silently skipped any root that did not exist, and the
 zero-manifest check only fired when EVERY root came up empty. The old
 single-root script turned a missing root into a hard zero-manifest fail;
-the round-2 rewrite's SEVEN hardcoded roots meant six could vanish (e.g. a
+the tomllib rewrite's SEVEN hardcoded roots meant six could vanish (e.g. a
 directory rename) while the seventh still contributed manifests, so the
 guard read "OK" with most of the workspace silently unscanned:
 
@@ -93,11 +93,11 @@ captured (see `_quiet_scan_rc`), and only replay the capture if the
 sub-check's own assertion fails, so a passing self-test's transcript is
 just the self-test's own PASS/FAIL lines.
 
-FIX ROUND 4 — two more Important findings; both are the closure keying on
-the WRONG THING, at opposite ends of a dependency edge
+DUPLICATE NAMES AND RENAMES — two more Important findings; both are the
+closure keying on the WRONG THING, at opposite ends of a dependency edge
 ------------------------------------------------------------------------
-R1 (a REGRESSION round 3 introduced). Round 2 checked
-`default = [...]` with a per-manifest literal compare. Round 3 routed that
+R1 (a REGRESSION the alias fix introduced). The tomllib rewrite checked
+`default = [...]` with a per-manifest literal compare. The alias fix routed that
 check through the new GLOBAL closure map, which was keyed on
 `[package].name` and merged every same-named manifest's `[features]` table
 with last-writer-wins (`table[fname] = ...`). A second scanned manifest
@@ -111,7 +111,7 @@ ERASED the first one's definition:
     default = ["test-support"]        default = []
     test-support = []
 
-    round 3: OK (2 manifests scanned)   rc=0        <-- hatch ships
+    alias fix: OK (2 manifests scanned)   rc=0      <-- hatch ships
 
 Order-dependent (denies if the shadow sorts first, passes if it sorts
 last), and exploitable in-tree: scan roots are walked in `DEFAULT_ROOTS`
@@ -167,7 +167,7 @@ declaring the same package name. `iter_manifests` now de-duplicates by
 resolved path; the `overlapping-root` self-test sub-check pins it, and
 mutation M17 confirms that sub-check is not vacuous.
 
-LIMITS (round 4 — stated precisely, because the most repeated review
+LIMITS (stated precisely, because the most repeated review
 finding on this branch was documentation claiming more than the code does)
 ------------------------------------------------------------------------
   - Directory symlinks are never FOLLOWED, but since #514 none is skipped
@@ -189,7 +189,7 @@ finding on this branch was documentation claiming more than the code does)
   - `[workspace.dependencies]` is treated as non-dev. Cargo has no
     `[workspace.dev-dependencies]`, so an entry there that ONLY a
     `[dev-dependencies] foo.workspace = true` inherits would be a false
-    positive. Deliberate, fail-closed, unchanged since round 2.
+    positive. Deliberate, fail-closed, unchanged since the tomllib rewrite.
   - Feature values are matched as TEXT. Cargo's `dep:` activation prefix
     carries no feature name and is ignored; a future syntax the guard does
     not know would be read as an ordinary bare name.

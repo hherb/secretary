@@ -687,7 +687,7 @@ fn revoke_block_non_author_rejected() {
 
     // Attempt to revoke alice using author_card = alice_card (wrong author).
     // alice's fingerprint != block.author_fingerprint → NotAuthor (and her
-    // contact_uuid != open.identity.user_uuid would also trip the PR-B
+    // contact_uuid != open.identity.user_uuid would also trip the
     // single-owner check; the fingerprint mismatch fires first). SKs are
     // still the owner's.
     let owner_sk_ed: Ed25519Secret = Sensitive::new(*open.identity.ed25519_sk.expose());

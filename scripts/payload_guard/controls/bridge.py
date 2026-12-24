@@ -5,7 +5,7 @@ the `detail.rs` stand-in rule E3's sanctioned-constructor lookup and rule
 E4's scanned-type registry resolve against for every bridge control.
 
 Moved out of the former single-file `scripts/check-error-payload-hygiene.py`
-in #486 (task 5). Mirrors `payload_guard.controls.core`'s self-contained-
+in #486. Mirrors `payload_guard.controls.core`'s self-contained-
 fixture design. Read the entry point's module docstring first for the WHY.
 """
 
@@ -137,7 +137,7 @@ BRIDGE_POSITIVE_CONTROLS: list[tuple] = [
         "BP9 a same-named sibling struct in a DIFFERENT module must not be "
         "treated as the SAME already-swept declaration — a bare-NAME "
         "'already swept' check is fail-open here — rustc-verified witness "
-        "(#480 review round 2, NEW-1a)",
+        "(#480 review)",
         '''
         mod a {
             #[derive(thiserror::Error)]
@@ -155,7 +155,7 @@ BRIDGE_POSITIVE_CONTROLS: list[tuple] = [
         "BP10 self-authorisation: a fake #[error(...)] struct written "
         "INSIDE a raw-string const's value must not suppress the sweep of "
         "a real, separate struct of the same name elsewhere in the file — "
-        "rustc-verified witness (#480 review round 2, NEW-1b)",
+        "rustc-verified witness (#480 review)",
         '''
         const FAKE: &str = r#"#[error("x")] pub struct LeakError {}"#;
         pub struct LeakError { pub leak: String }
@@ -163,35 +163,35 @@ BRIDGE_POSITIVE_CONTROLS: list[tuple] = [
         {"variant": "LeakError", "field": "leak"},
     ),
     (
-        "BP11 format! initializer on a gated field (brief BP5)",
+        "BP11 format! initializer on a gated field (#480)",
         ''' fn f() -> E { E::V { detail: format!("x: {}", leak()) } } ''',
         {"field": "detail"},
     ),
     (
-        "BP12 method-call initializer (e.to_string()) denies (brief BP6)",
+        "BP12 method-call initializer (e.to_string()) denies (#480)",
         ''' fn f(e: X) -> E { E::V { detail: e.to_string() } } ''',
         {"field": "detail"},
     ),
     (
         "BP13 hex::encode initializer denies — only detail::uuid_hex is "
-        "sanctioned (brief BP7)",
+        "sanctioned (#480)",
         ''' fn f(u: [u8; 16]) -> E { E::V { uuid_hex: hex::encode(u) } } ''',
         {"field": "uuid_hex"},
     ),
     (
         "BP14 unqualified constructor call denies — must be detail::-qualified "
-        "(brief BP8)",
+        "(#480)",
         ''' fn f(e: X) -> E { E::V { detail: gated(&e) } } ''',
         {"field": "detail"},
     ),
     (
         "BP15 String::new() denies — only the bare declaration token String "
-        "passes (brief BP9)",
+        "passes (#480)",
         ''' fn f() -> E { E::V { detail: String::new() } } ''',
         {"field": "detail"},
     ),
     (
-        "BP16 impl GatedDetail outside detail.rs (brief BP10)",
+        "BP16 impl GatedDetail outside detail.rs (#480)",
         ''' impl GatedDetail for SomeType {} ''',
         {"field": "SomeType", "field_type_prefix": E4_OUTSIDE},
     ),
@@ -206,7 +206,7 @@ BRIDGE_POSITIVE_CONTROLS: list[tuple] = [
     ),
     (
         "BP18 identifier passthrough under a DIFFERENT name denies "
-        "(brief BP12)",
+        "(#480)",
         ''' fn f(s: String) -> E { E::V { detail: s } } ''',
         {"field": "detail"},
     ),
@@ -268,7 +268,7 @@ BRIDGE_POSITIVE_CONTROLS: list[tuple] = [
         ''' fn f(e: X) -> E { E::V { detail: detail::gated(&e) + &leak() } } ''',
         {"field": "detail"},
     ),
-    # ---- CRITICAL 1 (#480 task-3 review): the impl-matching regex missed
+    # ---- CRITICAL (#480 review): the impl-matching regex missed
     # every generic impl, every non-path target and every qualified trait
     # path. All five sources below are rustc-compiled and produced ZERO
     # findings before `IMPL_GATED_ANCHOR_RE` replaced `IMPL_GATED_RE`.
@@ -356,7 +356,7 @@ BRIDGE_POSITIVE_CONTROLS: list[tuple] = [
         ''',
         {"field": "detail", "rule": "E3"},
     ),
-    # ---- IMPORTANT 3: a #[cfg(test)]-gated constructor in detail.rs must
+    # ---- IMPORTANT (#480 review): a #[cfg(test)]-gated constructor in detail.rs must
     # not be sanctioned. `SELF_TEST_DETAIL_SRC` declares `test_only_helper`
     # behind `#[cfg(test)]`; a shipped call to it must DENY.
     (
@@ -630,7 +630,7 @@ BRIDGE_POSITIVE_CONTROLS: list[tuple] = [
 BRIDGE_NEGATIVE_CONTROLS: list[tuple] = [
     (
         "BN1 detail: Detail under a gated name passes the declaration scan "
-        "— retargeted from `String` to `Detail` by #500 (task 4), which "
+        "— retargeted from `String` to `Detail` by #500, which "
         "narrowed the bridge's accepted spelling to the newtype alone; "
         "`BN28` already covered the `Detail` acceptance shape, but this "
         "control's OWN claim ('the canonical gated-field declaration "
@@ -678,46 +678,46 @@ BRIDGE_NEGATIVE_CONTROLS: list[tuple] = [
         ''',
     ),
     (
-        "BN5 literal initializer (brief BN4)",
+        "BN5 literal initializer (#480)",
         ''' fn f() -> E { E::V { detail: "fixed" } } ''',
     ),
     (
-        "BN6 literal .into() (brief BN5)",
+        "BN6 literal .into() (#480)",
         ''' fn f() -> E { E::V { detail: "fixed".into() } } ''',
     ),
     (
-        "BN7 literal .to_string() (brief BN6)",
+        "BN7 literal .to_string() (#480)",
         ''' fn f() -> E { E::V { detail: "fixed".to_string() } } ''',
     ),
     (
-        "BN8 sanctioned qualified call (brief BN7)",
+        "BN8 sanctioned qualified call (#480)",
         ''' fn f(e: X) -> E { E::V { detail: detail::gated(&e) } } ''',
     ),
     (
         "BN9 declaration shape `detail: Detail` is not an E3 finding — E2 "
-        "owns declarations (brief BN8; retargeted from `String` to `Detail` "
-        "by #500 task 4, which narrowed the bridge's accepted spelling)",
+        "owns declarations (retargeted from `String` to `Detail` "
+        "by #500, which narrowed the bridge's accepted spelling)",
         ''' pub enum E { #[error("x: {detail}")] V { detail: Detail } } ''',
     ),
     (
-        "BN10 detail: detail passthrough (brief BN9)",
+        "BN10 detail: detail passthrough (#480)",
         ''' fn f(detail: String) -> E { E::V { detail: detail } } ''',
     ),
     (
-        "BN11 module path detail::x( is not an initializer (brief BN10)",
+        "BN11 module path detail::x( is not an initializer (#480)",
         ''' fn f() -> String { detail::uuid_hex(&[0u8; 16]) } ''',
     ),
     (
-        "BN12 record_uuid_hex is NOT a gated name (brief BN11)",
+        "BN12 record_uuid_hex is NOT a gated name (#480)",
         ''' fn f(u: [u8; 16]) -> D { D { record_uuid_hex: hex::encode(u) } } ''',
     ),
     (
-        "BN13 cfg(test) construction is skipped (brief BN12)",
+        "BN13 cfg(test) construction is skipped (#480)",
         ''' #[cfg(test)] mod tests { fn f() -> E { E::V { detail: format!("{}", x()) } } } ''',
     ),
     (
         "BN14 fully-qualified crate::error::detail::gated( passes "
-        "(brief BN13)",
+        "(#480)",
         ''' fn f(e: X) -> E { E::V { detail: crate::error::detail::gated(&e) } } ''',
     ),
     (
@@ -836,9 +836,9 @@ BRIDGE_NEGATIVE_CONTROLS: list[tuple] = [
     ),
     (
         "BN28 #500: a gated field declared `Detail` must be ACCEPTED on the "
-        "bridge and must NOT fire. Before the newtype (#500 task 1) the only "
+        "bridge and must NOT fire. Before the newtype (#500) the only "
         "spelling `is_bridge_field_safe` accepted under a GATED_FIELD_NAMES "
-        "name was the hardcoded literal `String`; task 4 narrowed "
+        "name was the hardcoded literal `String`; #500 then narrowed "
         "`ScanRoot.gated_field_types` for the bridge to `{'Detail'}` alone "
         "now that every bridge declaration has moved off `String` — see "
         "`BP51` for the mirror-image control pinning that `String` now "

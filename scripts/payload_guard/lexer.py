@@ -6,15 +6,15 @@ import re
 # ONE lexical pass. Every view below is derived from it.
 # ---------------------------------------------------------------------------
 #
-# Rounds 1-4 grew a family of hand-rolled scanners, each patched for the shape
-# that had just defeated it. Round 5's review broke four of them at once, and
+# #486's early review fixes grew a family of hand-rolled scanners, each patched
+# for the shape that had just beaten it. A later review broke four at once, and
 # every break was the same bug in a different costume: the scanner did not
 # actually know where Rust literals begin and end.
 #
 #   - `r#"a" const ZZ: usize = 1; "b"#` -- a raw string with an odd number of
 #     internal quotes re-exposed its own contents as code, so an author could
 #     self-authorise a placeholder from inside a message again (the CRITICAL
-#     this branch supposedly closed in round 4).
+#     an earlier #486 review fix supposedly closed).
 #   - `let c = '}';` inside a `fn` popped the function's own brace, promoting
 #     every following declaration in that body to "module scope".
 #   - `fn q() -> char { '"' }` desynced the string scanner across the next
@@ -244,7 +244,7 @@ def discovery_view(raw: str) -> str:
 
     passed silently, in one file, with no collision and no file-ordering
     dependence. So did the raw-string form `r#"a" const ... "b"#`, which
-    survived round 4 because that round blanked strings with a scanner that
+    survived an earlier fix because it blanked strings with a scanner that
     did not know what a raw string was.
 
     Char literal CONTENTS are blanked for the same reason braces matter:

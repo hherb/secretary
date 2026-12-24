@@ -27,7 +27,7 @@ use crate::vault::record::{RecordError, UnknownValue};
 /// `manifest.rs` does not share that shape. Every scalar `take_*` clones
 /// out of the borrowed tree into a genuinely OWNED, plain (non-zeroizing)
 /// return value — `String`, `[u8; N]`, `u8`/`u16`/`u32`/`u64` — one added copy
-/// per call relative to the pre-Task-7b owning version, which moved the
+/// per call relative to the pre-#547 owning version, which moved the
 /// value out instead. The SOURCE is covered from that point on (the
 /// enclosing `SecretValueTree` wipes it on drop); the destination here is
 /// not — no regression, since none of these destinations (`Manifest`,

@@ -197,7 +197,7 @@ probe = { package = "p" }
         parse_spec(text, tmp_path)
 
 
-# --- fix-wave review, I2: the NAME is a whole token, not a substring --------
+# --- PR #652 review: the NAME is a whole token, not a substring -------------
 
 
 @pytest.mark.parametrize(

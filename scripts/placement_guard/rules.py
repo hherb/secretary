@@ -286,14 +286,14 @@ def find_feature_table_violations(
        so a same-named sibling can neither erase the finding (#500 R1) nor
        collect the blame for it. Only load-bearing on
        `secretary-ffi-bridge`'s own manifest, but checked on every manifest
-       for the same fail-closed reason as round 2: a coincidentally-named
+       for the same fail-closed reason as the tomllib rewrite: a coincidentally-named
        feature elsewhere costs a one-line allowlist entry, not a missed
        real bypass.
     2. Any feature list value using `<dep>/<feature>` forwarding syntax
        where `<feature>` is `test-support` itself or reaches it via the
        closure of any package name `<dep>` resolves to — regardless of
        whether the forwarding feature is itself reachable from `default`,
-       matching round 2's original scope (a non-default, explicitly-
+       matching the tomllib rewrite's original scope (a non-default, explicitly-
        requested forward is still a bypass of the "only `[dev-dependencies]`"
        rule).
     """

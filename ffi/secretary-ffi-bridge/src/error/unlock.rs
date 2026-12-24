@@ -213,7 +213,7 @@ mod tests {
     fn display_format_is_stable_for_each_variant() {
         // These strings are anchored in FfiUnlockError's own #[error(...)]
         // attributes (NOT derived from core::UnlockError's Display), and
-        // they must not change — the foreign smoke runners in Tasks 8/10
+        // they must not change — the foreign smoke runners
         // (Python pytest, Swift, Kotlin) will assert against them when
         // checking exception messages.
         assert_eq!(

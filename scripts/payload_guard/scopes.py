@@ -115,7 +115,7 @@ def cfg_test_spans(
 
     A test-only declaration is not part of the shipped crate and must not
     vouch for a name a shipped `#[error("...")]` message captures. Six of the
-    134 bare `const` names the round-3 rule harvested tree-wide came from
+    134 bare `const` names the old rule harvested tree-wide came from
     `#[cfg(test)] mod tests { ... }` blocks — one of them literally named
     `SECRET_FIELD_NAME`.
     """

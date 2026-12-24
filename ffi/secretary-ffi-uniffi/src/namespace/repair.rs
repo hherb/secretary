@@ -86,7 +86,7 @@ fn convert_approvals(
 /// [`VaultError::InvalidArgument`]. `approvals` licenses consent-eligible
 /// recipient-widening residue — see module docs for the per-field
 /// validation; an empty vec is the safe zero-value (fail-closed on any
-/// widening, matching pre-Task-7 behavior). `password` is a zero-copy
+/// widening, matching pre-#374 behavior). `password` is a zero-copy
 /// borrow of the foreign caller's buffer (`[ByRef] bytes`, #307) — the
 /// foreign adapter owns it and its scrub.
 ///

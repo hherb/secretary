@@ -233,11 +233,11 @@ def section_cbor_scanner_units() -> tuple[bool, list[str]]:
         # 0xF8 0x14 = major 7 (simple value), ai=24 (one-byte argument
         # follows), argument byte 0x14 = 20 -- the extended-form, redundant
         # re-encoding of `false` (canonical form is the single byte 0xF4).
-        # Regression pin for Finding B.
+        # Regression pin for #592's major-7 restriction.
         ("non-canonical extended-form false (0xF8 0x14)", bytes([0xF8, 0x14]), None),
         # 0xF7 = major 7, ai=23 = "undefined". An ordinary CBOR item a
         # future writer could emit; Rust's major-7 value space is limited
-        # to false/true/null. Pin for Finding B.
+        # to false/true/null. Pin for the same restriction (#592).
         ("major-7 undefined (0xF7)", bytes([0xF7]), None),
     ]:
         try:
@@ -261,7 +261,7 @@ def section_cbor_scanner_units() -> tuple[bool, list[str]]:
 
     # --- Positive controls for the major-7 restriction above: false/true/
     # --- null must each still be ACCEPTED, so the restriction added for
-    # --- Finding B could not have been over-tightened without this catching it.
+    # --- #592 could not have been over-tightened without this catching it.
     for label, raw in [
         ("false (0xF4)", bytes([0xF4])),
         ("true (0xF5)", bytes([0xF5])),

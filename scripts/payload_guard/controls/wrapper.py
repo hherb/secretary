@@ -133,7 +133,7 @@ WRAPPER_POSITIVE_CONTROLS: list[tuple] = [
         {"rule": "E3", "field": "detail"},
     ),
     (
-        "WP3 review finding (task 9): a depth-2 chain `a.b.uuid_hex` is a "
+        "WP3 #486 review finding: a depth-2 chain `a.b.uuid_hex` is a "
         "claim about an intermediate value (`a.b`) this rule has no way to "
         "vouch for, and must DENY even though its final segment is the "
         "gated name. An earlier, unbounded-depth version of "
