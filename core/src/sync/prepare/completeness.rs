@@ -426,7 +426,8 @@ mod tests {
         });
         // shortcut: a thread mid-way through registering a callsite as the
         // global default goes in can still store `never` after this; that
-        // window is once per process and nanoseconds wide.
+        // window is once per process and nanoseconds wide; if this still
+        // flakes, install the capture before any test thread starts.
         tracing::callsite::rebuild_interest_cache();
         SEEN.set(Some(Vec::new()));
         f();
