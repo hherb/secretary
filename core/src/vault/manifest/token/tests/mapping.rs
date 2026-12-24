@@ -45,8 +45,8 @@ fn map_key_repeats_and_array_value_repeats_are_different_tokens() {
 #[test]
 fn encoder_refusals_are_not_decoder_rejections() {
     for err in [
-        ManifestError::EncodeDuplicateBlockUuid,
-        ManifestError::EncodeDuplicateTrashUuid,
+        ManifestError::EncodeDuplicateBlockUuid { index: 1 },
+        ManifestError::EncodeDuplicateTrashUuid { index: 1 },
         ManifestError::EncodeVectorClockDuplicateDevice { block_index: None },
         ManifestError::EncodeUnsupportedManifestVersion(7),
         ManifestError::EncodeUnsupportedFormatVersion(9),
@@ -269,11 +269,11 @@ fn every_variant_and_its_token() -> Vec<(ManifestError, RuleToken)> {
         ),
         // --- the encoder refusing to emit a body ---------------------
         (
-            ManifestError::EncodeDuplicateBlockUuid,
+            ManifestError::EncodeDuplicateBlockUuid { index: 1 },
             RuleToken::EncoderRefusal,
         ),
         (
-            ManifestError::EncodeDuplicateTrashUuid,
+            ManifestError::EncodeDuplicateTrashUuid { index: 1 },
             RuleToken::EncoderRefusal,
         ),
         (
@@ -394,8 +394,8 @@ fn every_variant_carries_its_token() {
             | ManifestError::VectorClockDuplicateDevice
             | ManifestError::DuplicateBlockUuid
             | ManifestError::DuplicateTrashUuid
-            | ManifestError::EncodeDuplicateBlockUuid
-            | ManifestError::EncodeDuplicateTrashUuid
+            | ManifestError::EncodeDuplicateBlockUuid { .. }
+            | ManifestError::EncodeDuplicateTrashUuid { .. }
             | ManifestError::EncodeVectorClockDuplicateDevice { .. }
             | ManifestError::EncodeUnsupportedManifestVersion(_)
             | ManifestError::EncodeUnsupportedFormatVersion(_)

@@ -136,7 +136,7 @@ pub const CASES: &[Case] = &[
         plant: |v| copy_field(v, Array::Top("blocks"), 1, 2, "block_uuid"),
         verdict: Verdict::Reject {
             decode: |e| matches!(e, ManifestError::DuplicateBlockUuid),
-            encode: |e| matches!(e, ManifestError::EncodeDuplicateBlockUuid),
+            encode: |e| matches!(e, ManifestError::EncodeDuplicateBlockUuid { index: 2 }),
         },
     },
     Case {
@@ -149,7 +149,7 @@ pub const CASES: &[Case] = &[
         plant: |v| copy_field(v, Array::Top("trash"), 0, 1, "block_uuid"),
         verdict: Verdict::Reject {
             decode: |e| matches!(e, ManifestError::DuplicateTrashUuid),
-            encode: |e| matches!(e, ManifestError::EncodeDuplicateTrashUuid),
+            encode: |e| matches!(e, ManifestError::EncodeDuplicateTrashUuid { index: 1 }),
         },
     },
     Case {

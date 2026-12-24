@@ -64,7 +64,7 @@ fn sign_manifest_refuses_a_body_with_a_repeated_block_uuid() {
 
     assert!(matches!(
         sign_manifest(header, &body, &ibk, &nonce, [0xa5; 16], &sk_ed, &sk_pq),
-        Err(ManifestError::EncodeDuplicateBlockUuid)
+        Err(ManifestError::EncodeDuplicateBlockUuid { .. })
     ));
 }
 
