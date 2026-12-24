@@ -9,6 +9,7 @@ mod baseline;
 mod device;
 mod reconcile;
 mod sync_drive;
+mod warn_capture;
 
 pub use assert::{assert_converged, decrypt_state, LogicalRecord};
 pub use baseline::Baseline;
@@ -18,7 +19,10 @@ pub use reconcile::{apply_trash_move, reconcile, SharedFolder};
 /// copies bytes, not re-encrypts) so convergence helpers share one name.
 pub use secretary_test_utils::copy_dir_recursive;
 pub use sync_drive::sync_as_pure_adopter;
-pub use sync_drive::{is_nothing_to_do, prepare_as, sync_as_adopter, sync_as_merger, VetoPolicy};
+pub use sync_drive::{
+    bundle_as, is_nothing_to_do, prepare_as, sync_as_adopter, sync_as_merger, VetoPolicy,
+};
+pub use warn_capture::captured_first_unusable;
 
 use secretary_core::crypto::secret::SecretBytes;
 use secretary_core::vault::{open_vault, Record, Unlocker};
