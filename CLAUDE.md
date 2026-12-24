@@ -3013,11 +3013,13 @@ defeats the `Detail` newtype's E2 credit — the guarantee is per declaration,
 not per root; covers the `GatedDetail` trait twin as one root cause),
 **#517** (`E6` and the derived `SHADOWABLE_PARAM_IDENTS` set carry E4's
 alias/macro blind spots, and unlike `GatedDetail` there is no `Sealed`
-equivalent for a tuple-struct constructor — same root cause as #512),
-**#874** (`payload_guard/discovery.py` is still about twice the 500-line
-convention after #495's split), and **#883** (a local named after a gated
-TYPE but bound by a parameter, closure, `match` / `for` arm or inside a
-pattern still launders on the wrapper roots — the rest of #509).
+equivalent for a tuple-struct constructor — same root cause as #512), and
+**#883** (a local named after a gated TYPE but bound by a parameter,
+closure, `match` / `for` arm or inside a pattern still launders on the
+wrapper roots — the rest of #509). **#874** is closed **in code**:
+`payload_guard/discovery.py` (1012 lines after #495) moved its span
+machinery, alias/const discovery and `Detail` decoy discovery out verbatim
+to `scopes.py`, `alias_const.py` and `decoys.py`.
 **#499** is closed **in code** (see the `E5` bullet above). **#509** is
 closed **in code** for its `let` form: a `let` whose bound name is a gated
 TYPE spelling (`let String = ..`) is now an `E3` finding

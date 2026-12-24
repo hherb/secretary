@@ -141,7 +141,7 @@ from __future__ import annotations
 
 import re
 
-from payload_guard.discovery import _inside, discovery_cfg_test_spans_strict
+from payload_guard.scopes import _inside, discovery_cfg_test_spans_strict
 from payload_guard.lexer import discovery_view, strip_comments
 from payload_guard.types import Finding
 

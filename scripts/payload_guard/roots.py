@@ -53,7 +53,7 @@ class ScanRoot:
     resolution:
 
     * A same-spelled DECLARATION elsewhere in the root is caught —
-      `discover_local_detail_decoys` (`discovery.py`) withdraws `Detail` from
+      `discover_local_detail_decoys` (`decoys.py`) withdraws `Detail` from
       this set on any root where a second `struct`/`enum`/`union`/`type
       Detail` is declared outside the root's own `detail_module_rel`
       (`BP54`/`BP55` pin it, `BN29` pins that the real declaration does not

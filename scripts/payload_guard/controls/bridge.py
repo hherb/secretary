@@ -567,7 +567,7 @@ BRIDGE_POSITIVE_CONTROLS: list[tuple] = [
         "either: it inspects only the ONE sanctioned `detail.rs` file, "
         "because its job is 'is this CONSTRUCTOR call sanctioned', not 'is "
         "this DECLARATION's type spelling trustworthy'. Reuses "
-        "`LOCAL_DETAIL_TYPE_RE` (moved to discovery.py) via "
+        "`LOCAL_DETAIL_TYPE_RE` (now in decoys.py) via "
         "`discover_local_detail_decoys` rather than a second matcher",
         '''
         pub struct Detail(pub String);

@@ -61,7 +61,7 @@ covers the 27 fields that hold the real type. A NEW bridge error type
 declaring its gated field through a renaming import (`use
 std::string::String as Detail;`) compiles, and passes both E2 and this rule
 — verified by execution, and tracked by #512. See
-`payload_guard/discovery.py`'s `discover_local_detail_decoys` residual 5.
+`payload_guard/decoys.py`'s `discover_local_detail_decoys` residual 5.
 """
 
 from __future__ import annotations
@@ -69,16 +69,16 @@ from __future__ import annotations
 import re
 
 from payload_guard.config import GATED_FIELD_NAMES
-from payload_guard.discovery import (
-    LOCAL_DETAIL_TYPE_RE, LOCAL_GATED_DETAIL_TRAIT_RE, _inside,
-    discovery_cfg_test_spans, discovery_cfg_test_spans_strict,
-)
+from payload_guard.decoys import LOCAL_DETAIL_TYPE_RE, LOCAL_GATED_DETAIL_TRAIT_RE
 from payload_guard.lexer import (
     balanced_slice, discovery_view, strip_comments, string_literal_token_ends,
 )
 from payload_guard.parsing import split_top_level
 from payload_guard.rules.e3_type_binding import (
     GATED_TYPE_BINDING_VARIANT, GATED_TYPE_SPELLINGS, gated_type_bindings,
+)
+from payload_guard.scopes import (
+    _inside, discovery_cfg_test_spans, discovery_cfg_test_spans_strict,
 )
 from payload_guard.types import Finding
 
@@ -201,9 +201,9 @@ STR_PARAM_CTOR_EXCEPTIONS: frozenset[str] = frozenset()
 # the structural guarantee as conditional on the name resolving to
 # `secretary_ffi_bridge::Detail`.
 #
-# `LOCAL_DETAIL_TYPE_RE` itself now lives in `discovery.py` (#500 fix round
-# 2, review finding "Important 2"), imported back from there: rule E2's
-# gated-field carve-out (`is_bridge_field_safe`, via
+# `LOCAL_DETAIL_TYPE_RE` itself now lives in `decoys.py` (#500 fix round
+# 2, review finding "Important 2"; in `discovery.py` until #874), imported
+# back from there: rule E2's gated-field carve-out (`is_bridge_field_safe`, via
 # `discover_local_detail_decoys`) needed the identical match — a decoy
 # `Detail` declared OUTSIDE the sanctioned module shadows the spelling for
 # E2 exactly as it withdraws a parameter type for E3 here — and a second,
