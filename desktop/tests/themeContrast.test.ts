@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import themeCss from '../src/theme.css?raw';
 import refreshCss from '../src/visual-refresh.css?raw';
 
-// WCAG AA contrast for text laid over a primary fill (#529). Each stylesheet
-// layer is checked on its own: visual-refresh.css overrides theme.css today,
-// but a failing pair in theme.css is one removed import away from shipping.
+// WCAG AA contrast for text laid over a primary (#529) or danger (#889) fill.
+// Each stylesheet layer is checked on its own: visual-refresh.css overrides
+// theme.css today, but a failing pair in theme.css is one removed import away
+// from shipping.
 
 const AA_NORMAL_TEXT = 4.5;
 // The trailing ` {` matters: theme.css's header comment names the media query

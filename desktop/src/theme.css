@@ -55,9 +55,9 @@
 
   /* Text/foreground laid over a --color-primary fill (e.g. the selected
      record row — see RecordRow.svelte / BlockCard.svelte). Kept separate from
-     --color-on-danger — same value in the light theme, but the two fills are
-     unrelated and reusing the danger token over a primary fill would be a token
-     misuse; the dark theme already gives them different values. */
+     --color-on-danger: the values match today, but the two fills are
+     unrelated, so reusing the danger token over a primary fill would be a
+     token misuse that breaks the day either fill changes. */
   --color-on-primary: #fff;
 
   /* Typography */
