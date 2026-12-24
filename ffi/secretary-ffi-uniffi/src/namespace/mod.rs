@@ -909,6 +909,8 @@ pub fn reauth_window_max_ms() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+    // Shadows the glob's: keeps these opens off the real sync state (#931).
+    use crate::test_state_dir::open_vault_with_password;
 
     // -------------------------------------------------------------------
     // B.4a memory-hygiene regression: invalid-UTF-8 folder_path must

@@ -152,7 +152,7 @@ pub fn move_record(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::namespace::open_vault_with_password;
+    use crate::test_state_dir::open_vault_with_password;
 
     fn open_writable_vault() -> (
         tempfile::TempDir,

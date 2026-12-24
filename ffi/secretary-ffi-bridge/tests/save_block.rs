@@ -6,10 +6,14 @@
 
 use std::fs;
 
+#[allow(dead_code)]
+mod isolated_state;
+
+use isolated_state::open_vault_with_password;
 use secretary_core::crypto::secret::{SecretBytes, SecretString};
 use secretary_ffi_bridge::{
-    open_vault_with_password, read_block, save_block, BlockInput, FfiVaultError, FieldInput,
-    FieldInputValue, OpenVaultManifest, RecordInput, UnlockedIdentity,
+    read_block, save_block, BlockInput, FfiVaultError, FieldInput, FieldInputValue,
+    OpenVaultManifest, RecordInput, UnlockedIdentity,
 };
 use secretary_test_utils::{copy_dir_to_tempdir, core_test_data_dir, golden_vault_001_password};
 
