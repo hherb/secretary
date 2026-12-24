@@ -27,8 +27,11 @@ class UnlockScreenRollbackUiTest {
     private val submitted = mutableListOf<UnlockCredential>()
     private var cancels = 0
 
-    /** Types [password], submits, then plays AppRoot's answer to a rollback refusal. */
-    private fun submitAndRefuse(password: String) {
+    /**
+     * Types [password], submits, then plays AppRoot's answer to a rollback refusal. The confirm is
+     * gated as AppRoot gates it, on [offered] (#937).
+     */
+    private fun submitAndRefuse(password: String, offered: RollbackRefusal? = RollbackRefusal.OfferReset) {
         var showReset by mutableStateOf(false)
         composeRule.setContent {
             UnlockScreen(
@@ -41,6 +44,7 @@ class UnlockScreenRollbackUiTest {
                 onBiometricUnlock = {},
                 showRollbackReset = showReset,
                 onRollbackCancel = { cancels++; showReset = false },
+                onRollbackConfirm = { rollbackResetCredential(offered, it) },
             )
         }
         composeRule.onNodeWithTag("password-field").performTextInput(password)
@@ -63,12 +67,18 @@ class UnlockScreenRollbackUiTest {
         composeRule.onNodeWithTag("rollback-reset-confirm").performClick()
 
         assertEquals(2, submitted.size)
-        val first = submitted[0] as UnlockCredential.Password
-        val reset = submitted[1] as UnlockCredential.Password
-        assertTrue("the first open must not reset", !first.resetSyncState)
-        assertTrue("confirm must ask for the reset", reset.resetSyncState)
+        assertTrue("the first open must not reset", submitted[0] is UnlockCredential.Password)
+        val reset = submitted[1] as UnlockCredential.RollbackReset
         assertArrayEquals("hunter2".toByteArray(Charsets.UTF_8), reset.secret)
         assertEquals(0, cancels)
+    }
+
+    @Test
+    fun confirmIssuesNoResetWhenTheResetIsNoLongerOffered() {
+        submitAndRefuse("hunter2", offered = null)
+        composeRule.onNodeWithTag("rollback-reset-confirm").performClick()
+
+        assertEquals("only the original open, no reset", 1, submitted.size)
     }
 
     @Test

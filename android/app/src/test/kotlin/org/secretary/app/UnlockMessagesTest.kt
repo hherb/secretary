@@ -1,5 +1,6 @@
 package org.secretary.app
 
+import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -109,13 +110,26 @@ class UnlockMessagesTest {
     @Test
     fun aFailedResetIsSurfacedAsAnOrdinaryOpenFailure() {
         // The reset itself never raises RollbackDetected, so its failure gets no second dialog.
-        val reset = UnlockCredential.Password(byteArrayOf(1), resetSyncState = true)
+        val reset = UnlockCredential.RollbackReset(byteArrayOf(1))
         val rollback = rollbackRefusal(VaultBrowseError.WrongPasswordOrCorrupt, reset)
         assertNull(rollback)
         assertEquals(
             "Wrong password, or the vault is damaged.",
             failedOpenToast(rollback, unlockFailureMessage(VaultBrowseError.WrongPasswordOrCorrupt)),
         )
+    }
+
+    @Test
+    fun aResetCredentialIsIssuedOnlyWhileTheResetIsOffered() {
+        // #937: the Android twin of iOS's `state == .rollbackResetPrompt` guard.
+        val issued = rollbackResetCredential(RollbackRefusal.OfferReset, byteArrayOf(5, 6))
+        assertArrayEquals(byteArrayOf(5, 6), issued?.secret)
+
+        for (state in listOf(null, RollbackRefusal.UnlockWithPassword)) {
+            val password = byteArrayOf(7, 8)
+            assertNull(rollbackResetCredential(state, password), "no reset without a refused password open")
+            assertArrayEquals(byteArrayOf(0, 0), password, "a refused confirm zeroizes the password")
+        }
     }
 
     @Test

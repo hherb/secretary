@@ -12,14 +12,19 @@ package org.secretary.browse
 sealed interface UnlockCredential {
     val secret: ByteArray
 
-    /**
-     * The master password. [resetSyncState] true routes the open through
-     * [VaultOpenPort.resetSyncStateAndOpenWithPassword]: set ONLY from the user's confirmation of
-     * the rollback dialog (#746).
-     */
-    class Password(override val secret: ByteArray, val resetSyncState: Boolean = false) : UnlockCredential
+    /** The master password, for an ordinary open. It never resets sync state. */
+    class Password(override val secret: ByteArray) : UnlockCredential
     class Recovery(override val secret: ByteArray) : UnlockCredential
     class DeviceSecret(val deviceUuid: ByteArray, override val secret: ByteArray) : UnlockCredential
+
+    /**
+     * The master password, confirmed by the user for a rollback reset after a password open was
+     * refused with [VaultBrowseError.RollbackDetected] (#746). Routes the open through
+     * [VaultOpenPort.resetSyncStateAndOpenWithPassword]. A separate arm rather than a flag on
+     * [Password], so an ordinary password open cannot ask for the reset (#937); the app issues one only
+     * while its reset dialog is showing.
+     */
+    class RollbackReset(override val secret: ByteArray) : UnlockCredential
 }
 
 /**
@@ -33,12 +38,8 @@ suspend fun openWithCredential(
     vaultFolder: String,
     credential: UnlockCredential,
 ): VaultSession = when (credential) {
-    is UnlockCredential.Password ->
-        if (credential.resetSyncState) {
-            openPort.resetSyncStateAndOpenWithPassword(vaultFolder, credential.secret)
-        } else {
-            openPort.openWithPassword(vaultFolder, credential.secret)
-        }
+    is UnlockCredential.Password -> openPort.openWithPassword(vaultFolder, credential.secret)
     is UnlockCredential.Recovery -> openPort.openWithRecovery(vaultFolder, credential.secret)
     is UnlockCredential.DeviceSecret -> openPort.openWithDeviceSecret(vaultFolder, credential.deviceUuid, credential.secret)
+    is UnlockCredential.RollbackReset -> openPort.resetSyncStateAndOpenWithPassword(vaultFolder, credential.secret)
 }

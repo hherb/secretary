@@ -18,9 +18,9 @@ class UnlockCredentialTest {
     }
 
     @Test
-    fun `a password credential confirmed for reset opens via the reset with the password bytes`() = runTest {
+    fun `a rollback-reset credential opens via the reset with the password bytes`() = runTest {
         val port = FakeVaultOpenPort()
-        openWithCredential(port, "/vault", UnlockCredential.Password(byteArrayOf(1, 2, 3), resetSyncState = true))
+        openWithCredential(port, "/vault", UnlockCredential.RollbackReset(byteArrayOf(1, 2, 3)))
         assertEquals(1, port.resetWithPassword.size)
         assertArrayEquals(byteArrayOf(1, 2, 3), port.resetWithPassword[0])
         assertTrue(port.openedWithPassword.isEmpty(), "a reset must not also run the plain open")
@@ -37,7 +37,7 @@ class UnlockCredentialTest {
     fun `a failed reset propagates its error`() = runTest {
         val port = FakeVaultOpenPort(resetError = VaultBrowseError.WrongPasswordOrCorrupt)
         val thrown = runCatching {
-            openWithCredential(port, "/vault", UnlockCredential.Password(byteArrayOf(9), resetSyncState = true))
+            openWithCredential(port, "/vault", UnlockCredential.RollbackReset(byteArrayOf(9)))
         }.exceptionOrNull()
         assertEquals(VaultBrowseError.WrongPasswordOrCorrupt, thrown)
     }
@@ -69,6 +69,7 @@ class UnlockCredentialTest {
     fun `secret exposes the underlying bytes for both arms`() {
         assertArrayEquals(byteArrayOf(4, 5), UnlockCredential.Password(byteArrayOf(4, 5)).secret)
         assertArrayEquals(byteArrayOf(6), UnlockCredential.Recovery(byteArrayOf(6)).secret)
+        assertArrayEquals(byteArrayOf(7), UnlockCredential.RollbackReset(byteArrayOf(7)).secret)
     }
 
     @Test

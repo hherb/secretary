@@ -174,7 +174,9 @@ internal suspend fun openCloudBrowse(
         // learnedVaultId is populated by onVaultUuidLearned (fired inside openBrowseWithSync before it
         // returns); the isNotEmpty() guard makes "never enrol against an empty vaultId" a LOCAL
         // invariant rather than relying on that call ordering.
-        if (enrollThisDevice && credential is UnlockCredential.Password && learnedVaultId.isNotEmpty()) {
+        // A confirmed rollback reset is a master-password open too, so it enrolls the same way (#937).
+        val isMasterPassword = credential is UnlockCredential.Password || credential is UnlockCredential.RollbackReset
+        if (enrollThisDevice && isMasterPassword && learnedVaultId.isNotEmpty()) {
             try {
                 cloudEnrollThisDevice(
                     coordinator = deviceUnlock.coordinator,

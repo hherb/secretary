@@ -450,6 +450,7 @@ fun AppRoot() {
             unsyncedCreateWarning = r.unsyncedCreateWarning,
             showRollbackReset = r.rollback == RollbackRefusal.OfferReset,
             onRollbackCancel = { route = r.copy(rollback = null) },
+            onRollbackConfirm = { password -> rollbackResetCredential(r.rollback, password) },
         )
         is Route.Browse -> {
             // Monitor + session lifecycle keyed on the SESSION instance only — flipping showSettings
@@ -581,7 +582,8 @@ private suspend fun unlockAndOpen(
             session.sync.syncAtUnlock()
             session.sync.refreshStatus()
         }
-        if (enrollAfter && credential is UnlockCredential.Password) {
+        // A confirmed rollback reset is a master-password open too, so it enrolls the same way (#937).
+        if (enrollAfter && (credential is UnlockCredential.Password || credential is UnlockCredential.RollbackReset)) {
             try {
                 coordinator.enroll(folder.path, vaultId, credential.secret)
             } catch (e: Exception) {
