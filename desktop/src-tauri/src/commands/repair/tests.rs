@@ -219,8 +219,8 @@ fn a_repair_early_exit_releases_the_unlock_slot() {
 }
 
 /// #962: a `lock()` landing while the repair's bridge call runs cancels it,
-/// but the slot stays reserved — a preview or unlock started then is
-/// refused — until the cancelled repair returns. #989: the refusal is
+/// but the slot stays reserved — a preview, unlock or repair started then
+/// is refused — until the cancelled repair returns. #989: the refusal is
 /// `RepairFinishing`, not `AlreadyUnlocked` (the vault is locked).
 #[test]
 fn lock_mid_repair_keeps_the_slot_until_the_repair_returns() {
@@ -243,6 +243,14 @@ fn lock_mid_repair_keeps_the_slot_until_the_repair_returns() {
         let overlap =
             crate::commands::unlock::unlock_with_password_impl(&state, folder, &any_password())
                 .expect_err("overlapping unlock");
+        assert!(
+            matches!(overlap, AppError::RepairFinishing),
+            "got {overlap:?}"
+        );
+        let overlap = repair_vault_core(&state, folder, vec![], |_, _, _| {
+            panic!("a repair must not overlap a cancelled repair")
+        })
+        .expect_err("overlapping repair");
         assert!(
             matches!(overlap, AppError::RepairFinishing),
             "got {overlap:?}"
