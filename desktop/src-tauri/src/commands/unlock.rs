@@ -180,6 +180,19 @@ impl<'a> UnlockReservation<'a> {
         })
     }
 
+    /// [`Self::begin`] for a repair, via [`VaultSession::begin_repair`]: a
+    /// `lock()` that cancels it keeps the slot reserved until this
+    /// reservation finishes or drops (#962).
+    pub(crate) fn begin_repair(
+        state: &'a Mutex<VaultSession>,
+        session: &mut VaultSession,
+    ) -> Result<Self, AppError> {
+        Ok(Self {
+            state,
+            ticket: Some(session.begin_repair()?),
+        })
+    }
+
     /// Hand the ticket to `finish` (`VaultSession::finish_unlock` or
     /// `finish_repair`) under the caller's guard; disarms the
     /// abandon-on-drop.

@@ -12,13 +12,13 @@
 //! front. `preview_repair` needs no device UUID at all (see
 //! `preview_repair_core`).
 //!
-//! The slot is not a lock on the folder: a `lock()` landing mid-attempt
-//! cancels the ticket and frees it at once (the #144 semantics), so a new
-//! attempt can start while the cancelled repair is still finishing on
-//! disk. What keeps two repairs from clobbering each other is core's
-//! `repair_vault`, which re-checks the on-disk manifest before it writes
-//! (`ensure_manifest_unchanged_on_disk`); a preview that overlaps a
-//! cancelled repair can at worst show a stale result.
+//! A `lock()` landing mid-attempt cancels the ticket. For an unlock or a
+//! preview that frees the slot at once (the #144 semantics), but a repair
+//! may still be writing the folder, so a cancelled repair keeps the slot
+//! reserved until its bridge call returns (#962,
+//! [`VaultSession::begin_repair`]): no unlock, repair or preview starts
+//! alongside it. Core's `repair_vault` also re-checks the on-disk manifest
+//! before it writes (`ensure_manifest_unchanged_on_disk`).
 //!
 //! `preview_repair` returns [`crate::dtos::RepairPreviewDto`], letting the
 //! frontend show an informed-consent prompt (recipient names + fingerprints)
@@ -192,8 +192,9 @@ pub fn repair_vault_impl(
 /// Argon2id KDF inside `repair` never runs under the session mutex:
 ///
 /// 1. under the mutex: the #353 approval gate, then
-///    [`VaultSession::begin_unlock`], which reserves the unlock slot, so a
-///    repair overlapping an unlock (or another repair) is refused up front;
+///    [`VaultSession::begin_repair`], which reserves the unlock slot, so a
+///    repair overlapping an unlock (or another repair) is refused up front,
+///    and keeps it reserved past a `lock()` until `repair` returns (#962);
 /// 2. mutex released: path validation, `approvals` decoding (bad hex/length
 ///    folds to `AppError::InvalidArgument` before any bridge call), the
 ///    per-vault device UUID, then `repair`;
@@ -222,7 +223,7 @@ fn repair_vault_core(
                 path: folder_path.to_string(),
             });
         }
-        let reservation = UnlockReservation::begin(state, &mut session)?;
+        let reservation = UnlockReservation::begin_repair(state, &mut session)?;
         (reservation, session.device_data_dir_clone())
     };
     validate_vault_path(&folder, folder_path)?;
@@ -243,8 +244,8 @@ fn repair_vault_core(
     // which only cross-checks manifest body vs header.) The only cost on a
     // tampered toml is a cosmetic spurious device-uuid file. Resolving it
     // outside the mutex is safe: the reserved slot refuses every other
-    // unlock or repair while it is held, and the file write is
-    // `persist_noclobber` for the attempt a mid-flight `lock()` lets in.
+    // unlock or repair while it is held, even past a mid-flight `lock()`
+    // (#962), and the file write is `persist_noclobber` besides.
     let vault_uuid = read_vault_uuid_from_toml(&folder)?;
     let device_uuid = settings::load_or_create_device_uuid_in(&device_data_dir, &vault_uuid)?;
 
@@ -298,9 +299,9 @@ pub fn preview_repair_impl(
 /// the session mutex, which is released before `preview`'s Argon2id KDF
 /// (#852). The preview still holds the unlock slot while it runs, so a
 /// repair cannot start alongside it (the shared mutex used to guarantee
-/// that; see the module doc for the one gap a mid-flight `lock()` opens);
-/// it installs nothing, so the slot is simply abandoned when the
-/// reservation drops.
+/// that). It writes nothing, so a mid-flight `lock()` frees its slot at
+/// once (the module doc covers the repair case), and it installs nothing,
+/// so the slot is simply abandoned when the reservation drops.
 fn preview_repair_core(
     state: &Mutex<VaultSession>,
     folder_path: &str,
