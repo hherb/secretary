@@ -113,14 +113,21 @@ pub fn write_forged_manifest_at(
     aead_nonce: &[u8; AEAD_NONCE_LEN],
     forgery: ManifestForgery,
 ) {
-    write_manifest_impl(
-        folder,
-        filename,
-        new_clock,
-        aead_nonce,
-        |_| {},
-        Some(forgery),
-    );
+    write_forged_manifest_at_with(folder, filename, new_clock, aead_nonce, forgery, |_| {});
+}
+
+/// [`write_forged_manifest_at`], with `edit` applied to the manifest body
+/// as in [`write_manifest_at_with`].
+#[allow(dead_code)]
+pub fn write_forged_manifest_at_with(
+    folder: &Path,
+    filename: &str,
+    new_clock: Vec<VectorClockEntry>,
+    aead_nonce: &[u8; AEAD_NONCE_LEN],
+    forgery: ManifestForgery,
+    edit: impl FnOnce(&mut secretary_core::vault::Manifest),
+) {
+    write_manifest_impl(folder, filename, new_clock, aead_nonce, edit, Some(forgery));
 }
 
 fn write_manifest_impl(
