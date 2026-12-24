@@ -1064,7 +1064,7 @@ mod vault {
     }
 
     // -----------------------------------------------------------------------
-    // PR-C properties I, J, K — CRDT merge invariants on `merge_record`.
+    // #7's properties I, J, K — CRDT merge invariants on `merge_record`.
     //
     // The §11 spec claims commutativity, associativity, and idempotence
     // of the per-record merge. These three properties pin those claims

@@ -2261,7 +2261,7 @@ fn preview_reports_widening_with_names_and_fingerprints() {
 /// `contact_uuid`.
 ///
 /// `scan_verified_contact_cards` now iterates `contacts/` in sorted
-/// filename order (deterministic; #374 fix-wave re-review), so this test
+/// filename order (deterministic; #374's re-review), so this test
 /// no longer relies on filesystem enumeration order. The decoy's filename
 /// (`zzzz-decoy.card`, starting with `'z'`) byte-sorts AFTER C's real
 /// card's filename (`{c_uuid_hex}.card`, starting with a hex digit), so

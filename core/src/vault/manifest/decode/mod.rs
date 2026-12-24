@@ -233,7 +233,7 @@ pub fn decode_manifest(bytes: &[u8]) -> Result<Manifest, ManifestError> {
     // doc has said this correctly all along: "`ciborium`'s `Value`
     // reader normalises these to definite-length **on parse**".
     //
-    // Measured, not argued (#572 review rounds 1-2): splicing a subtree
+    // Measured, not argued (#572's review): splicing a subtree
     // into an otherwise-valid manifest, `BF..FF` (indefinite map),
     // `18 01` (non-shortest int), `7F..FF` (indefinite text), `5F..FF`
     // (indefinite bytes), `9F..FF` (indefinite array) and `B8 01`

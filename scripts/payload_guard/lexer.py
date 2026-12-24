@@ -6,7 +6,7 @@ import re
 # ONE lexical pass. Every view below is derived from it.
 # ---------------------------------------------------------------------------
 #
-# #486's early review fixes grew a family of hand-rolled scanners, each patched
+# #474's early review fixes grew a family of hand-rolled scanners, each patched
 # for the shape that had just beaten it. A later review broke four at once, and
 # every break was the same bug in a different costume: the scanner did not
 # actually know where Rust literals begin and end.
@@ -14,7 +14,7 @@ import re
 #   - `r#"a" const ZZ: usize = 1; "b"#` -- a raw string with an odd number of
 #     internal quotes re-exposed its own contents as code, so an author could
 #     self-authorise a placeholder from inside a message again (the CRITICAL
-#     an earlier #486 review fix supposedly closed).
+#     an earlier #474 review fix supposedly closed).
 #   - `let c = '}';` inside a `fn` popped the function's own brace, promoting
 #     every following declaration in that body to "module scope".
 #   - `fn q() -> char { '"' }` desynced the string scanner across the next
