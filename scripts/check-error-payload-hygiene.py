@@ -936,7 +936,11 @@ Filing a new one means adding it here AND there.
         flags a rename of either macro (`format as` / `format_args as`) in
         every wrapper file, the sanctioned detail.rs included, where a
         `macro_rules!` is now refused too. Controls WP13-WP16, WN5.
-- #501  ffi-py's pytest suite never runs in CI.
+- #501  CLOSED IN CODE by #879: `test.yml` runs ffi-py's pytest suite as
+        the step
+        `pytest ffi/secretary-ffi-py (PyO3 binding through Python)`,
+        and `ci_wiring/rules.py` pins that step as a `REQUIRED_STEPS`
+        row.
 - #502  `desktop/src-tauri` builds its own `AppError { detail: String }`
         outside every scan root.
 - #505  CLOSED IN CODE by #515. `check-test-support-placement.py` now
