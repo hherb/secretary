@@ -166,8 +166,8 @@ tempCodeRunnerFile.py
 # Git rule this depends on: a negation cannot re-include a file whose
 # parent directory is itself excluded. The directory pattern used to be
 # the bare `**/proptest-regressions/`, which excludes the directory node
-# itself, so a plain `!core/proptest-regressions/vault/canonical/
-# value/tests.txt` negation against it did nothing (verified by execution).
+# itself, so a plain negation of the target file against it did nothing
+# (verified by execution, with the pre-#603 path `value.txt`).
 # `**/proptest-regressions/**` below excludes the directory's *contents*
 # instead, leaving the directory node itself un-excluded so git still
 # descends into it — and the negations below re-include the one target
