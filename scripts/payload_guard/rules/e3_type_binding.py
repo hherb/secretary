@@ -34,15 +34,28 @@ struct or generic pattern (`(`, `{`, `<` or `!` after it), so
 `let Detail(inner) = d` stays clean.
 
 LIMITS. Spans are found by bracket counting over the discovery view, not
-by a parser. A closure is recognised by the token before its opening `|`
-(`(`, `,`, `=`, `:`, `;`, `{`, `[`, `=>`, `move`, `return`, `async`), so a
-closure opened after any other token is not read. A `match` arm's start is
-the depth-0 `,`, `;` or opening `{` before it, or a `}` closing a block that
-is not a struct pattern (a struct pattern's `{` follows an identifier that
-starts with an upper-case letter), so an arm after a body ending in a
-struct-literal-like `Upper { .. }` with no comma is read together with that
-body. Macro-generated bindings are invisible, as for every rule here. A
-false positive, if any, is a finding, never a silent pass.
+by a parser, and each limit below is a binding that scans clean:
+
+- A closure is recognised by the token before its opening `|` (`(`, `,`,
+  `=`, `:`, `;`, `{`, `[`, `]`, `&`, `|`, `=>`, `move`, `return`,
+  `async`), so a closure opened after any other token is not read.
+- A `match` arm's start is the depth-0 `,`, `;` or opening `{` before it,
+  or a `}` closing a block that is not a struct pattern. A `}` right before
+  the `=>` always belongs to the arm; any other `}` counts as a struct
+  pattern only after an upper-case name or a turbofish (`S::<u8> {`). So a
+  LOWER-CASE struct pattern (legal under `non_camel_case_types`) that is not
+  the arm's last token ends the span early, and the names in it and before
+  it are not read: `s { a: String } | t { .. } =>`, or
+  `s { a: String } if c =>`.
+- A `for` whose item header holds an `impl` (after the last `;`, `{` or `}`)
+  is read as `impl Trait for Type` and skipped. A loop `for` that followed
+  an `impl` in the same statement would be skipped too; Rust has no such
+  statement. An impl header the skip misses (a `;` inside its generics,
+  `impl Tr<[u8; 4]> for B`) finds no depth-0 `in` before its enclosing
+  block (or the file) ends, so it yields no span (`WN10`).
+- Macro-generated bindings are invisible, as for every rule here.
+
+A misread in the other direction is a finding, never a silent pass.
 """
 
 from __future__ import annotations
@@ -149,11 +162,20 @@ def _let_spans(view: str) -> list[tuple[int, int]]:
     return spans
 
 
+def _is_impl_header_for(view: str, at: int) -> bool:
+    """Whether the `for` at `at` is `impl Trait for Type`'s: an `impl` in the
+    same item header, i.e. after the last `;`, `{` or `}` before it."""
+    header_start = max(view.rfind(c, 0, at) for c in ";{}") + 1
+    return re.search(r"\bimpl\b", view[header_start:at]) is not None
+
+
 def _for_spans(view: str) -> list[tuple[int, int]]:
-    """`for <pattern> in`. `impl Trait for Type {` reaches a depth-0 `{`
-    before any `in` and is skipped; `for<'a>` never matches."""
+    """`for <pattern> in`. An `impl Trait for Type` header is skipped, and
+    `for<'a>` never matches."""
     spans = []
     for m in _FOR_RE.finditer(view):
+        if _is_impl_header_for(view, m.start()):
+            continue
         depth, i = 0, m.end()
         while i < len(view):
             c = view[i]
@@ -161,7 +183,9 @@ def _for_spans(view: str) -> list[tuple[int, int]]:
                 depth += 1
             elif c in _CLOSERS:
                 depth -= 1
-            elif depth == 0 and c in "{;":
+                if depth < 0:
+                    break
+            elif depth == 0 and c == ";":
                 break
             elif depth == 0 and _IN_RE.match(view, i) and not (view[i - 1].isalnum() or view[i - 1] == "_"):
                 spans.append((m.end(), i))
@@ -201,7 +225,9 @@ def _opens_closure(view: str, i: int) -> bool:
         k -= 1
     if k < 0:
         return False
-    if view[k] in "(,=:;{[" or view[k - 1 : k + 1] == "=>":
+    # `&` is `&|x| ..`; `|` is a curried closure, `|a| |b| ..`; `]` ends an
+    # attribute on the closure, `#[allow(..)] |x| ..`.
+    if view[k] in "(,=:;{[]&|" or view[k - 1 : k + 1] == "=>":
         return True
     word = re.search(r"(\w+)$", view[: k + 1])
     return bool(word) and word.group(1) in _CLOSURE_KEYWORDS
@@ -247,20 +273,31 @@ def _matching_open_brace(view: str, close: int) -> int:
 
 def _opens_struct_pattern(view: str, brace: int) -> bool:
     """Whether the `{` at `brace` opens a struct pattern (`Type { .. }`)
-    rather than a block (`=> {`, `else {`, `if cond {`, `match x {`)."""
-    word = re.search(r"(\w+)\s*$", view[:brace])
-    return bool(word) and word.group(1)[0].isupper()
+    rather than a block (`=> {`, `else {`, `if cond {`, `match x {`): an
+    upper-case type name or a turbofish (`S::<u8> {`) before it."""
+    head = view[:brace]
+    word = re.search(r"(\w+)\s*$", head)
+    if word and word.group(1)[0].isupper():
+        return True
+    return re.search(r"::<[^{}=]*>\s*$", head) is not None
 
 
 def _match_arm_spans(view: str) -> list[tuple[int, int]]:
     spans = []
     for m in re.finditer(r"=>", view):
         depth, k = 0, m.start() - 1
+        while k >= 0 and view[k].isspace():
+            k -= 1
+        # A `}` right before `=>` closes THIS arm's struct pattern or guard
+        # block: an arm pattern is never empty, so it cannot end a prior arm.
+        last_token = k
         while k >= 0:
             c = view[k]
             if c == "}":
                 brace = _matching_open_brace(view, k)
-                if brace < 0 or (depth == 0 and not _opens_struct_pattern(view, brace)):
+                if brace < 0 or (
+                    depth == 0 and k != last_token and not _opens_struct_pattern(view, brace)
+                ):
                     break
                 k = brace - 1
                 continue

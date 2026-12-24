@@ -35,6 +35,11 @@ numbering are out of step.
 
 from __future__ import annotations
 
+from payload_guard.controls.wrapper_bindings import (
+    BINDING_NEGATIVE_CONTROLS,
+    BINDING_POSITIVE_CONTROLS,
+)
+
 # A wrapper `detail.rs` stand-in that declares the #500 projection constructor.
 # `project`'s only parameter is a `Detail`, which sits in rule E3's
 # `SAFE_PARAM_TYPES` — so unlike `passthrough(&str)` (BP49) the constructor
@@ -333,73 +338,8 @@ WRAPPER_POSITIVE_CONTROLS: list[tuple] = [
             } ''',
         {"rule": "E3", "field": "String"},
     ),
-    # WP19-WP26 (#883): WP17's shadow introduced other than by a plain `let`.
-    # Each scanned with ZERO findings before the binding check read pattern
-    # spans rather than the one token after `let`.
-    (
-        "WP19 #883: a FUNCTION PARAMETER named after the gated type",
-        ''' #[allow(non_snake_case)]
-            fn f(String: String) -> E { E::V { detail: String } } ''',
-        {"rule": "E3", "field": "String"},
-    ),
-    (
-        "WP20 #883: the parameter after a comma, with `mut` and the raw "
-        "spelling `r#String`",
-        ''' #[allow(non_snake_case)]
-            fn f(a: u8, mut r#String: String) -> E { E::V { detail: String } } ''',
-        {"rule": "E3", "field": "String"},
-    ),
-    (
-        "WP21 #883: a CLOSURE parameter named after the gated type",
-        ''' fn f() -> impl Fn(String) -> E {
-                #[allow(non_snake_case)]
-                move |String| E::V { detail: String }
-            } ''',
-        {"rule": "E3", "field": "String"},
-    ),
-    (
-        "WP22 #883: a `match` ARM binding named after the gated type",
-        ''' fn f(x: String) -> E {
-                #[allow(non_snake_case)]
-                match x { String => E::V { detail: String } }
-            } ''',
-        {"rule": "E3", "field": "String"},
-    ),
-    (
-        "WP23 #883: a `for` binding named after the gated type",
-        ''' fn f(v: Vec<String>) {
-                #[allow(non_snake_case)]
-                for String in v { sink(E::V { detail: String }); }
-            } ''',
-        {"rule": "E3", "field": "String"},
-    ),
-    (
-        "WP24 #883: the name in PARENTHESES after `let`",
-        ''' fn f() -> E {
-                #[allow(non_snake_case)]
-                let (String) = leak_a_runtime_string();
-                E::V { detail: String }
-            } ''',
-        {"rule": "E3", "field": "String"},
-    ),
-    (
-        "WP25 #883: the name as a TUPLE element of a `let` pattern",
-        ''' fn f() -> E {
-                #[allow(non_snake_case)]
-                let (a, String) = (1u8, leak_a_runtime_string());
-                E::V { detail: String }
-            } ''',
-        {"rule": "E3", "field": "String"},
-    ),
-    (
-        "WP26 #883: the name inside an `if let` constructor pattern",
-        ''' fn f(o: Option<String>) -> E {
-                #[allow(non_snake_case)]
-                if let Some(String) = o { return E::V { detail: String }; }
-                E::V { detail: "none" }
-            } ''',
-        {"rule": "E3", "field": "String"},
-    ),
+    # WP19-WP31 (#883): the same shadow bound other than by a plain `let`.
+    *BINDING_POSITIVE_CONTROLS,
 ]
 
 WRAPPER_NEGATIVE_CONTROLS: list[tuple] = [
@@ -462,23 +402,6 @@ WRAPPER_NEGATIVE_CONTROLS: list[tuple] = [
                 s.len() + t.len() + inner.len()
             } ''',
     ),
-    (
-        "WN8 #883: WN7 for the pattern spans. `String` as a parameter's or "
-        "closure parameter's TYPE, inside generics, tuple types, `Fn` "
-        "bounds, tuple-struct fields, `impl .. for String`, a path in a "
-        "pattern or an arm body, and next to a bitwise `|`, is a type or a "
-        "path, never a binding",
-        ''' struct T(String);
-            enum K { V(String, u8) }
-            impl From<u8> for String { fn from(n: u8) -> Self { n.to_string() } }
-            fn g<F: Fn(String) -> String>(f: F, m: HashMap<String, String>, t: (String, u8)) -> (u8, String) {
-                let c = |s: String, n: u8| s.len() as u8 | n;
-                let d = || String::new();
-                let v: Vec<String> = Vec::new();
-                for (i, s) in v.iter().enumerate() { drop((i, s)); }
-                let (a, b): (String, u8) = t;
-                if let Some(x) = Some(String::new()) { drop(x); }
-                match m.get(&a) { Some(s) => (b, s.clone()), None if b | 1 > 0 => (0, String::new()), _ => (1, String::from("x")) }
-            } ''',
-    ),
+    # WN8-WN9 (#883): the type positions the pattern spans must not read.
+    *BINDING_NEGATIVE_CONTROLS,
 ]
