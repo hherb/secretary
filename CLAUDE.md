@@ -1971,11 +1971,11 @@ non-conformant with `docs/`. Four things about the fix:
   `first_repeat_index`, which returns the CALLER-ORDER position of the
   repeating entry so `EncodeDuplicateBlockUuid` / `EncodeDuplicateTrashUuid`
   can carry it as `index` (an ordinal, never the uuid, #474); a sort cannot
-  report that position, so the scan uses an ordered seen-set instead. The Python twin is
-  `conformance_lib/codec/array_uniqueness.py`'s `first_repeated_value`,
-  shared by `_check_sorted_and_distinct` and the new
-  `check_no_repeated_array_values`. Seven hand-copies of one sentence from a
-  frozen spec is how two directions drift, which is what #600 *was*.
+  report that position, so the scan uses an ordered seen-set instead. The
+  Python twin is `conformance_lib/codec/array_uniqueness.py`'s
+  `first_repeated_value`, shared by `_check_sorted_and_distinct` and the
+  new `check_no_repeated_array_values`. Seven hand-copies of one sentence
+  from a frozen spec is how two directions drift, which is what #600 *was*.
 - **Three NEW `ManifestError` variants**, not a reuse of the decoder's:
   `EncodeDuplicateBlockUuid` / `EncodeDuplicateTrashUuid` /
   `EncodeVectorClockDuplicateDevice`. Same ruling #586 took one slice earlier
