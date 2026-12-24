@@ -70,7 +70,8 @@ internal fun syncRefusalMessage(error: Throwable): String? = when (error) {
 
 /** How the Unlock screen answers an open refused as a rollback (#746). */
 internal enum class RollbackRefusal {
-    /** A master-password open: show the reset dialog, which reuses the entered password. */
+    /** A master-password open: show the reset dialog, which reuses the entered password. The only
+     *  state [rollbackResetCredential] issues a reset from. */
     OfferReset,
 
     /** A recovery or biometric open: the reset takes the master password, so ask for it. Never
@@ -84,6 +85,19 @@ internal fun rollbackRefusal(error: Throwable, credential: UnlockCredential): Ro
     credential is UnlockCredential.Password -> RollbackRefusal.OfferReset
     else -> RollbackRefusal.UnlockWithPassword
 }
+
+/**
+ * The reset credential for the dialog's confirm, or null when the current route state [rollback] is
+ * not offering the reset (#937; iOS's `confirmRollbackReset` guards on the prompt the same way). On
+ * null, [password] is zeroized here, since no open will take ownership of it.
+ */
+internal fun rollbackResetCredential(rollback: RollbackRefusal?, password: ByteArray): UnlockCredential.RollbackReset? =
+    if (rollback == RollbackRefusal.OfferReset) {
+        UnlockCredential.RollbackReset(password)
+    } else {
+        password.fill(0)
+        null
+    }
 
 /**
  * The toast for a failed open, or null when the reset dialog answers it instead. [fallback] is the

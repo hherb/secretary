@@ -60,9 +60,10 @@ private enum class UnlockMode { Password, Recovery }
  * @param unsyncedCreateWarning When true, shows a persistent "created but not yet synced" banner
  *   above the title (#329).
  * @param showRollbackReset When true (and no open is in flight), shows the rollback reset dialog
- *   (#746). Confirm resubmits the password still in the field through [onUnlock] as a
- *   [UnlockCredential.Password] with `resetSyncState = true`; cancel calls [onRollbackCancel] and
- *   resets nothing.
+ *   (#746). Confirm hands the UTF-8 bytes of the password still in the field to
+ *   [onRollbackConfirm], which returns the reset credential only while the caller's state still
+ *   offers the reset (#937, via [rollbackResetCredential]); a non-null credential goes to
+ *   [onUnlock]. The default refuses. Cancel calls [onRollbackCancel] and resets nothing.
  */
 @Composable
 fun UnlockScreen(
@@ -76,6 +77,7 @@ fun UnlockScreen(
     unsyncedCreateWarning: Boolean = false,
     showRollbackReset: Boolean = false,
     onRollbackCancel: () -> Unit = {},
+    onRollbackConfirm: (ByteArray) -> UnlockCredential.RollbackReset? = { rollbackResetCredential(null, it) },
 ) {
     var mode by remember { mutableStateOf(UnlockMode.Password) }
     var password by remember { mutableStateOf("") }
@@ -194,9 +196,7 @@ fun UnlockScreen(
             text = { Text(ROLLBACK_DIALOG_BODY) },
             confirmButton = {
                 TextButton(
-                    onClick = {
-                        onUnlock(UnlockCredential.Password(password.toByteArray(Charsets.UTF_8), resetSyncState = true))
-                    },
+                    onClick = { onRollbackConfirm(password.toByteArray(Charsets.UTF_8))?.let(onUnlock) },
                     modifier = Modifier.testTag("rollback-reset-confirm"),
                 ) { Text(ROLLBACK_DIALOG_CONFIRM) }
             },
