@@ -1,5 +1,6 @@
 use super::*;
 use crate::path_auth::{canonicalize_for_auth, MatchMode, PathPurpose};
+use secretary_ffi_bridge::{FfiVaultError, OpenVaultOutput};
 use tempfile::tempdir;
 
 #[test]
