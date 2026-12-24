@@ -1,5 +1,5 @@
 //! Pure idle tracker for the auto-lock timer. The actual timer thread and
-//! the lock action live in `session.rs` / `main.rs`; this module is pure
+//! the lock action live in `session/` / `main.rs`; this module is pure
 //! data + truth-table functions, unit-testable without spinning up Tauri
 //! or threads.
 //!
