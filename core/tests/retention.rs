@@ -9,15 +9,11 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use rand_chacha::{rand_core::SeedableRng, ChaCha20Rng};
-use rand_core::RngCore;
 
 use secretary_core::crypto::secret::SecretBytes;
-use secretary_core::crypto::sig::{MlDsa65Secret, ED25519_SIG_LEN, ML_DSA_65_SIG_LEN};
-use secretary_core::identity::card::{ContactCard, CARD_VERSION_V1};
-use secretary_core::unlock::create_vault_unchecked;
 use secretary_core::vault::{
-    auto_purge_expired, empty_trash, expired_trash_entries, open_vault, save_block, trash_block,
-    BlockEntry, BlockPlaintext, KdfParamsRef, Manifest, OpenVault, TrashEntry, Unlocker,
+    auto_purge_expired, empty_trash, expired_trash_entries, format_uuid_hyphenated, open_vault,
+    save_block, trash_block, BlockEntry, KdfParamsRef, Manifest, OpenVault, TrashEntry, Unlocker,
 };
 use secretary_core::version::{FORMAT_VERSION, SUITE_ID};
 
@@ -27,62 +23,9 @@ use secretary_core::version::{FORMAT_VERSION, SUITE_ID};
 // ---------------------------------------------------------------------------
 
 mod fast_vault;
-use fast_vault::{fast_kdf, make_fast_vault_seeded_password as make_fast_vault};
-
-fn format_uuid_hyphenated(uuid: &[u8; 16]) -> String {
-    let mut s = String::with_capacity(36);
-    const HEX: &[u8; 16] = b"0123456789abcdef";
-    for (i, b) in uuid.iter().enumerate() {
-        if matches!(i, 4 | 6 | 8 | 10) {
-            s.push('-');
-        }
-        s.push(HEX[(b >> 4) as usize] as char);
-        s.push(HEX[(b & 0x0f) as usize] as char);
-    }
-    s
-}
-
-fn make_simple_plaintext(block_uuid: [u8; 16], block_name: &str) -> BlockPlaintext {
-    BlockPlaintext {
-        block_version: 1,
-        block_uuid,
-        block_name: block_name.to_string(),
-        schema_version: 1,
-        records: Vec::new(),
-        unknown: BTreeMap::new(),
-    }
-}
-
-/// Mint a fully independent, self-signed `ContactCard` for use as an
-/// *additional* `save_block` recipient (never opens or writes a vault of
-/// its own — only the card is needed). Duplicated from `core/tests/purge.rs`
-/// (no shared test-helper crate exists yet). A distinct RNG seed from the
-/// owner's keeps the two identities' keys independent
-/// (`feedback_test_crypto_random_not_hardcoded`).
-fn mint_external_card(seed: u8, display_name: &str) -> ContactCard {
-    let mut rng = ChaCha20Rng::from_seed([seed; 32]);
-    let mut pw_bytes = [0u8; 16];
-    rng.fill_bytes(&mut pw_bytes);
-    let pw = SecretBytes::new(pw_bytes.to_vec());
-    let created_at_ms = 1_714_060_800_000u64;
-    let created =
-        create_vault_unchecked(&pw, display_name, created_at_ms, fast_kdf(), &mut rng).unwrap();
-    let pq_sk = MlDsa65Secret::from_bytes(created.identity.ml_dsa_65_sk.expose()).unwrap();
-    let mut card = ContactCard {
-        card_version: CARD_VERSION_V1,
-        contact_uuid: created.identity.user_uuid,
-        display_name: created.identity.display_name.clone(),
-        x25519_pk: created.identity.x25519_pk,
-        ml_kem_768_pk: created.identity.ml_kem_768_pk.clone(),
-        ed25519_pk: created.identity.ed25519_pk,
-        ml_dsa_65_pk: created.identity.ml_dsa_65_pk.clone(),
-        created_at_ms: created.identity.created_at_ms,
-        self_sig_ed: [0u8; ED25519_SIG_LEN],
-        self_sig_pq: vec![0u8; ML_DSA_65_SIG_LEN],
-    };
-    card.sign(&created.identity.ed25519_sk, &pq_sk).unwrap();
-    card
-}
+use fast_vault::{
+    make_fast_vault_seeded_password as make_fast_vault, make_simple_plaintext, mint_external_card,
+};
 
 /// Build a fresh vault, unlock it, and stage two owner-only trashed
 /// blocks: `old_uuid` trashed at `old_tombstoned_ms`, `new_uuid` trashed at
