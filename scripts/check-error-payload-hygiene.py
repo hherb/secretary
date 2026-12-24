@@ -621,7 +621,7 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   `cargo build --release --workspace` in CI catches a PRODUCTION CALL to a
   hatch that should not exist. Neither is the compiler refusing to express
   the thing. WHICH GATES ARE BLIND, measured on this workspace rather than
-  assumed (#500 Task 3 Step 6b; `detail.rs`'s `for_test` docstring records
+  assumed (#500; `detail.rs`'s `for_test` docstring records
   the run, design §5.1 the table): with a production call to the hatch
   planted in the bridge, `cargo test --release --workspace` reported **0**
   errors and `cargo clippy --release --workspace --tests` **0** — those two
@@ -907,8 +907,8 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   sound as the type evolves; see
   `docs/superpowers/specs/2026-08-05-474-error-payload-hygiene-design.md` §4.
 
-OPEN ISSUES AGAINST THIS GUARD (#500 Task 8)
-----------------------------------------------
+OPEN ISSUES AGAINST THIS GUARD (#500)
+-------------------------------------
 Every gap above that has a tracker number, in one place, so a reader of THIS
 file — the one CLAUDE.md calls authoritative — does not have to reconstruct
 the register from prose. CLAUDE.md's guard section carries the same list;

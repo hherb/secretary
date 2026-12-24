@@ -1,6 +1,6 @@
 //! Integration tests for the C.1.1b merge layer.
 //!
-//! Tasks 8, 9, 12, 13, 14 each grow this file. Task 8 covers the
+//! Veto and crash cases live in sibling `sync_merge_*.rs` files. The first test covers the
 //! happy-path empty-divergence case: two concurrent manifests that
 //! reference the SAME block contents, so `bundle.diverging_blocks` is
 //! empty and `prepare_merge` should produce a `DraftMerge` with no
@@ -31,8 +31,8 @@ use fixtures::extract_vault_uuid;
 /// and a `post_merge_clock` that includes both the canonical and the
 /// sibling manifest's vector-clock entries.
 ///
-/// Tasks 9 + 13 cover the non-empty `diverging_blocks` paths and the
-/// veto-detection paths respectively; this test only asserts the
+/// The canonical-rewrite test below and `sync_merge_vetoes.rs` cover the
+/// rewrite and veto-detection paths respectively; this test only asserts the
 /// orchestrator wires up correctly end-to-end.
 #[test]
 fn prepare_merge_on_two_concurrent_manifests_returns_draft_with_no_vetoes() {
@@ -117,7 +117,7 @@ fn prepare_merge_on_two_concurrent_manifests_returns_draft_with_no_vetoes() {
     );
 }
 
-/// Task 9: exercise the canonical-block-rewrite path end-to-end. Uses
+/// Exercise the canonical-block-rewrite path end-to-end. Uses
 /// [`sync_helpers::rewrite_block_with_records_and_update_manifest`] to
 /// install a single new record into a canonical block (re-signing the
 /// manifest so `verify_block_fingerprints` agrees), then writes a
@@ -125,7 +125,7 @@ fn prepare_merge_on_two_concurrent_manifests_returns_draft_with_no_vetoes() {
 /// manifests reference the same (rewritten) block file with the same
 /// per-block `vector_clock_summary`, so `bundle.diverging_blocks` is
 /// empty and the iterative merge loop runs zero times — same smoke
-/// level as Task 8, but with a non-trivial canonical fixture that
+/// level as the empty-divergence test above, but with a non-trivial canonical fixture that
 /// proves:
 ///
 /// 1. The new helper produces an on-disk vault that opens cleanly
@@ -137,9 +137,9 @@ fn prepare_merge_on_two_concurrent_manifests_returns_draft_with_no_vetoes() {
 ///    `vetoes`, and `post_merge_clock` still folds the canonical and
 ///    sibling manifest-level clocks together.
 ///
-/// Task 13 will extend this fixture to force `diverging_blocks` to be
+/// `sync_merge_vetoes.rs` forces `diverging_blocks` to be
 /// non-empty (per-block clock divergence between canonical and
-/// sibling) and exercise `prepare_merge`'s iterative fold path with
+/// sibling) and exercises `prepare_merge`'s iterative fold path with
 /// real divergent records.
 #[test]
 fn prepare_merge_after_canonical_block_rewrite_with_no_per_block_divergence_returns_empty_draft() {
@@ -249,7 +249,7 @@ fn prepare_merge_after_canonical_block_rewrite_with_no_per_block_divergence_retu
     // top-level clocks are concurrent.
     assert!(
         bundle.diverging_blocks.is_empty(),
-        "Task 9 fixture does not force per-block divergence; that arrives in Task 13",
+        "this fixture does not force per-block divergence; sync_merge_vetoes.rs does",
     );
     assert!(
         plan.diverging_blocks.is_empty(),
@@ -280,7 +280,7 @@ fn prepare_merge_after_canonical_block_rewrite_with_no_per_block_divergence_retu
     );
 }
 
-/// Task 11: three-step happy path. Two concurrent manifests with no
+/// Three-step happy path. Two concurrent manifests with no
 /// per-block divergence → `bundle.diverging_blocks` is empty,
 /// `DraftMerge.vetoes` is empty, and `commit_with_decisions` writes
 /// only a new manifest (no block rewrites). The post-commit
@@ -343,7 +343,7 @@ fn commit_with_decisions_empty_vetoes_writes_merged_state() {
     );
     assert!(
         draft.plan.diverging_blocks.is_empty(),
-        "Task 11 fixture has no per-block divergence",
+        "this fixture has no per-block divergence",
     );
 
     let new_state = commit_with_decisions(&folder, &identity, draft, Vec::new(), 1_000_000)

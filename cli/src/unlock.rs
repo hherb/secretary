@@ -52,11 +52,11 @@ pub enum UnlockReadError {
 }
 
 /// Strategy for sourcing the unlock password. Carried by the CLI's
-/// top-level dispatch into [`crate::pipeline::run_one`] (Task 5), which selects
+/// top-level dispatch into [`crate::pipeline::run_one`], which selects
 /// between the TTY prompt and a `Read`-backed stream based on
 /// `--password-stdin`.
 ///
-/// Generic over `R: Read` so unit tests (and Task 5's
+/// Generic over `R: Read` so unit tests (and the
 /// pipeline-orchestration tests) can drive the `Stream` arm from a
 /// `Cursor<Vec<u8>>` without touching stdin or a TTY.
 pub enum PasswordSource<'a, R: Read> {

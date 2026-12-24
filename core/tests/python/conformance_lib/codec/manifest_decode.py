@@ -119,14 +119,14 @@ def py_decode_manifest(data: bytes) -> dict:
       this function's first statement), and
       their raw bytes are RETAINED so they can be re-emitted verbatim
       (rules 1 and 5 are unenforced there -- §4.2's table applies at every
-      nesting level, not only the top one; #585 fix round 1, Finding 1).
+      nesting level, not only the top one; #585).
       `vector_clock` and
       every `vector_clock_summary` are NOT given this treatment: a
       `VectorClockEntry` has no unknown bag at all and rejects an unknown
       key outright (`manifest/decode/entries.rs::parse_vector_clock_entry`),
       so plain `cbor2` handling is correct for them.
-    - All nine known top-level keys are present (#585 fix round 1,
-      Finding 2) -- `Manifest` has no `Option` among them.
+    - All nine known top-level keys are present (#585) --
+      `Manifest` has no `Option` among them.
     - The whole body re-encodes byte-identically (§4.3 step 4). This
       catches KEY ORDER (and, per the array bullet above, an out-of-sort
       array) inside a nested KNOWN map. It does NOT catch a DUPLICATE key

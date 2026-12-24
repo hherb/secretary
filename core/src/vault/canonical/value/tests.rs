@@ -122,7 +122,7 @@ fn array_is_byte_identical_across_every_head_boundary() {
 /// that two implementations of the same idea agree with each other, not
 /// that either agrees with real CBOR. That distinction became
 /// load-bearing once `CanonicalMap`'s own comparator stopped encoding
-/// keys at all (review round 1 of #547 Task 2) and switched to
+/// keys at all (during #547's review) and switched to
 /// comparing `(byte length, bytes)` directly — a hand-derived byte
 /// vector is independent of both.
 #[test]

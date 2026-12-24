@@ -1,5 +1,5 @@
 //! Integration tests for `secretary_core::vault::revoke_block_recipient`
-//! — Task 3 of the D.1.10 revoke track. Each test creates a vault via
+//! — the D.1.10 revoke track. Each test creates a vault via
 //! the shared `fast_vault` builder, saves an initial block, shares it to
 //! one or more recipients, then exercises `revoke_block_recipient`:
 //! decrypt-as-author → rotate BCK → re-wrap for the REMAINING recipients

@@ -84,7 +84,7 @@ class ScanRoot:
     bridge is excluded (its `format!` mostly builds filenames)."""
 
     owns_detail_type: bool
-    """This root DECLARES the authentic `Detail` newtype (#500 fix round 1).
+    """This root DECLARES the authentic `Detail` newtype (#500).
 
     True for the BRIDGE alone, whose `error/detail.rs` holds
     `pub struct Detail(String)`. `SAFE_PARAM_TYPES` matches the SPELLING
@@ -108,7 +108,7 @@ class ScanRoot:
     one flag. The reuse is deliberate (both ask the same question: does this
     root own the real types?) and is argued in
     `sanctioned_constructor_names`' docstring; it was documented ONLY there
-    until #500 Task 8, which is the wrong place for a warning about a flag's
+    until #500, which is the wrong place for a warning about a flag's
     blast radius."""
 
     allow_field_access: bool

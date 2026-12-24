@@ -9,7 +9,7 @@
 //! [`std::io::Cursor`]s and verify reply parsing without touching a
 //! real TTY. Production wires `std::io::stdin().lock()` (read) +
 //! `std::io::stderr().lock()` (write) — replies on stderr keep stdout
-//! clean for JSON / scriptable output if Task 9 introduces it.
+//! clean for JSON / scriptable output if one is ever introduced.
 
 use std::io::{BufRead, Read, Write};
 

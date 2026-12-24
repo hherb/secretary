@@ -1062,8 +1062,8 @@ mod tests {
 
     #[test]
     fn open_with_device_secret_bad_uuid_and_bad_secret_reports_uuid_first() {
-        // Precedence pin (#513 Task 9): `device_uuid` is checked BEFORE
-        // `device_secret`. Before this task, `device_secret`'s length check
+        // Precedence pin (#513): `device_uuid` is checked BEFORE
+        // `device_secret`. Before #513, `device_secret`'s length check
         // was a visible `if device_secret.len() != 32` sitting inside a
         // bare `[u8; 32]` fill; the conversion to
         // `Sensitive::try_build(...)` moves the length check inside that
@@ -1072,7 +1072,7 @@ mod tests {
         // function body. A wrong-length `device_uuid` (15 bytes) alongside
         // a wrong-length `device_secret` (31 bytes) must surface a message
         // naming only `device_uuid` — matches the ffi-py precedence test of
-        // the same name in `tests/test_device_slot.py` (#513 Task 8).
+        // the same name in `tests/test_device_slot.py` (#513).
         match open_with_device_secret(b"irrelevant".to_vec(), vec![0u8; 15], &[0u8; 31]) {
             Err(VaultError::InvalidArgument { detail }) => {
                 assert!(detail.contains("device_uuid"), "detail was: {detail}");
@@ -1085,7 +1085,7 @@ mod tests {
 
     #[test]
     fn open_with_device_secret_bad_secret_beats_bad_folder_path() {
-        // Precedence pin (#513 Task 9): `device_secret` is checked BEFORE
+        // Precedence pin (#513): `device_secret` is checked BEFORE
         // `folder_path`'s UTF-8 validation. A correct-length `device_uuid`
         // with a wrong-length `device_secret` AND invalid-UTF-8
         // `folder_path` must report the secret, not the path.

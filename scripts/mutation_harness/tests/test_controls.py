@@ -27,8 +27,8 @@ def test_standalone_check_passes(check):
 
 
 def test_every_check_function_in_selftest_is_registered():
-    """The dual of Finding 2, and the same shape as `conformance.py`'s Section
-    REG: Finding 2 was a check that is INVOKED but not counted; this is a
+    """The dual of the hardcoded-total defect, the shape of `conformance.py`'s
+    Section REG: that was a check INVOKED but not counted; this is a
     check that EXISTS but is never invoked, which produces no output and no
     failure. Discovery is by SHAPE (a module-level `check_*` callable defined
     in `selftest` itself), compared against the registry as a set."""
@@ -48,7 +48,7 @@ def test_every_check_function_in_selftest_is_registered():
 
 
 def test_the_declared_label_set_is_the_union_of_the_three_tables():
-    """Finding 2's other half: the printed total is `len(declared_labels())`,
+    """Derived-total half: the printed total is `len(declared_labels())`,
     so this is what the denominator is made of."""
     declared = selftest.declared_labels()
 

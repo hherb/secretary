@@ -82,7 +82,7 @@ pub fn sync_status_in(
     })
 }
 
-/// Map `cli::state::StateError` → `FfiVaultError`. Shared with `sync_vault` (Task 5).
+/// Map `cli::state::StateError` → `FfiVaultError`. Shared with `sync_vault`.
 pub(crate) fn map_state_error(e: StateError) -> FfiVaultError {
     match e {
         StateError::VaultUuidMismatch { .. } => FfiVaultError::SyncStateVaultMismatch,

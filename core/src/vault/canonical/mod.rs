@@ -106,13 +106,13 @@
 //! [`value`] holds the second half of #547's fix: [`CanonicalValue`] /
 //! [`CanonicalMap`], a borrowing mirror of the same CBOR subset that
 //! serialises straight out of a `SecretString`/`SecretBytes` wrapper instead
-//! of copying into an owned `Value` tree first. As of Task 4 of #547, it has
+//! of copying into an owned `Value` tree first. As of #547, it has
 //! a real production consumer: `record::record_to_canonical` builds one out
 //! of a `Record`'s fields, and `record::encode` serialises it via
 //! [`value::to_canonical_vec`] — the `encode_canonical_map` counterpart over
 //! a [`CanonicalMap`] this doc used to say a later step would introduce
 //! alongside its first real caller (an earlier version, also named
-//! `to_canonical_vec`, was deleted in review round 1 of Task 2 for
+//! `to_canonical_vec`, was deleted during #547's review for
 //! returning `Result<_, CanonicalError>` while `CanonicalError` itself was
 //! not test-API-reachable, making its error type unnameable by the one
 //! caller that could have used it — that reasoning was cited to
@@ -123,11 +123,11 @@
 //! [`CanonicalMap`] / [`CanonicalValue`] themselves: `canonical_test_api`
 //! and the cross-crate visibility floor it needed are both gone, so
 //! nothing in this module declares more visibility than it uses (#559).
-//! `block.rs`'s own plaintext encode was unmigrated as of Task 4 — it still
+//! `block.rs`'s own plaintext encode was at first left unmigrated — it still
 //! called `super::record::encode` once per record and re-parsed the
 //! resulting bytes into the `Value` tree it handed to
 //! [`legacy::encode_canonical_map`], rather than nesting a borrowed
-//! `CanonicalMap`. **That is no longer true**: Task 5 migrated
+//! `CanonicalMap`. **That is no longer true**: #547 later migrated
 //! `block::encode_plaintext` onto `record::record_to_canonical` the same
 //! way `record::encode` itself uses it (see that function's doc comment),
 //! so production `block.rs` calls neither `record::encode` nor

@@ -231,7 +231,7 @@ pub fn all_cases() -> Vec<NestingCase> {
         row("manifest_body", FAR_PAST_THE_LIMIT, Unknown, Array),
         // #666: the short-bignum depth edge, at both widths ciborium takes a
         // different path for (a narrow one folds to an integer, a wide one
-        // stays a `Value::Tag`). `manifest_body` only, per the task 9 brief --
+        // stays a `Value::Tag`). `manifest_body` only, by design --
         // that target alone is enough to pin the edge cross-language, since
         // the byte walk that makes this a depth fault charges a tag a level
         // identically on every walked decode path.

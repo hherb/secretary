@@ -141,8 +141,8 @@ impl CborScratch {
     /// `Self::wipe_for_test`.
     ///
     /// Split out rather than inlined into `Drop::drop`, mirroring
-    /// `secret_tree`'s `SecretValueTree` / `SecretEntries` (`6ac4cfed`
-    /// finding I3): a counter bump alone proves only that *some* code ran
+    /// `secret_tree`'s `SecretValueTree` / `SecretEntries` (`6ac4cfed`):
+    /// a counter bump alone proves only that *some* code ran
     /// on drop, not that the bump is coupled to the zeroize it claims to
     /// accompany — a mutation that deletes `self.0.zeroize()` leaves a
     /// counter-only test green (confirmed by mutation on this exact type;
@@ -184,8 +184,8 @@ impl Drop for CborScratch {
 /// frame.
 ///
 /// This is the sanctioned entry point for every secret-bearing parse in the
-/// crate. As of Task 1 (#561) it had **zero** production callers; Task 2
-/// wired in the first ones. `grep -rn "cbor::from_secret_reader(" core/src`
+/// crate. When #561 added it, it had **zero** production callers; a later
+/// step of #561 wired in the first ones. `grep -rn "cbor::from_secret_reader(" core/src`
 /// now shows five production call sites routed through this function
 /// (`unlock/bundle/decode.rs`, `vault/block/plaintext.rs`,
 /// `vault/manifest/decode/mod.rs`, `vault/record/{mod,decode}.rs`) — the

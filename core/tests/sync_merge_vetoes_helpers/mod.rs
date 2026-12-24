@@ -1,4 +1,4 @@
-//! Fixtures for `sync_merge_vetoes.rs` (C.1.1b Task 13), moved out
+//! Fixtures for `sync_merge_vetoes.rs` (C.1.1b), moved out
 //! verbatim (#836) so the test binary stays under the 500-line split
 //! threshold: the shared constants, the live / tombstoned record pair, and
 //! the [`VetoFixture`] every veto test starts from.
@@ -14,7 +14,7 @@ use secretary_core::vault::{open_vault, Record, RecordField, RecordFieldValue, U
 use crate::fixtures::{self, extract_vault_uuid};
 use crate::sync_helpers::{self, TEST_MERGING_DEVICE};
 
-/// Record UUID shared across all four Task 13 fixtures. Single byte
+/// Record UUID shared across all four veto tests. Single byte
 /// (`0xAA`) replicated 16× so the bytes stay readable in failing-test
 /// output.
 pub const VETO_RECORD_UUID: [u8; 16] = [0xAA; 16];
@@ -102,7 +102,7 @@ fn tombstoned_record() -> Record {
     }
 }
 
-/// What every Task 13 test starts from; `_tmp` must outlive the test.
+/// What every veto test starts from; `_tmp` must outlive the test.
 pub struct VetoFixture {
     pub folder: std::path::PathBuf,
     pub identity: secretary_core::unlock::UnlockedIdentity,
@@ -181,7 +181,7 @@ pub fn make_veto_fixture() -> VetoFixture {
     };
     assert!(
         !plan.diverging_blocks.is_empty(),
-        "Task 13 fixture must force per-block divergence — plan.diverging_blocks is empty",
+        "veto fixture must force per-block divergence — plan.diverging_blocks is empty",
     );
 
     VetoFixture {
@@ -194,7 +194,7 @@ pub fn make_veto_fixture() -> VetoFixture {
 }
 
 /// Read the canonical block file post-commit and return the records
-/// inside. Used by Tasks 13.1 + 13.2 to assert the on-disk record
+/// inside. Used by the `KeepLocal` / `AcceptTombstone` tests to assert the on-disk record
 /// state matches the caller's decision.
 pub fn read_canonical_block_records(folder: &std::path::Path, block_uuid: [u8; 16]) -> Vec<Record> {
     let password = fixtures::golden_vault_001_password();

@@ -11,13 +11,13 @@
 
 // `AppError` variants `VaultPathNotFound` / `VaultPathNotAVault` /
 // `VaultPathLocked` / `AlreadyUnlocked` / `NotUnlocked` are constructed by
-// the Task 4 command handlers (which have access to the user-picked path
+// the command handlers and `VaultSession` (which have access to the user-picked path
 // and the session-state mutex) rather than by the `From<FfiVaultError>`
-// impl. They appear in the wire-format schema from day one so the
-// frontend's TS discriminated union (Task 6) mirrors the full surface,
-// but the Rust producers land in Task 4.
+// impl. They appear in the wire-format schema so the frontend's TS
+// `AppError` union (`desktop/src/lib/errors.ts`) mirrors the full surface,
+// with the Rust producers living in `commands/` and `session.rs`.
 //
-// `AppWarning::SettingsCorrupt` is constructed by the Task 3 vault-load
+// `AppWarning::SettingsCorrupt` is constructed by the settings vault-load
 // path when the settings record decodes but its field shapes don't match
 // the schema (vs `SettingsClamped` which fires on out-of-range numeric
 // values, already produced by `settings::parse_settings_field`).
@@ -91,7 +91,7 @@ pub enum AppError {
     #[error("That trashed block is no longer available")]
     TrashEntryNotFound { block_uuid_hex: String },
 
-    /// #399 Task 8: restore was requested on a block whose `TrashEntry`
+    /// #399: restore was requested on a block whose `TrashEntry`
     /// is marked purged — the ciphertext has been permanently deleted
     /// and cannot be restored. Distinct from `TrashEntryNotFound` (no
     /// tombstone at all) so the UI can render "permanently deleted"

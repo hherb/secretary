@@ -52,7 +52,7 @@ pub enum Unlocker<'a> {
 /// also zeroized on drop), the verified owner [`ContactCard`], the
 /// decrypted [`Manifest`] body, and the on-disk
 /// [`ManifestFile`] envelope. The latter two are kept so that
-/// `save_block` (Task 12) and `share_block` (Task 13) can extend the
+/// writers such as `save_block` and `share_block` can extend the
 /// existing manifest without re-reading the file.
 ///
 /// `open_vault` is a plain handle — no I/O is hidden behind it. Once

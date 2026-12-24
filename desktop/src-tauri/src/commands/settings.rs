@@ -1,5 +1,5 @@
 //! `get_settings` + `set_settings` commands. The actual bounds validation
-//! and atomic write live in [`crate::settings::save_to_vault`] (Task 3);
+//! and atomic write live in [`crate::settings::save_to_vault`];
 //! these handlers just bridge IPC types to/from the bridge call.
 //!
 //! Both require the session to be unlocked — `get_settings` returns

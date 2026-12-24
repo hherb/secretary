@@ -68,7 +68,7 @@ def bridge_declaration_findings(
     `is_bridge_field_safe`'s docstring for why a default anywhere on this
     chain would be unsafe.
 
-    `shadowed_type_names` (#500 fix round 2) is the same kind of REQUIRED,
+    `shadowed_type_names` (#500 review) is the same kind of REQUIRED,
     no-default per-root set, threaded the same way — see
     `is_bridge_field_safe`'s docstring for what feeds it and why a default
     would be unsafe here too.
@@ -121,7 +121,7 @@ def _bridge_plain_enum_variant_findings(
     shadowed_type_names: frozenset[str],
 ) -> list[Finding]:
     """Rule E2 sweep 2's per-variant walk for a plain-derive enum BODY
-    (`{...}`, outer braces included) — #480 review finding 1.
+    (`{...}`, outer braces included) — #480 review.
 
     Mirrors `scan_source`'s own single-variant parse (`VARIANT_RE` + a
     balanced field body + `parse_fields`), applied once per TOP-LEVEL
@@ -133,7 +133,7 @@ def _bridge_plain_enum_variant_findings(
 
     Three outcomes per part, all fail-closed on STRUCTURE the same way
     `scan_source`'s own attribute walk is — and two of the three were
-    proven reachable BY EXECUTION during review round 2, not merely
+    proven reachable BY EXECUTION during the #480 review, not merely
     reasoned about, after an earlier version of this comment claimed (by
     reasoning alone) that only the harmless case could occur:
 
@@ -269,7 +269,7 @@ def _bridge_plain_struct_findings(
     gated_field_types: frozenset[str],
     shadowed_type_names: frozenset[str],
 ) -> list[Finding]:
-    """Rule E2 sweep 2's struct counterpart (#480 review finding 3): a
+    """Rule E2 sweep 2's struct counterpart (#480 review): a
     plain-derive `*Error`/`*Warning` STRUCT (`SettingsBoundsError`) has no
     variants to walk — its own field list IS the declaration, so this is a
     thin wrapper around `bridge_declaration_findings`, not a walk. `body` is
@@ -306,7 +306,7 @@ def scan_bridge_plain_declarations(
     named `*Error`/`*Warning` (see `BRIDGE_PLAIN_ENUM_RE` /
     `BRIDGE_PLAIN_STRUCT_RE`) carrying NO `#[error(...)]` attribute at all:
     a PLAIN derive (`SettingsWarning`, `SettingsParseError`,
-    `SettingsBoundsError` — #480 review finding 3), not a thiserror one.
+    `SettingsBoundsError` — #480 review), not a thiserror one.
     thiserror-derived declarations are swept by `scan_source`'s own
     `bridge_mode` sweep 1 via its `#[error(` attribute anchor; a plain
     derive has no such attribute to anchor on, so this function
@@ -328,14 +328,14 @@ def scan_bridge_plain_declarations(
     `discover_declarations`'s identical exclusion for the E1 tiers.
 
     Genuinely UNPARSEABLE structure fails closed as an `UNPARSED` finding
-    rather than being silently dropped (#480 review finding 1): an enum
+    rather than being silently dropped (#480 review): an enum
     name matched but no `{` found anywhere after it, or a struct whose
     continuation after its name is none of `{`, `(`, or `;`.
 
     `gated_field_types` (#500) is `ScanRoot.gated_field_types`, threaded
     unchanged into both `bridge_declaration_findings` producers below.
     REQUIRED, no default — see `is_bridge_field_safe`'s docstring.
-    `shadowed_type_names` (#500 fix round 2) is threaded the same way,
+    `shadowed_type_names` (#500 review) is threaded the same way,
     unchanged, same no-default reasoning.
     """
     src = strip_comments(raw)
@@ -379,7 +379,7 @@ def scan_bridge_plain_declarations(
             )
         )
 
-    # POSITION-keyed, not name-keyed (#480 review round 2, NEW-1): a
+    # POSITION-keyed, not name-keyed (#480 review): a
     # bare-name check here is fail-open to a same-named sibling struct in a
     # different module AND to a self-authorised fake occurrence inside a
     # string literal — see `discover_error_struct_declarations`'s

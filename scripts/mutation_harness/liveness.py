@@ -26,8 +26,8 @@ reports which mechanism it used rather than implying they are equivalent:
   runtime.
 
   **A further, structural limit, found while building `controls.py`'s `C10`
-  (fix round 1) and independently confirmed and sharpened in fix round 2's
-  review with a decisive experiment: two trailing comments of IDENTICAL
+  and independently confirmed and sharpened in a later review with a
+  decisive experiment: two trailing comments of IDENTICAL
   length and line count but different bytes still change the artifact hash;
   two back-to-back builds of an untouched file are bit-identical; reverting
   reproduces the original hash exactly.** `rustc` embeds a whole-file

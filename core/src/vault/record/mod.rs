@@ -383,7 +383,7 @@ pub struct Record {
 // `#[cfg(test)]`-gated to match `mod test_support` itself: the re-export
 // only needs to exist, and only compiles, when `mod test_support` does —
 // i.e. only in `cargo test` builds of THIS crate. That is the whole
-// mechanism (#547 Task 5 fix round 1, review finding E2): same-crate
+// mechanism (#547, raised in its review): same-crate
 // `#[cfg(test)]` visibility works across sibling modules once re-exported at
 // a mutually visible scope; it is cross-CRATE test-only visibility
 // (`core/tests/*.rs`, an external crate from `secretary-core`'s point of
@@ -397,7 +397,7 @@ pub struct Record {
 // an example to point to here.
 //
 // Placement no longer matters: `clippy::items_after_test_module` (which put
-// this above an inline `mod tests { … }` in #547 fix round 1) fires only on
+// this above an inline `mod tests { … }` during #547) fires only on
 // an inline test module, and `mod tests;` is out of line since #556.
 #[cfg(test)]
 pub(crate) use test_support::{random_record, TombstoneState};

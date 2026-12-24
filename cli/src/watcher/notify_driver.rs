@@ -257,7 +257,7 @@ mod tests {
     /// This is the cross-platform sanity check that the
     /// `notify`-backed driver is wired correctly. A more elaborate
     /// per-OS quirk suite (FSEvents coalescing, inotify queue
-    /// overflow) lives in `cli/tests/notify_quirk.rs` (Task 10).
+    /// overflow) lives in `cli/tests/notify_quirk.rs`.
     #[test]
     fn writing_a_file_surfaces_a_sync_candidate() {
         let dir = TempDir::new().expect("tempdir");

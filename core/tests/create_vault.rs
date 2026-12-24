@@ -1,5 +1,5 @@
 //! Integration tests for `secretary_core::vault::create_vault` —
-//! Task 10 of PR-B. Exercises the full four-file initial layout:
+//! Sub-project A. Exercises the full four-file initial layout:
 //! `vault.toml`, `identity.bundle.enc`, `manifest.cbor.enc`, and the
 //! owner's signed contact card under `contacts/`.
 //!

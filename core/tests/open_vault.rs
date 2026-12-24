@@ -1,5 +1,5 @@
 //! Integration tests for `secretary_core::vault::open_vault` —
-//! Task 11 of PR-B. Each test creates a vault first via the shared
+//! Sub-project A. Each test creates a vault first via the shared
 //! fast-KDF helper (`fast_vault`), then exercises the full
 //! `open_vault` orchestrator: read on-disk metadata → unlock →
 //! verify-then-decrypt manifest → optional §10 rollback check.

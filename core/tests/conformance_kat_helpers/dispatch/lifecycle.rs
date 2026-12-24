@@ -164,7 +164,7 @@ pub fn run_restore_block(
     .map_err(BridgeOrSyntheticErr::Bridge)
 }
 
-/// Dispatch purge_block (#399, Task 11a). Unlike `save`/`share`/`trash`/
+/// Dispatch purge_block (#399). Unlike `save`/`share`/`trash`/
 /// `restore` (which return `()`), the bridge call returns a
 /// [`secretary_ffi_bridge::PurgeReport`] that the caller must assert
 /// against the vector's `expected.purge_report`.
@@ -195,7 +195,7 @@ pub fn run_purge_block(
     .map_err(BridgeOrSyntheticErr::Bridge)
 }
 
-/// Dispatch empty_trash (#399, Task 11a). Takes no `block_uuid` — it
+/// Dispatch empty_trash (#399). Takes no `block_uuid` — it
 /// targets every not-yet-purged, not-live `TrashEntry` in one batch.
 /// Returns a [`secretary_ffi_bridge::EmptyTrashReport`] the caller
 /// asserts against `expected.empty_trash_report`.

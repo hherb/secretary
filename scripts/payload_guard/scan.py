@@ -131,7 +131,7 @@ def run_real_scan(
         sanctioned = sanctioned_constructor_names(
             detail_src, owns_detail_type=root.owns_detail_type
         )
-        # #500 fix round 2: every `gated_field_types` spelling shadowed by a
+        # #500 review: every `gated_field_types` spelling shadowed by a
         # same-named local declaration ELSEWHERE in this root — a raw
         # `type X = Y;` alias candidate (collision or not — see
         # `_discover_tier_inputs`'s docstring for why this must be the

@@ -34,7 +34,7 @@ fn format_uuid_hyphenated_known_pattern() {
 }
 
 // ------------------------------------------------------------------
-// verify_block_fingerprints — C.1.1b D6 (Task 4 of the merge plan)
+// verify_block_fingerprints — C.1.1b D6
 // ------------------------------------------------------------------
 //
 // These tests exercise the read-time fingerprint check that
@@ -139,7 +139,7 @@ fn verify_block_fingerprints_missing_block_is_typed() {
 }
 
 // ------------------------------------------------------------------
-// Unlocker::DeviceSecret — B.2 Task 1
+// Unlocker::DeviceSecret — B.2
 // ------------------------------------------------------------------
 
 /// Build a complete on-disk vault in a fresh tempdir from the

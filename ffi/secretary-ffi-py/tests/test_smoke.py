@@ -93,7 +93,7 @@ def _golden_vault_block_summaries(n: int) -> list:
     """Return the pinned block_summaries array for golden_vault_NNN.
 
     Source: core/tests/data/golden_vault_NNN_inputs.json's `block_summaries`
-    field, added in Task 2 Step 3. Each entry has: block_uuid (hex string),
+    field. Each entry has: block_uuid (hex string),
     block_name (string), created_at_ms (int), last_modified_ms (int),
     recipient_uuids (list of hex strings).
     """

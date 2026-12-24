@@ -329,7 +329,7 @@ fn run_fires_periodic_poll_when_interval_elapses_without_events() {
 
 /// Setting the shutdown flag from a side-thread mid-loop causes
 /// [`run`] to exit on its next iteration. Models the SIGINT path
-/// (Task 8) without depending on signal-hook.
+/// (`crate::signal`) without depending on signal-hook.
 #[test]
 fn run_exits_when_shutdown_flag_flips_mid_loop() {
     let flag = Arc::new(AtomicBool::new(false));

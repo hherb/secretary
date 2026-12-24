@@ -5,9 +5,9 @@
 //! its [`SecretString`](crate::crypto::secret::SecretString) wrapper into a
 //! `Value::Text`, and then deep-cloning that copy two more times on the way
 //! to the wire (`record.rs`'s two `canonical_sort_entries` calls, inner then
-//! outer — `encode_canonical_map`'s own clone was already removed in Task 1).
+//! outer — `encode_canonical_map`'s own clone was already removed earlier in #547).
 //! A borrowing type serialises straight out of the wrapper, so the copy
-//! never exists — as of Task 4, `record::record_to_canonical` /
+//! never exists — as of #547, `record::record_to_canonical` /
 //! `record::encode` do exactly that, and no call from production `record.rs`
 //! into `canonical_sort_entries` survives.
 //!
@@ -34,19 +34,19 @@
 //! not to wipe the buffer — it is to have none.
 //!
 //! [`CanonicalMap`] and [`CanonicalValue`] have a real production consumer
-//! as of Task 4 (#547): `record::record_to_canonical` builds one directly
+//! as of #547: `record::record_to_canonical` builds one directly
 //! out of a `Record`'s fields, and `record::encode` serialises it via
 //! [`to_canonical_vec`] — this file's `encode_canonical_map` counterpart,
 //! declared `pub(crate)` (not `pub`) because `record.rs` is an in-crate
 //! caller and needs nothing more. An earlier version, also named
-//! `to_canonical_vec`, was deleted from this file in review round 1 of
-//! Task 2, for returning a `Result<_, CanonicalError>` that was unnameable
+//! `to_canonical_vec`, was deleted from this file during #547's review,
+//! for returning a `Result<_, CanonicalError>` that was unnameable
 //! through `canonical_test_api`, which did not re-export `CanonicalError`.
 //! (That sentence cited `task-2-report.md` until the #560 review; the
 //! per-task SDD reports live under a gitignored `.superpowers/` and are not
 //! in the repo, so the pointer could not be followed — the conclusion is
 //! inlined here instead.) `block.rs`'s own plaintext encode was
-//! unmigrated as of Task 4 — that changed in Task 5, which moved
+//! at first left unmigrated — that changed later in #547, which moved
 //! `block::encode_plaintext` onto `record::record_to_canonical` too (see
 //! `canonical/mod.rs`'s module doc for the detail); production `block.rs`
 //! calls neither `record::encode` nor `legacy::encode_canonical_map` any
@@ -355,7 +355,7 @@ impl Serialize for CanonicalValue<'_> {
 /// Serialise a [`CanonicalMap`] to canonical CBOR bytes.
 ///
 /// `pub(crate)`: this is reintroduced alongside its first real production
-/// caller (`record::record_to_canonical`'s `encode`, #547 Task 4), so
+/// caller (`record::record_to_canonical`'s `encode`, #547), so
 /// nothing needs the `pub` + `canonical_test_api` re-export workaround an
 /// earlier build-sequence step used to keep `CanonicalMap`/`CanonicalValue`
 /// out of `dead_code` before either had a production consumer.

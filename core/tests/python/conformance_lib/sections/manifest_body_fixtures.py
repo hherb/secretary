@@ -13,8 +13,8 @@ def _dup_key_inner_map_bytes(key_name: str) -> bytes:
     """Raw CBOR bytes for a 2-entry map with `key_name` written TWICE.
 
     Tolerated by Rust anywhere inside a forward-compat unknown subtree
-    (§4.2's unenforced rules 1/5, at every nesting level -- #585 fix round
-    1, Finding 1), so splicing this in as an unknown field's VALUE must be
+    (§4.2's unenforced rules 1/5, at every nesting level -- #585), so
+    splicing this in as an unknown field's VALUE must be
     ACCEPTED, not rejected, by `py_decode_manifest`.
     """
     import cbor2
@@ -43,9 +43,9 @@ def _build_test_block_entry_bytes(
     REJECTED); `extra_unknown`, when given, appends one more `(key, raw
     value bytes)` pair as a forward-compat entry-level unknown field;
     `vector_clock_summary_bytes`, when given, REPLACES the default
-    well-formed `vector_clock_summary` value bytes (for #585 fix round 2,
-    Finding 3's tampered-entry fixtures); `omit_field`, when given, drops
-    that one known field entirely (for Finding 4's missing-required-field
+    well-formed `vector_clock_summary` value bytes (for #585's
+    strict-subshape tampered-entry fixtures); `omit_field`, when given, drops
+    that one known field entirely (for #585's entry missing-required-field
     fixture). Built via `encode_canonical_map_raw` -- the same sort this
     repo's own `_encode_manifest_block_entry` re-encode uses -- so a
     fixture with no duplicate keys round-trips byte-identically regardless
@@ -111,7 +111,7 @@ def _build_test_manifest_bytes(
     top-level fields filled in as fixed literal test values (same values
     `section_manifest_body_duplicate_key_guard` uses). `kdf_params_bytes` /
     `vector_clock_bytes`, when given, REPLACE the default well-formed
-    values (for #585 fix round 2, Finding 3's tampered-subshape fixtures).
+    values (for #585's strict-subshape tampered fixtures).
     """
     import cbor2
 

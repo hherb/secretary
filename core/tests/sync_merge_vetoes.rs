@@ -1,8 +1,8 @@
-//! Integration tests for C.1.1b Task 13 — the four veto-handling
+//! Integration tests for C.1.1b — the four veto-handling
 //! commit paths (`KeepLocal`, `AcceptTombstone`, `MissingVetoDecision`,
 //! `UnknownVetoDecision`). All four share the per-block-divergent
-//! fixture [`sync_helpers::fresh_vault_two_concurrent_blocks`] (Task
-//! 13a): canonical block holds record `[0xAA; 16]` LIVE at
+//! fixture [`sync_helpers::fresh_vault_two_concurrent_blocks`]:
+//! canonical block holds record `[0xAA; 16]` LIVE at
 //! `last_mod_ms = 100`; sibling block holds the same record TOMBSTONED
 //! at `tombstoned_at_ms = 200`. The per-record veto pass in
 //! `prepare_merge::tombstone_veto_set` emits one
@@ -11,7 +11,7 @@
 //!
 //! This file is separate from `core/tests/sync_merge.rs` because each
 //! `tests/*.rs` is its own test binary, and `sync_merge.rs` already
-//! sits at ~500 LOC after Task 12. New per-veto tests live here so the
+//! sits at ~500 LOC. New per-veto tests live here so the
 //! veto concern is in one file. Its fixtures live in
 //! `sync_merge_vetoes_helpers/` (#836), which keeps this binary under the
 //! 500-line split threshold.
@@ -27,7 +27,7 @@ use sync_merge_vetoes_helpers::{
     DISK_TOMBSTONE_AT_MS, LOCAL_LAST_MOD_MS, SIBLING_DEVICE_UUID, VETO_RECORD_UUID,
 };
 
-/// Task 13.1 — `KeepLocal` rejects the peer's tombstone, the live local
+/// `KeepLocal` rejects the peer's tombstone, the live local
 /// record survives on disk.
 ///
 /// Fixture: canonical block has record `[0xAA]` LIVE at `t = 100`;
@@ -117,10 +117,10 @@ fn commit_with_decisions_keep_local_overrides_peer_tombstone() {
     );
 }
 
-/// Task 13.2 — `AcceptTombstone` finalizes the peer's tombstone: the
+/// `AcceptTombstone` finalizes the peer's tombstone: the
 /// merged tombstoned record is persisted unchanged.
 ///
-/// Fixture is identical to Task 13.1's. The caller passes
+/// Fixture is the shared `make_veto_fixture()`. The caller passes
 /// `VetoDecision::AcceptTombstone { record_id: [0xAA; 16] }`;
 /// `apply_decisions` treats `AcceptTombstone` as a no-op (the merge
 /// already wrote the tombstone into `merged_records` via
@@ -189,10 +189,10 @@ fn commit_with_decisions_accept_tombstone_finalizes_peer_delete() {
     );
 }
 
-/// Task 13.3 — Missing veto decision aborts the commit with a typed
+/// Missing veto decision aborts the commit with a typed
 /// error pointing at the un-adjudicated `record_id`.
 ///
-/// Fixture is identical to Task 13.1's. The caller passes EMPTY
+/// Fixture is the shared `make_veto_fixture()`. The caller passes EMPTY
 /// `decisions` even though `draft.vetoes` carries one veto. The
 /// bijection check in `commit::apply_decisions` (see §"bijection
 /// rules") sees `veto_ids - decision_ids = {[0xAA; 16]}` and returns
@@ -206,7 +206,7 @@ fn commit_with_decisions_accept_tombstone_finalizes_peer_delete() {
 ///    pre-commit state — the abort happens before any commit-side
 ///    write, so the fixture's block survives unchanged. (The
 ///    manifest is also pre-commit-identical, but the manifest's
-///    no-write invariant is already covered by Task 12's
+///    no-write invariant is already covered by `sync_merge.rs`'s
 ///    `commit_with_decisions_stale_manifest_hash_aborts_with_no_disk_writes`;
 ///    this test focuses on the block-side proof.)
 #[test]
@@ -252,10 +252,10 @@ fn commit_with_decisions_missing_veto_decision_aborts_with_typed_error() {
     );
 }
 
-/// Task 13.4 — Unknown veto decision aborts the commit with a typed
+/// Unknown veto decision aborts the commit with a typed
 /// error pointing at the stray decision's `record_id`.
 ///
-/// Fixture is identical to Tasks 13.1-13.3. The caller passes one
+/// Fixture is the shared `make_veto_fixture()`. The caller passes one
 /// matching decision (`KeepLocal { [0xAA; 16] }`) AND one stray
 /// decision (`KeepLocal { [0xFF; 16] }`) whose `record_id` doesn't
 /// match any veto. The bijection check sees
@@ -266,7 +266,7 @@ fn commit_with_decisions_missing_veto_decision_aborts_with_typed_error() {
 /// 1. `commit_with_decisions(...)` returns
 ///    `Err(SyncError::UnknownVetoDecision { record_id: [0xFF; 16] })`.
 /// 2. The on-disk canonical block file is byte-identical to its
-///    pre-commit state (same no-disk-write rationale as Task 13.3).
+///    pre-commit state (same no-disk-write rationale as the missing-decision test).
 ///
 /// The `[0xFF; 16]` stray UUID is chosen to be lexicographically
 /// greater than the matching `[0xAA; 16]` veto so the

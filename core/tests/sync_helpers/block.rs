@@ -53,8 +53,8 @@ pub fn live_record(
 /// Look up the first block_uuid in the golden vault's manifest. Used
 /// by helpers that need a real on-disk block to rewrite.
 ///
-/// `dead_code` until Task 9 of the C.1.1b plan wires the first
-/// divergent-block test.
+/// `dead_code` allowed: not every test binary that includes these
+/// helpers calls it.
 #[allow(dead_code)]
 pub fn golden_vault_001_first_block_uuid(folder: &Path) -> [u8; SYNC_HELPERS_UUID_LEN] {
     let password = fixtures::golden_vault_001_password();
@@ -131,8 +131,8 @@ pub fn decrypt_block_using_open(
 /// matching manifest rewrite in between. Callers cache the
 /// `OpenVault` from before the first rewrite; the IBK / identity /
 /// owner_card it holds are independent of block fingerprints and
-/// remain valid across rewrites. Task 9 introduces
-/// `rewrite_block_with_records_and_update_manifest`, which composes
+/// remain valid across rewrites.
+/// `rewrite_block_with_records_and_update_manifest` (`block_manifest.rs`) composes
 /// this primitive with the manifest re-sign step.
 ///
 /// `aead_nonce` is the seed for [`rand_chacha::ChaCha20Rng`], not the

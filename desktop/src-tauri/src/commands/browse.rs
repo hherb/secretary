@@ -1,5 +1,5 @@
 //! D.1.2 browse commands: `read_block` (metadata-only projection) and
-//! `reveal_field` (stateless per-field secret pull — added in Task 3). Both
+//! `reveal_field` (stateless per-field secret pull). Both
 //! require an unlocked session and route through `VaultSession::with_unlocked`.
 
 use std::sync::Mutex;

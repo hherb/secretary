@@ -50,7 +50,7 @@ fn run_non_interactive_without_password_stdin_exits_usage_error() {
 }
 
 /// `--password-stdin` alone (without `--non-interactive`) MUST pass
-/// the args-layer validation. As of Task 9 the subcommand body is
+/// the args-layer validation. The `once` subcommand body is
 /// live, so with empty piped stdin the password-read step fails
 /// with the typed `UnlockReadError::Empty` and exits 1
 /// (`GenericError`). The critical assertion is "NOT 2 (UsageError)"
@@ -73,7 +73,7 @@ fn once_password_stdin_alone_passes_args_validation() {
 }
 
 /// Both flags together — the canonical headless invocation. Passes
-/// validation, falls through to the Task 9 body, where empty piped
+/// validation, falls through to the `once` body, where empty piped
 /// stdin trips `UnlockReadError::Empty` and exits 1 (`GenericError`).
 /// Mirrors [`once_password_stdin_alone_passes_args_validation`] but
 /// against the `--non-interactive` arm of the validate matrix.

@@ -226,13 +226,13 @@ impl Target {
     /// (`golden.bin`), 1 of `bundle_file`'s 15 (`golden.bin`, beside 14
     /// single-fault seeds), and 1 of `contact_card`'s 23 (`with_sigs.cbor` —
     /// `pre_sig.cbor` rejects, `MissingField`, so it counts on the strict
-    /// side), leaving 40, 30, 14 and 22 strict comparisons today (task 10
+    /// side), leaving 40, 30, 14 and 22 strict comparisons today (#641/#691
     /// raised `contact_card` from 4 to 21, and the #698 review's two
-    /// `card_version` range seeds to 23: task 10's 17 generated single-fault
+    /// `card_version` range seeds to 23: the 17 generated single-fault
     /// seeds — 21 generated, four moved to a LOCAL parity-order check rather
     /// than committed, since each measurably carries a second,
     /// order-dependent fault crypto-design §6 does not rank against the
-    /// well-formedness walk (fix round 1; see
+    /// well-formedness walk (see
     /// `rule_token_seeds_helpers::contact_card`'s module doc and Section
     /// RTS's `_card_ordering_cases`) — all reaching a strict comparison,
     /// because `contact_card` is [`Comparison::Strict`] rather than

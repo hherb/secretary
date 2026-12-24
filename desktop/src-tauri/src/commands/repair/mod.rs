@@ -200,9 +200,9 @@ pub fn repair_vault_impl(
 /// 3. under the mutex again: [`VaultSession::finish_repair`], then the
 ///    [`ManifestDto`] of the opened session.
 ///
-/// `approvals` (#374 Task 9) is the consented recipient-widening set the
+/// `approvals` (#374) is the consented recipient-widening set the
 /// user approved after reviewing a `preview_repair` result; an empty vec
-/// preserves the pre-Task-9 fail-closed behavior (every widening rejected).
+/// preserves the pre-#374 fail-closed behavior (every widening rejected).
 fn repair_vault_core(
     state: &Mutex<VaultSession>,
     folder_path: &str,
@@ -263,7 +263,7 @@ fn repair_vault_core(
     })
 }
 
-/// Tauri-side entry point for the read-only repair preview (#374 Task 9).
+/// Tauri-side entry point for the read-only repair preview (#374).
 /// Thin delegating shell; logic lives in [`preview_repair_impl`].
 #[tauri::command]
 pub async fn preview_repair(
@@ -288,7 +288,7 @@ pub fn preview_repair_impl(
 }
 
 /// Preview crash residue in a vault authenticated by password, WITHOUT
-/// unlocking it (#374 Task 9). Read-only: writes nothing to disk, populates
+/// unlocking it (#374). Read-only: writes nothing to disk, populates
 /// no session state, and needs no per-vault device UUID (a preview isn't
 /// scoped to any one device's crash residue). Powers the "Repair now?"
 /// informed-consent prompt: the UI shows the returned recipient widenings

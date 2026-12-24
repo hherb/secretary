@@ -21,7 +21,7 @@ from conformance_lib.codec.manifest_encode import (
 from conformance_lib.sections.manifest_body_fixtures import _build_test_block_entry_bytes, _build_test_manifest_bytes
 
 def section_manifest_body_strict_subshapes_guard() -> tuple[bool, list[str]]:
-    """Pin the #585 fix round 2, Finding 3 fix: `kdf_params`, `vector_clock`
+    """Pin the #585 strict-subshape fix: `kdf_params`, `vector_clock`
     entries, and `vector_clock_summary` entries each have a FIXED shape in
     Rust with NO forward-compat `unknown` bag -- `parse_kdf_params` and
     `parse_vector_clock_entry` (`manifest/decode/entries.rs`) each end in a
@@ -29,7 +29,7 @@ def section_manifest_body_strict_subshapes_guard() -> tuple[bool, list[str]]:
     `WrongType`. The pre-fix Python decoder routed all three through
     blanket `cbor2.loads`/`cbor2.dumps`, silently accepting and
     round-tripping an extra key where Rust rejects it -- the OPPOSITE
-    polarity to Finding 1 (there an unrecognised key is retained and
+    polarity to the nested-entry fix (an unrecognised key retained and
     accepted; here it must be rejected), because `KdfParamsRef` and
     `VectorClockEntry` have no `unknown` bag at all, unlike `BlockEntry`/
     `TrashEntry`. Four rows:

@@ -121,7 +121,7 @@ pub(crate) fn map_core_vault_error_restore(e: VaultError) -> FfiVaultError {
         e @ VaultError::RestoreTargetMissing { .. } => FfiVaultError::CorruptVault {
             detail: detail::gated(e),
         },
-        // #399 Task 8: the block's TrashEntry is marked purged. Unlike
+        // #399: the block's TrashEntry is marked purged. Unlike
         // RestoreVerificationFailed / RestoreTargetMissing this is NOT an
         // integrity failure — it's an expected, intentional state (the
         // ciphertext was deliberately purged, locally or propagated from

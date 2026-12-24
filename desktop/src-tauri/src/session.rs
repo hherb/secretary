@@ -14,8 +14,8 @@
 //!   the unlocked state — borrows the manifest immutably, returns `f`'s
 //!   output or `AppError::NotUnlocked`.
 //! - `device_data_dir` is injected at construction time so integration
-//!   tests can drive a `TempDir`; Task 4's main.rs wiring threads
-//!   `dirs::data_dir().expect(...)` once at process startup.
+//!   tests can drive a `TempDir`; `main.rs`'s startup wiring threads
+//!   `dirs::data_dir()` once at process startup.
 
 use std::path::{Path, PathBuf};
 
@@ -42,8 +42,8 @@ pub struct UnlockedSession {
     /// Non-fatal warnings produced during unlock (clamped-on-load values,
     /// unknown settings version, settings record shape mismatch). Logged
     /// via `tracing::warn!` at unlock time so they're visible in stderr;
-    /// also retained here so Task 4's IPC layer can surface them to the
-    /// frontend as a banner without an extra vault read.
+    /// also retained here so the unlock command's `ManifestDto` carries them
+    /// to the frontend as a banner without an extra vault read.
     pub pending_warnings: Vec<AppWarning>,
     /// Absolute path the vault was opened from (re-auth, purge residue
     /// checks). Plain value, no secret material — the
@@ -71,8 +71,8 @@ impl Drop for UnlockedSession {
 }
 
 /// Outer session state. Wraps `UnlockedSession` in an `Option` so the
-/// locked state is `inner = None`. Task 4 will register this as
-/// `tauri::State<Mutex<VaultSession>>`; the timer thread in Task 5 takes
+/// locked state is `inner = None`. `main.rs` registers this as
+/// `tauri::State<Mutex<VaultSession>>`; `main::auto_lock_timer_loop` takes
 /// the same mutex each tick to check `should_auto_lock`.
 pub struct VaultSession {
     inner: Option<UnlockedSession>,
@@ -180,8 +180,8 @@ impl VaultSession {
     }
 
     /// Non-fatal warnings produced during the most recent unlock. Empty
-    /// while locked or when the settings record was clean. Task 4 wires
-    /// this through `#[tauri::command] get_pending_warnings` so the
+    /// while locked or when the settings record was clean. The unlock
+    /// command copies the same warnings into its `ManifestDto` so the
     /// frontend can render a banner alongside the manifest view.
     pub fn pending_warnings(&self) -> Vec<AppWarning> {
         self.inner
@@ -464,7 +464,7 @@ impl VaultSession {
     }
 
     /// Check if the session should auto-lock now. Called by the timer thread
-    /// (Task 5) under the session mutex each tick.
+    /// (`main::auto_lock_timer_loop`) under the session mutex each tick.
     pub fn should_auto_lock(&self, threshold_ms: u64) -> bool {
         self.is_unlocked() && self.idle.is_expired(threshold_ms, now_ms())
     }

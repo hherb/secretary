@@ -1,7 +1,7 @@
 """Declaration discovery for the error-payload hygiene guard (#474, #480, #486).
 
 Moved out of the former single-file `scripts/check-error-payload-hygiene.py` in
-#486 (task 3). Everything here answers "what thiserror enums / structs, type
+#486. Everything here answers "what thiserror enums / structs, type
 aliases, and consts does this guard know about" -- the tree-global facts
 `is_data_free` (`payload_guard.types`) and the scan passes in the entry point
 classify fields against. Read the entry point's module docstring first for
@@ -15,19 +15,19 @@ type-alias and `const` discovery to `payload_guard.alias_const`, and the
 `Detail` / `GatedDetail` decoys to `payload_guard.decoys`.
 
 Two names below (`ERROR_ATTR_RE`, `STRUCT_RE`) are not part of this module's
-own "discovery" vocabulary and are not literally what task 3's brief listed
+own "discovery" vocabulary and are not literally what #486's brief listed
 as this module's exports. They were pulled in anyway, verbatim, because
 `discover_error_struct_declarations` needs them, and Python resolves a
 function's free variables against ITS OWN module's globals, not its
 caller's -- so once that function moved here, its dependencies had to move
-with it. `rules/e1.py`'s `scan_source` (#486 task 4) is the only outside
+with it. `rules/e1.py`'s `scan_source` (#486) is the only outside
 consumer, and imports them back from here; the reverse direction is not
 possible, since `discovery.py` sits below `rules/*` in this package's
 dependency order (`config` -> `lexer`, `parsing` -> `types`, `use_tree`,
 `scopes` -> `alias_const`, `decoys` -> `discovery` -> `rules/*` -> `scan`).
 
-Task 3 pulled in `skip_attributes` and `split_top_level` for the same reason;
-task 4 moved both on to `payload_guard.parsing`, because rule modules need
+#486 pulled in `skip_attributes` and `split_top_level` for the same reason,
+then moved both on to `payload_guard.parsing`, because rule modules need
 them too (`rules/e1.py`, `rules/e2.py`) and importing them from HERE would
 invert the layering. This module imports `skip_attributes` back from there.
 """
@@ -156,7 +156,7 @@ def discover_declarations(
 
 def enclosing_enum_names(raw: str) -> list[tuple[int, int, str]]:
     """`[(body_start, body_end, enum_name)]` for every `enum NAME { ... }`
-    body span in `raw` (#480 review finding 2).
+    body span in `raw` (#480 review).
 
     Recovers the OWNING enum's name for a variant `scan_source` locates via
     `VARIANT_RE`, so rule E2's allowlist key can include it —
@@ -254,7 +254,7 @@ def discover_error_struct_declarations(raw: str) -> list[tuple[str, int, int]]:
       (b): the fake declaration's NAME is indistinguishable from a real
       one's once the position is discarded, so an author could authorise
       `impl GatedDetail for crate::x::LeakError` from inside a string
-      literal. Task 2 flagged this as an inert residual because E4 had no
+      literal. This was once deemed an inert residual because E4 had no
       consumer yet; E4 now has one, so the walk moved to `discovery_view`,
       where a declaration written inside a literal simply is not there.
       `BP19` pins it.
@@ -341,17 +341,17 @@ def _discover_tier_inputs(
 
     The 4th return value, `alias_candidate_names`, is the RAW spelling set
     BEFORE that collision-drop — every name EVER seen as a `type X = Y;`
-    LHS anywhere in `sources`, resolved or not (#500 fix round 2, review
-    finding "Important 1"). This is deliberately NOT the same set as
+    LHS anywhere in `sources`, resolved or not (#500 review). This is
+    deliberately NOT the same set as
     `frozenset(aliases)`: collision-drop is fail-CLOSED for tier-3 credit
     (a dropped name loses a resolution, denying more) but was found to be
     fail-OPEN when the SAME resolved dict was reused as a gated-field-
     carve-out DENY trigger (`is_bridge_field_safe`'s alias-shadow check,
-    #500 fix round 1) — a colliding name resolves to NOTHING, so "member of
+    #500) — a colliding name resolves to NOTHING, so "member of
     the resolved dict" stops meaning "shadowed" the moment a second,
     conflicting `type Detail = ...;` appears anywhere else in the root,
     silently un-denying the very spelling the collision makes LESS
-    trustworthy, not more. Verified by execution: the fix-round-1 fixture
+    trustworthy, not more. Verified by execution: the alias-shadow fixture
     alone produced 2 findings; adding a second bridge-root file containing
     only `type Detail = Vec<u8>;` took it to zero. A shadow claim is "this
     spelling means more than one thing here", which the RAW candidate set

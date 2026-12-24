@@ -39,7 +39,7 @@ use secretary_ffi_bridge::error::FfiVaultError;
 ///
 /// `FolderInvalid` folds to `Io { detail }` here because the bridge
 /// surfaces the underlying IO context but not the caller's chosen path.
-/// Task 4's command handlers, which DO know the user-picked path, will
+/// The command handlers in `commands/`, which DO know the user-picked path,
 /// construct `VaultPathNotFound` / `VaultPathNotAVault` directly at the
 /// boundary so the UI can render the path-specific affordance.
 pub fn map_ffi_error(e: FfiVaultError) -> AppError {
@@ -74,10 +74,10 @@ pub fn map_ffi_error(e: FfiVaultError) -> AppError {
             detail: format!("invalid mnemonic on password-only unlock path: {detail}"),
         },
 
-        // Pre-unlock filesystem failure. Task 4's command handlers replace
+        // Pre-unlock filesystem failure. The command handlers replace
         // this with the path-aware VaultPathNotFound / VaultPathNotAVault
         // construction at the boundary; here we fold to the generic Io
-        // bucket so any pre-Task-4 code path surfaces something coherent.
+        // bucket so any other code path surfaces something coherent.
         FfiVaultError::FolderInvalid { detail } => AppError::Io {
             detail: detail.into_string(),
         },
@@ -119,7 +119,7 @@ pub fn map_ffi_error(e: FfiVaultError) -> AppError {
             block_uuid_hex: detail.into_string(),
         },
 
-        // #399 Task 8: restore precondition — the TrashEntry is marked
+        // #399: restore precondition — the TrashEntry is marked
         // purged. Typed variant (distinct from TrashEntryNotFound) so the
         // UI can tell "permanently deleted" apart from "already restored".
         // Same bridge contract as above: `detail` is the bare hex.

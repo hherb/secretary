@@ -2,9 +2,9 @@
 //! `core/tests/sync_kat.rs` (per-block-divergent fixture builders +
 //! sync_once driver are common to both binaries).
 //!
-//! Extracted from the proptest binary in C.1.1b Task 15 to keep the
+//! Extracted from the proptest binary in C.1.1b to keep the
 //! proptest file under the 500-LOC project soft cap (see CLAUDE.md /
-//! repo feedback). Re-used by `sync_kat.rs` in C.1.1b Task 16 — the
+//! repo feedback). Re-used by `sync_kat.rs` in C.1.1b — the
 //! KAT vectors' `concurrent_merge_apply_decisions` family builds the
 //! same fixtures via `scenario` ∈ {`no_veto`, `single_veto`,
 //! `two_veto`}.
@@ -449,8 +449,8 @@ pub fn drive_sync_once_concurrent(folder: &std::path::Path) -> (VaultBundle, Dif
 
 /// Read the canonical block's decrypted records via a fresh `open_vault`
 /// so the caller's stale state doesn't contaminate the assertion.
-/// Consumed by properties 2 and 3; will be consumed by sync_kat.rs in
-/// later C.1.1b Task 16 vectors (per-record post-commit assertions).
+/// Consumed by properties 2 and 3, and by sync_kat.rs's
+/// per-record post-commit assertions.
 #[allow(dead_code)]
 pub fn read_canonical_block_records(folder: &std::path::Path, block_uuid: [u8; 16]) -> Vec<Record> {
     let password = fixtures::golden_vault_001_password();

@@ -89,7 +89,7 @@ fn plaintext_to_canonical(plaintext: &BlockPlaintext) -> CanonicalMap<'_> {
 
 // `to_canonical_vec` (used by `plaintext_to_canonical` / `encode_plaintext`
 // above) and `encode_canonical_map` (NOT called by this file any more as of
-// #547 Task 5, but still with real production callers elsewhere in the
+// #547, but still with real production callers elsewhere in the
 // crate — not enumerated here, since a cached caller list goes stale; read
 // the callers directly rather than trusting a list) both live in
 // [`crate::vault::canonical`], so every canonical-CBOR layer shares one
@@ -122,7 +122,7 @@ fn plaintext_to_canonical(plaintext: &BlockPlaintext) -> CanonicalMap<'_> {
 ///    their spec types (delegates to `record::decode_value`, the same
 ///    map-parsing core [`crate::vault::record::decode`] uses). Unlike
 ///    `record::decode`, this does NOT re-encode-and-byte-compare each
-///    record in isolation — #547 Task 6 removed that per-record check when
+///    record in isolation — #547 removed that per-record check when
 ///    it removed the per-record re-serialise buffer it depended on.
 /// 8. The bytes are themselves canonical (re-encode-and-compare) — over
 ///    the WHOLE plaintext, which is what makes rule 7's per-record check
@@ -189,7 +189,7 @@ pub fn decode_plaintext(bytes: &[u8]) -> Result<BlockPlaintext, BlockError> {
     // `record::decode`. Catches indefinite-length items, non-canonical
     // map key order, and non-shortest length / integer prefixes — for
     // NESTED records too, now that `take_records` below no longer runs
-    // `record::decode`'s own per-record byte check (#547 Task 6): see
+    // `record::decode`'s own per-record byte check (#547): see
     // `a_non_canonical_nested_record_is_still_rejected` in
     // `plaintext/tests/decode.rs`, which proves this whole-plaintext check
     // subsumes it.
@@ -221,7 +221,7 @@ pub fn decode_plaintext(bytes: &[u8]) -> Result<BlockPlaintext, BlockError> {
 /// same reason `record::parse_record_map` does: the caller borrows from a
 /// [`SecretValueTree`] it holds and cannot hand over ownership without
 /// first cloning the whole list, which would reintroduce the unwiped copy
-/// this design removes (#547 Task 6).
+/// this design removes (#547).
 fn parse_plaintext_map(map: &[(Value, Value)]) -> Result<BlockPlaintext, BlockError> {
     let mut block_version: Option<u32> = None;
     let mut block_uuid: Option<[u8; BLOCK_UUID_LEN]> = None;
@@ -296,7 +296,7 @@ fn parse_plaintext_map(map: &[(Value, Value)]) -> Result<BlockPlaintext, BlockEr
 ///
 /// The previous path re-serialised each record `Value` into a plaintext
 /// `Vec<u8>` and called [`crate::vault::record::decode`] on it — an unwiped
-/// buffer per record per block open (#547 Task 6), and, since
+/// buffer per record per block open (#547), and, since
 /// `record::decode` byte-compares its own re-encode, a PER-RECORD
 /// canonicality check this function no longer gets for free.
 /// [`decode_plaintext`]'s own whole-plaintext re-encode-and-compare (which

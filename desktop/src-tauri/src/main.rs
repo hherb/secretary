@@ -3,8 +3,8 @@
 //! D.1.1 walking skeleton. Modules (`auto_lock`, `commands`, `constants`,
 //! `dtos`, `errors`, `session`, `settings`, `timer`) live in the sibling
 //! library crate ([`secretary_desktop`]) so integration tests in
-//! `tests/*.rs` can reach them. Task 4 wired the [`commands`] surface
-//! into the Tauri `invoke_handler`; Task 5 adds the auto-lock timer
+//! `tests/*.rs` can reach them. This file wires the [`commands`] surface
+//! into the Tauri `invoke_handler` and adds the auto-lock timer
 //! thread, spawned between `Builder::build` and `App::run`. A startup
 //! failure up to `App::run` is logged as one structured `error!` line and
 //! exits non-zero (#133). Not covered: Tauri creates the config-declared

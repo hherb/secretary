@@ -17,8 +17,8 @@ entry, a `[target.*.dependencies]` entry, or a Cargo feature ALIAS that
 transitively enables it — puts the hatch into the shipped artifact, and
 nothing else in CI would notice.
 
-REWRITE HISTORY (#500 fix round 2)
------------------------------------
+REWRITE HISTORY (#500 review, round 2)
+---------------------------------------
 The original guard was a line-based `awk` matcher over `find | Cargo.toml`.
 An independent reviewer found three Important-severity bypasses, every one
 of which still returns "OK" while placing `for_test` in `cargo build
@@ -96,7 +96,7 @@ just the self-test's own PASS/FAIL lines.
 FIX ROUND 4 — two more Important findings; both are the closure keying on
 the WRONG THING, at opposite ends of a dependency edge
 ------------------------------------------------------------------------
-Finding R1 (a REGRESSION round 3 introduced). Round 2 checked
+R1 (a REGRESSION round 3 introduced). Round 2 checked
 `default = [...]` with a per-manifest literal compare. Round 3 routed that
 check through the new GLOBAL closure map, which was keyed on
 `[package].name` and merged every same-named manifest's `[features]` table
@@ -143,7 +143,7 @@ one alone leaves a residue:
      closure stays correct even if a future allowlist ever exempts a
      duplicate.
 
-Finding R2 (dependency RENAMING evades the closure). Cargo dependency
+R2 (dependency RENAMING evades the closure). Cargo dependency
 edges and `dep/feat` forwarding strings key on the DEPENDENCY KEY, which
 `package = "..."` renames. The closure keyed on `[package].name`, so both
 of these passed:

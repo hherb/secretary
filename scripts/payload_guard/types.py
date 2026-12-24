@@ -91,7 +91,7 @@ def strip_field_attrs(text: str) -> str:
     A struct field's attribute precedes its NAME (`#[source]\\n source: T`);
     a tuple field's attribute precedes its TYPE (`#[from] T`, handled by
     `normalize_type` instead). `parse_fields` calls this on the NAME side of
-    a struct field — CRITICAL round-2 finding 1: `parse_fields` used to split
+    a struct field — a CRITICAL review finding: `parse_fields` used to split
     on the first `:` and take the name side VERBATIM, so
     `#[source]\\n    source: std::io::Error` produced a field literally named
     `"#[source]\\n    source"`. The placeholder `{source}` then never matched
@@ -252,7 +252,7 @@ def is_bridge_field_safe(
     or any other near-miss spelling still denies — the carve-out is for the
     literal named types, not "close enough."
 
-    `shadowed_type_names` (#500 fix round 2) is ALSO required, with NO
+    `shadowed_type_names` (#500 review) is ALSO required, with NO
     default, for the same reason `gated_field_types` has none: a spelling in
     this set DENIES unconditionally, before the `gated_field_types`
     membership check even runs, regardless of what caused the shadow or
@@ -264,12 +264,12 @@ def is_bridge_field_safe(
 
     1. Every RAW candidate `type X = Y;` alias LHS spelling anywhere in the
        root, collision or not (`discover_local_detail_decoys`'s sibling,
-       `_discover_tier_inputs`'s 4th return value — review finding
-       "Important 1", #500 fix round 2). Deliberately the PRE-collision-drop
+       `_discover_tier_inputs`'s 4th return value — #500 review).
+       Deliberately the PRE-collision-drop
        candidate set, not `frozenset(aliases)`: `aliases` (the RESOLVED
        dict, passed separately below for `is_data_free`'s tier-3
        resolution) drops a colliding spelling ENTIRELY, so `normalized in
-       aliases` — this function's own fix-round-1 check — went fail-OPEN
+       aliases` — this function's own earlier check — went fail-OPEN
        the moment a SECOND, conflicting `type Detail = ...;` appeared
        anywhere else in the root: a collision is stronger evidence the
        spelling is untrustworthy, not weaker, and dropping it from the

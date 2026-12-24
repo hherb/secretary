@@ -59,7 +59,7 @@ HEADER_PREFIX_LEN = 4 + 2 + 2 + 2 + VAULT_UUID_LEN + BLOCK_UUID_LEN + 8 + 8
 
 
 # ---------------------------------------------------------------------------
-# §2.0 Section 2 (PR-B, Task 15): full crypto verify against
+# §2.0 Section 2: full crypto verify against
 # `core/tests/data/golden_vault_001/`.
 #
 # Layout below: pure functions, top-down. Crypto primitives wrap the

@@ -1,4 +1,4 @@
-//! Cross-language sync-pass classification KAT — Task 6 of the D.1.13 plan.
+//! Cross-language sync-pass classification KAT (D.1.13).
 //!
 //! Pins the pause-on-conflict truth table that
 //! `secretary_cli::pipeline::sync_pass_pause_on_conflict` implements, plus the

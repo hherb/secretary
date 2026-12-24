@@ -1,4 +1,4 @@
-//! C.4 Task 4 — merger + adopter sync drivers.
+//! C.4 — merger + adopter sync drivers.
 //!
 //! These free functions wire the convergence harness's `Baseline` /
 //! `Device` handles to the *real* `sync_once` / `prepare_merge` /

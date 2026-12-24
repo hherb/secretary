@@ -6,7 +6,7 @@ letting `classify` discard the result. Every outcome-shaped assertion in this
 tree is blind to that: `classify` carries its OWN `if not liveness.live` arm,
 so deleting the runner's short-circuit leaves every control and every unit
 test green — the row still reports `NOT_LIVE`, just after burning the run's
-most expensive step (final whole-branch review, Finding 3; measured on the
+most expensive step (final whole-branch review; measured on the
 merge-base: self-test 18/18, pytest 63/63 with the short-circuit removed).
 
 The RESTORE guarantee had no assertion in either test layer until the PR #652
@@ -96,10 +96,10 @@ def test_a_live_row_does_execute_its_gate(tmp_path):
 
 
 def test_a_baseline_that_timed_out_is_not_reported_as_a_dirty_baseline(tmp_path):
-    """Finding 7, at unit scale — `controls.C13` is the same claim driven
-    through `--self-test`. A baseline that did not FINISH is not a baseline
-    that FAILED: `BASELINE_DIRTY` reads as "your tests are already red" and
-    sends a reader to fix tests that may be perfectly green."""
+    """The baseline-timeout rule, at unit scale — `controls.C13` is the same
+    claim driven through `--self-test`. A baseline that did not FINISH is not
+    a baseline that FAILED: `BASELINE_DIRTY` reads as "your tests are already
+    red" and sends a reader to fix tests that may be perfectly green."""
     (tmp_path / "m.py").write_text('TOKEN = "real"\n')
     spec = _live_spec(tmp_path, id="ORD3", gate="sleep 5", expect=Expect.RED, timeout=1)
 

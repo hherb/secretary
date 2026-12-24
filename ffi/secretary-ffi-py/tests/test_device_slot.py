@@ -140,7 +140,7 @@ def test_open_wrong_length_secret_raises_value_error(tmp_path: Path) -> None:
 
 
 def test_open_bad_uuid_and_bad_secret_reports_uuid_first(tmp_path: Path) -> None:
-    """Precedence pin (#513 Task 8): ``device_uuid`` is checked BEFORE
+    """Precedence pin (#513): ``device_uuid`` is checked BEFORE
     ``device_secret``.
 
     In the Rust source, the ``device_secret`` length check used to be a
@@ -172,7 +172,7 @@ def test_open_bad_uuid_and_bad_secret_reports_uuid_first(tmp_path: Path) -> None
 
 
 def test_open_bad_secret_beats_bad_folder_path(tmp_path: Path) -> None:
-    """Precedence pin (#513 Task 8): ``device_secret`` is checked BEFORE
+    """Precedence pin (#513): ``device_secret`` is checked BEFORE
     ``folder_path``'s UTF-8 validation. A correct-length ``device_uuid``
     with a wrong-length ``device_secret`` AND invalid-UTF-8 ``folder_path``
     must report the secret, not the path — asserted on message content for

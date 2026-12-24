@@ -15,13 +15,13 @@ use crate::vault::record::{self, Record, UnknownValue};
 // `use crate::cbor::{...}` there deliberately no longer names it, so a
 // plain `cargo build --release --workspace` (no `#[cfg(test)]` code
 // compiled) does not warn `unused_imports`. Test code still needs it: the
-// two pre-#547-Task-5
+// two pre-#547
 // oracle helpers below call it directly. Mirrors the identical
-// `encode_canonical_map` treatment just below and `record.rs`'s
-// `#547` Task 4 comment.
+// `encode_canonical_map` treatment just below and the record module's
+// `#547` comment in `record/test_support/mod.rs`.
 use crate::cbor::classify_de;
 // `encode_canonical_map` has no production caller left in `plaintext.rs`
-// after #547 Task 5, but still has real production callers elsewhere
+// after #547, but still has real production callers elsewhere
 // in the crate (not enumerated here, for the same reason — read the
 // callers directly rather than trusting a list), which is why it stays `pub`
 // on `crate::vault::canonical` rather than being deleted. The
@@ -29,12 +29,12 @@ use crate::cbor::classify_de;
 // longer names it, so a plain `cargo build --release --workspace` (no
 // `#[cfg(test)]` code compiled) does not warn `unused_imports`. Test
 // code still needs it: it is the last step of the retained round-trip
-// oracle below. Mirrors `record.rs`'s identical `#547` Task 4 comment.
+// oracle below. Mirrors `record/test_support/mod.rs`'s `#547` comment.
 use crate::vault::canonical::encode_canonical_map;
 
-// ---- #547 differential oracle: the pre-Task-5 round-trip path --------
+// ---- #547 differential oracle: the pre-#547 round-trip path ----------
 //
-// A verbatim copy of the pre-#547-Task-5 production trio
+// A verbatim copy of the pre-#547 production trio
 // (`plaintext_to_entries` + `records_to_value` + `unknown_to_value`,
 // finished off by the same `encode_canonical_map` call
 // `encode_plaintext` used to make), deliberately kept `#[cfg(test)]`
@@ -56,7 +56,7 @@ use crate::vault::canonical::encode_canonical_map;
 // unchanged. `unknown_to_value_for_test` made the same adaptation when
 // `UnknownValue::to_canonical_cbor` began returning `SecretBytes` (#900).)
 
-/// A verbatim copy of the pre-#547-Task-5 `records_to_value`. See the
+/// A verbatim copy of the pre-#547 `records_to_value`. See the
 /// note above.
 fn records_to_value_for_test(records: &[Record]) -> Result<Value, BlockError> {
     let mut items: Vec<Value> = Vec::with_capacity(records.len());
@@ -69,7 +69,7 @@ fn records_to_value_for_test(records: &[Record]) -> Result<Value, BlockError> {
     Ok(Value::Array(items))
 }
 
-/// A verbatim copy of the pre-#547-Task-5 `unknown_to_value`. See the
+/// A verbatim copy of the pre-#547 `unknown_to_value`. See the
 /// note above.
 fn unknown_to_value_for_test(u: &UnknownValue) -> Result<Value, BlockError> {
     let bytes = u.to_canonical_cbor()?;
@@ -78,7 +78,7 @@ fn unknown_to_value_for_test(u: &UnknownValue) -> Result<Value, BlockError> {
     Ok(val)
 }
 
-/// A verbatim copy of the pre-#547-Task-5 `plaintext_to_entries`. See
+/// A verbatim copy of the pre-#547 `plaintext_to_entries`. See
 /// the note above.
 fn plaintext_to_entries_for_test(
     plaintext: &BlockPlaintext,
@@ -113,7 +113,7 @@ fn plaintext_to_entries_for_test(
     Ok(entries)
 }
 
-/// A verbatim copy of the pre-#547-Task-5 `encode_plaintext` body. See
+/// A verbatim copy of the pre-#547 `encode_plaintext` body. See
 /// the note above.
 fn encode_plaintext_via_round_trip_for_test(
     plaintext: &BlockPlaintext,
@@ -144,7 +144,7 @@ fn random_unknown_value_for_test(rng: &mut impl rand_core::RngCore, len: usize) 
 /// need for an empty-fields mode, and adding one there only to serve
 /// this one block-level edge case would be scope creep on that
 /// module's fixture. This is deliberately NOT a second general-purpose
-/// record generator (that was review finding E2, fix round 1): it
+/// record generator (a #547 review flagged exactly that): it
 /// builds only the one degenerate state `random_record` doesn't cover,
 /// nothing else.
 fn random_record_with_empty_fields_for_test(rng: &mut impl rand_core::RngCore) -> Record {
@@ -174,8 +174,8 @@ fn random_record_with_empty_fields_for_test(rng: &mut impl rand_core::RngCore) -
 /// [`random_record_with_empty_fields_for_test`]); every other record
 /// comes from `record::random_record` — the SAME generator
 /// `record.rs`'s own differential test uses, re-exported `pub(crate)`
-/// for exactly this reuse (#547 Task 5 fix round 1, review finding
-/// E2).
+/// for exactly this reuse (#547, raised in its
+/// review).
 ///
 /// **The byte-vs-char pin belongs at THIS (block) level, not only at
 /// the record level `random_record` already provides — and an earlier
@@ -185,7 +185,7 @@ fn random_record_with_empty_fields_for_test(rng: &mut impl rand_core::RngCore) -
 /// RECORD's own fields, both sides route through the identical
 /// `record_to_canonical` → `CanonicalMap::serialize` — the oracle's
 /// `records_to_value_for_test` calls `record::encode`, which is
-/// exactly that call (Task 4) — so a `CanonicalMap::serialize`
+/// exactly that call (#547) — so a `CanonicalMap::serialize`
 /// comparator regression affects both sides identically and produces
 /// NO divergence at the record level, no matter how adversarial
 /// `random_record`'s field names are; verified by execution at the time

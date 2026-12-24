@@ -28,7 +28,7 @@ fuzz_target!(|data: &[u8]| {
             "record decode→encode roundtrip mismatch"
         );
 
-        // Defense-in-depth (B.4b Task 5): every successfully-decoded
+        // Defense-in-depth (B.4b): every successfully-decoded
         // `RecordFieldValue::Text` must wrap a valid-UTF-8 SecretString.
         // The structural guarantee is in place today (CBOR `tstr` per
         // RFC 8949 §3.1 + ciborium's `Value::Text` enforcement +

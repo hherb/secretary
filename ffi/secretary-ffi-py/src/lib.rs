@@ -279,17 +279,17 @@ fn secretary_ffi_py(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
         "VaultBlockNotInTrash",
         py.get_type::<VaultBlockNotInTrash>(),
     )?;
-    // #399 Task 8: restore_block against a purged block.
+    // #399: restore_block against a purged block.
     m.add("VaultBlockPurged", py.get_type::<VaultBlockPurged>())?;
 
-    // #399 Task 9: purge_block pyfunction + PurgeReport DTO. No new
+    // #399: purge_block pyfunction + PurgeReport DTO. No new
     // typed exception classes — purge_block's error surface
     // (VaultBlockNotInTrash, VaultFolderInvalid, VaultSaveCryptoFailure,
     // CorruptVault) is already registered above.
     m.add_class::<PurgeReport>()?;
     m.add_function(wrap_pyfunction!(purge_block, m)?)?;
 
-    // #399 Task 10: empty_trash pyfunction + EmptyTrashReport DTO. Same
+    // #399: empty_trash pyfunction + EmptyTrashReport DTO. Same
     // error surface as purge_block minus VaultBlockNotInTrash (empty_trash
     // takes no block_uuid, so it can never fire) — no new typed exception
     // classes needed.
@@ -416,7 +416,7 @@ fn secretary_ffi_py(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(repair_with_recovery, m)?)?;
     m.add_function(wrap_pyfunction!(repair_with_device_secret, m)?)?;
 
-    // #374 Task 8 — informed-consent surface: ApprovedWidening (input) +
+    // #374 — informed-consent surface: ApprovedWidening (input) +
     // preview_repair_with_* trio + RepairPreview / WideningReport /
     // AddedRecipient (output). Error surface unchanged: a preview that
     // finds nothing to repair raises the same classes as the plain

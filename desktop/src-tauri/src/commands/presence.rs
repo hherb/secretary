@@ -268,7 +268,7 @@ mod tests {
         assert!(matches!(err, AppError::NotUnlocked), "got {err:?}");
     }
 
-    /// Pins the wire format Task 5's TS `PresencePrefDto` relies on:
+    /// Pins the wire format `desktop/src/lib/presence.ts`'s `PresencePrefDto` relies on:
     /// `{ biometricEnabled: boolean; availability: 'available' | ... }`.
     #[test]
     fn presence_pref_dto_serializes_camel_case() {

@@ -39,7 +39,7 @@ pub(super) struct BlockReaderKeys {
 /// the lifetime of a `prepare_merge` call. The owner card is re-read
 /// from disk (Path B in the C.1.1b plan — VaultBundle does not cache
 /// the owner card today; adding a cache touches the 1a ingest layer,
-/// which is out of scope for Task 8). Returns a [`BlockReaderKeys`]
+/// which was out of scope for C.1.1b). Returns a [`BlockReaderKeys`]
 /// that holds every input the per-block `decrypt_block` call needs.
 ///
 /// Stack-residue discipline: the X25519 secret is copied into a local
@@ -56,7 +56,7 @@ pub(super) fn derive_block_reader_keys(
     // Re-load the owner card. Costs one manifest verify-and-decrypt
     // pass; the IBK is already cached on `identity`, so no Argon2id
     // re-derivation. The bundle could cache the owner card to skip
-    // this read (plan Path A) — deferred per "out of scope for Task 8".
+    // this read (plan Path A) — deferred as out of scope for C.1.1b.
     let (owner_card, _manifest, _envelope_bytes) =
         read_vault_manifest_full(vault_folder, identity, None)?;
 

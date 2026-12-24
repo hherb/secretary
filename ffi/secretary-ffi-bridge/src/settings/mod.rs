@@ -4,7 +4,7 @@
 //! constants + deterministic UUIDs), `parse` (pure string↔struct + bounds),
 //! `orchestration` (vault I/O over `read_block` / `save_block`).
 //!
-//! Task 1 wired `schema`; Task 2 added `parse`; Task 3 adds `orchestration`.
+//! `schema` and `parse` are pure; only `orchestration` touches the vault.
 
 pub mod orchestration;
 pub mod parse;

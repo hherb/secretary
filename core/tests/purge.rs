@@ -1,10 +1,10 @@
 //! Integration tests for the #399 purge/empty-trash slice.
 //!
-//! Task 2 landed `VaultError::BlockPurged` + the `restore_block` fail-fast
-//! guard, tested below by hand-setting the manifest marker on a normally-
+//! `VaultError::BlockPurged` + the `restore_block` fail-fast guard are
+//! tested below by hand-setting the manifest marker on a normally-
 //! trashed block (isolates the guard without needing `purge_block`).
 //!
-//! Task 3 (this file's remaining tests) exercises `purge_block` itself:
+//! The remaining tests exercise `purge_block` itself:
 //! the owner-only happy path, the shared-block classification, the
 //! `BlockNotInTrash` rejection for an unknown uuid, and idempotent
 //! re-purge (no second manifest re-sign).
@@ -139,7 +139,7 @@ fn restore_of_purged_block_returns_block_purged() {
 }
 
 // ---------------------------------------------------------------------------
-// purge_block — Task 3
+// purge_block
 // ---------------------------------------------------------------------------
 
 /// Mint a fully independent, self-signed `ContactCard` for use as an
@@ -332,7 +332,7 @@ fn re_purge_is_idempotent_no_second_resign() {
 }
 
 // ---------------------------------------------------------------------------
-// sweep_purged_trash_files — Task 4 (open-time purge-cleanup sweep)
+// sweep_purged_trash_files (open-time purge-cleanup sweep)
 // ---------------------------------------------------------------------------
 
 /// Re-sign `manifest` with the still-open identity and atomically write it,
@@ -603,7 +603,7 @@ fn sweep_removes_purged_blocks_residue() {
 }
 
 // ---------------------------------------------------------------------------
-// empty_trash — Task 5 (single-resign batch purge)
+// empty_trash (single-resign batch purge)
 // ---------------------------------------------------------------------------
 
 /// Build a fresh vault with three trashed blocks: one owner-only trashed

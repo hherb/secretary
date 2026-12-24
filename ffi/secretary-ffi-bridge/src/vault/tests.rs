@@ -137,7 +137,7 @@ fn open_vault_folder_missing_identity_bundle_returns_folder_invalid() {
 fn block_summaries_returns_pinned_layout_for_v1() {
     // Pin the BlockSummary list against the golden_vault_001_inputs.json
     // `block_summaries` array. If this test fails, either the fixture
-    // changed (re-pin the JSON via Task 2 Step 2's helper) or the
+    // changed (re-pin the JSON to match) or the
     // BlockSummary projection has drifted (fix block_entry_to_summary).
     let folder = fixture_folder("golden_vault_001");
     let out = open_vault_with_password(&folder, VAULT_001_PASSWORD).unwrap();
@@ -156,7 +156,7 @@ fn block_summaries_returns_pinned_layout_for_v1() {
     let pinned: serde_json::Value = serde_json::from_str(&json_str).expect("valid JSON");
     let pinned_summaries = pinned["block_summaries"]
         .as_array()
-        .expect("block_summaries is an array — was Task 2 Step 3 completed?");
+        .expect("block_summaries is an array in golden_vault_001_inputs.json");
 
     assert_eq!(
         summaries.len(),
@@ -269,7 +269,7 @@ fn open_vault_manifest_wipe_returns_empty_defaults() {
 #[test]
 fn vault_folder_accessor_returns_path_when_live_and_none_when_wiped() {
     // Pin the bridge-internal vault_folder accessor's contract.
-    // record::read_block (B.4b Task 3) depends on this returning
+    // record::read_block (B.4b) depends on this returning
     // Some(path) before wipe and None after, so a regression here
     // would surface as a bogus FfiVaultError::CorruptVault from
     // read_block rather than a clean failure.
@@ -414,7 +414,7 @@ fn snapshot_for_save_block_returns_some_quintuple_when_live_and_none_when_wiped(
     );
     // ManifestFile carries the on-disk header for re-sign chaining;
     // structural sanity is enough here (the full re-sign pipeline is
-    // exercised by save_block tests in Task 2).
+    // exercised by the `save/tests.rs` suite).
     assert_eq!(
         manifest_file.header.vault_uuid, body.vault_uuid,
         "manifest envelope vault_uuid must match body vault_uuid",

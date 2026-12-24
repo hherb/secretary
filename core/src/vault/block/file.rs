@@ -134,7 +134,7 @@ fn decode_signature_suffix(bytes: &[u8]) -> Result<(Fingerprint, HybridSig, &[u8
     // surface this as SigError::InvalidSignatureLength via the Sig
     // variant would conflate parse errors with sign / verify failures
     // and break symmetry with SigEdWrongLength (PR #1 review-fix
-    // 97af857 / Task 4 fix 7fa9a7b discipline).
+    // 97af857 / fix 7fa9a7b discipline).
     if sig_pq_len != crate::crypto::sig::ML_DSA_65_SIG_LEN {
         return Err(BlockError::SigPqWrongLength { found: sig_pq_len });
     }

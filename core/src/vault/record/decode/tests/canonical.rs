@@ -286,7 +286,7 @@ fn reject_duplicate_keys() {
 /// the error variant for, and additionally asserts the parsed tree was
 /// wiped.
 ///
-/// **Updated to `before + 2` by Task 2 (#561), and re-tightened to an
+/// **Updated to `before + 2` by #561, and re-tightened to an
 /// exact count in review.** `decode` now parses through
 /// `crate::cbor::from_secret_reader` instead of plain
 /// `ciborium::de::from_reader`; that call's own `CborScratch` wipes

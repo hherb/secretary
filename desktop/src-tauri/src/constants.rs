@@ -10,7 +10,7 @@
 //! The settings-record schema (`SETTINGS_*` names, the `AUTO_LOCK_*` /
 //! `REAUTH_WINDOW_*` / `RETENTION_WINDOW_*` bounds, `REQUIRE_PASSWORD_DEFAULT`,
 //! `MS_PER_DAY`, and `deterministic_uuid_16`) moved to
-//! `secretary_ffi_bridge` (Task 1 of the mobile-vault-settings epic) so
+//! `secretary_ffi_bridge` (the mobile-vault-settings epic) so
 //! desktop and mobile share one Rust definition of the on-disk schema —
 //! re-exported below rather than redefined.
 

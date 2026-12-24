@@ -1,4 +1,4 @@
-//! preview_repair arms (#374 Task 6): read-only widening reports with
+//! preview_repair arms (#374): read-only widening reports with
 //! display names + fingerprints, empty preview for plainly-adoptable
 //! residue, and the fail-closed §10 baseline posture at preview time.
 

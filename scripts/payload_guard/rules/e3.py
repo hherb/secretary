@@ -142,7 +142,7 @@ SANCTIONED_CTOR_RE = re.compile(r"pub\(crate\)\s+fn\s+([a-z_][a-z0-9_]*)\s*\(")
 # file — since neither DECLARES anything in the sanctioned module. Same blind
 # spot rule E4 records for `GatedDetail`.
 #
-# `&secretary_core::vault::VaultError` (#500 fix round 1) grants NOTHING the
+# `&secretary_core::vault::VaultError` (#500) grants NOTHING the
 # set did not already admit: `&impl GatedDetail` is below, and `VaultError` is
 # one of the E4-reviewed `GatedDetail` impls, so every existing constructor
 # taking `&impl GatedDetail` can already be called with one. Naming the
@@ -177,7 +177,7 @@ SAFE_PARAM_TYPES = frozenset(
 STR_PARAM_CTOR_EXCEPTIONS: frozenset[str] = frozenset()
 
 
-# A LOCAL declaration of a type called `Detail` (#500 fix round 1).
+# A LOCAL declaration of a type called `Detail` (#500).
 #
 # `SAFE_PARAM_TYPES` matches the SPELLING `Detail`; it does not resolve the
 # name. In the BRIDGE that is exactly right — `pub struct Detail(String)` is
@@ -201,8 +201,8 @@ STR_PARAM_CTOR_EXCEPTIONS: frozenset[str] = frozenset()
 # the structural guarantee as conditional on the name resolving to
 # `secretary_ffi_bridge::Detail`.
 #
-# `LOCAL_DETAIL_TYPE_RE` itself now lives in `decoys.py` (#500 fix round
-# 2, review finding "Important 2"; in `discovery.py` until #874), imported
+# `LOCAL_DETAIL_TYPE_RE` itself now lives in `decoys.py` (#500 review; in
+# `discovery.py` until #874), imported
 # back from there: rule E2's gated-field carve-out (`is_bridge_field_safe`, via
 # `discover_local_detail_decoys`) needed the identical match — a decoy
 # `Detail` declared OUTSIDE the sanctioned module shadows the spelling for
@@ -830,7 +830,7 @@ def _split_call_arg_spans(
             # { q }` — would otherwise drive `depth` negative, and a
             # top-level `,` right after would then read `depth == 0` as
             # false and stop registering as a separator: a review finding
-            # (fix round 1), fail-CLOSED (a literal hint got misread as
+            # (#515 review), fail-CLOSED (a literal hint got misread as
             # part of a longer, unrecognised argument and denied) but the
             # only way this function's depth tracking could shift a real
             # argument into the wrong index.
@@ -969,10 +969,10 @@ def initializer_is_gated(
        misreporting that same declaration as an unsanctioned construction
        site). Found live: without this, `pub enum FooError { #[error("boom:
        {detail}")] Boom { detail: Detail }, }` — an ordinary DECLARATION,
-       the exact shape Task 3 (#500) is about to introduce across the bridge
+       the shape #500 uses for every `Detail`-typed bridge field
        — read to `GATED_INIT_RE` identically to a construction site and
        produced a spurious E3 finding (`BN28`), which would have reddened
-       the real scan the moment Task 3 landed a single `Detail`-typed field.
+       the real scan the moment #500 landed a single `Detail`-typed field.
 
        GATED BEHIND THE TERMINATOR (regression fix, found in final review):
        a genuine declaration's type position is always closed by `)` (a

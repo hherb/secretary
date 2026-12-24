@@ -20,9 +20,9 @@
 //! 3. [`BlockPlaintext`] / [`encode_plaintext`] / [`decode_plaintext`] —
 //!    the canonical-CBOR document that lives inside `aead_ct` (§6.3).
 //!    Record CBOR shape is delegated to `super::record` — its
-//!    `record_to_canonical` on encode (embedded inline, #547 Task 5), and
+//!    `record_to_canonical` on encode (embedded inline, #547), and
 //!    `record::decode_value` on decode (reads the already-parsed subtree
-//!    directly, #547 Task 6; the byte-level canonicality re-check
+//!    directly, #547; the byte-level canonicality re-check
 //!    [`crate::vault::record::decode`] itself performs is instead subsumed by this
 //!    module's own whole-plaintext re-encode-and-compare); this module only
 //!    owns the block-level framing (`block_version`, `block_uuid`,
@@ -183,13 +183,13 @@ pub struct BlockHeader {
 /// [`Record`]s built by `record::decode_value` on the decode side — it
 /// reads the record subtree directly out of this block's own parsed tree
 /// rather than re-serialising it and calling [`crate::vault::record::decode`]
-/// (#547 Task 6), the same "no per-record byte round-trip" property the
+/// (#547), the same "no per-record byte round-trip" property the
 /// next paragraph describes for the encode direction. On encode, each
 /// record's canonical map is embedded directly via
 /// `record_to_canonical` — the same borrowing helper
 /// [`crate::vault::record::encode`] itself calls — nested straight into this
 /// block's own canonical map (`plaintext_to_canonical`); there is no
-/// per-record byte serialise-then-reparse step (#547 Task 5). Note that
+/// per-record byte serialise-then-reparse step (#547). Note that
 /// this calls `record_to_canonical` directly, **not**
 /// `super::record::encode`: a future validation or wipe step added inside
 /// `record::encode` itself (as opposed to inside `record_to_canonical`,

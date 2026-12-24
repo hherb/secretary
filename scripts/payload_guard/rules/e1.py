@@ -159,7 +159,7 @@ def scan_source(
     (the `core` root) still pass `frozenset()`, matching `core`'s own
     `ScanRoot.gated_field_types`.
 
-    `shadowed_type_names` (#500 fix round 2) is the SAME kind of REQUIRED,
+    `shadowed_type_names` (#500 review) is the SAME kind of REQUIRED,
     no-default parameter, for the same reason: it names every
     `gated_field_types` spelling shadowed by a same-named local declaration
     elsewhere in the root (a raw `type X = Y;` alias candidate, collision or
@@ -175,7 +175,7 @@ def scan_source(
     """
     src = strip_comments(raw)
     # Only computed in bridge_mode — see the call site's comment (#480
-    # review finding 2) and `enclosing_enum_names`'s own docstring. Core
+    # review) and `enclosing_enum_names`'s own docstring. Core
     # behaviour (`bridge_mode=False`) never reads this.
     enum_spans = enclosing_enum_names(raw) if bridge_mode else []
     findings: list[Finding] = []
@@ -259,7 +259,7 @@ def scan_source(
         # the message below interpolates anything, is `transparent`, or is
         # itself UNPARSED for an unrelated reason.
         #
-        # #480 review finding 2: the key must include the OWNING type name,
+        # #480 review: the key must include the OWNING type name,
         # not just the variant's own — `SettingsWarning::Corrupt` and
         # `SettingsParseError::Corrupt` are the LIVE instance of two
         # DIFFERENT types sharing a variant name, which collided on the bare

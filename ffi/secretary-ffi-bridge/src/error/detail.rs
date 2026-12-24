@@ -129,8 +129,8 @@ impl Detail {
     /// and `cargo clippy --tests` both compile a production call to it
     /// CLEAN once a consumer wires the dev-dependency.
     ///
-    /// RE-VERIFIED on this workspace (#500 Task 3 Step 6b) rather than on the
-    /// synthetic two-crate probe Task 1 had to use, now that `ffi-uniffi` and
+    /// RE-VERIFIED on this workspace (#500) rather than on the
+    /// synthetic two-crate probe used before it, now that `ffi-uniffi` and
     /// `desktop` request the feature from `[dev-dependencies]`. With a
     /// production `pub fn probe_launder(runtime: String) -> Detail` calling
     /// `Detail::for_test` planted in THIS file, the five gates reported error
@@ -560,7 +560,7 @@ mod tests {
     // `Detail`'s own behaviour, built through `for_test` rather than a
     // sanctioned constructor: the property under test is that the type has no
     // construction path outside `detail.rs`, and `for_test` is the only way in
-    // from a test. Ungated by `feature = "test-support"` since #500 Task 3 —
+    // from a test. Ungated by `feature = "test-support"` since #500 —
     // the `cfg(all(test, not(feature)))` counterpart means `for_test` now
     // resolves in BOTH bridge test configurations, so gating this test would
     // silently skip it in the commoner one (plain `cargo test -p

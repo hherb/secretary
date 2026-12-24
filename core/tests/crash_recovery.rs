@@ -1195,7 +1195,7 @@ fn repair_vault_rejects_rollback_plant() {
 /// concurrent clock ({A:1} committed vs {B:1} on disk) must be refused.
 /// (The same-device fork — Equal clock, same recipient set, different
 /// bytes — is already pinned by `repair_rejects_equal_set_different_bytes`
-/// from the Task 6 review fix; do not duplicate it.)
+/// from an earlier review fix; do not duplicate it.)
 #[test]
 fn repair_vault_rejects_concurrent_clock_transplant() {
     let (dir, _mnemonic, pw) = make_fast_vault(72, "Owner");
@@ -1793,8 +1793,8 @@ fn repair_rejects_approval_after_committed_entry_changed() {
 // These pin that Gate 3b's shape check (Equal clock ∧ pure adds only) runs
 // BEFORE the approval lookup — an approval can never license a non-eligible
 // widening shape, however exactly it matches the residue's block_uuid /
-// file_fingerprint / added-recipients. They are expected to pass immediately
-// after Task 2; a failure here means the gate order in
+// file_fingerprint / added-recipients. They are expected to pass whenever the
+// shape guard is in place; a failure here means the gate order in
 // `core/src/vault/repair/orchestration.rs` regressed (fix the gate, not the
 // test).
 // ---------------------------------------------------------------------------
@@ -2252,7 +2252,7 @@ fn repair_all_or_nothing_with_partial_approvals() {
 }
 
 // ---------------------------------------------------------------------------
-// preview_repair — Task 4: read-only consent-eligible-widening preview
+// preview_repair — read-only consent-eligible-widening preview
 // ---------------------------------------------------------------------------
 
 /// `preview_repair` reports the crashed-share consent-eligible widening

@@ -16,7 +16,7 @@ use crate::vault::VaultError;
 /// security note below — a card failing self-verify is skipped, not
 /// fatal). Returns an empty vec if `contacts/` does not exist.
 ///
-/// Extracted from [`resolve_recipient_uuids`] (#374 Task 4) so
+/// Extracted from [`resolve_recipient_uuids`] (#374) so
 /// `preview_repair`'s recipient name/fingerprint lookup and the repair
 /// path's fingerprint→uuid resolution share one scan implementation.
 pub(crate) fn scan_verified_contact_cards(folder: &Path) -> Result<Vec<ContactCard>, VaultError> {

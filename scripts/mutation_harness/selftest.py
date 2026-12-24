@@ -32,7 +32,7 @@ the same fail-open one level up, because a denominator read off a declaration
 says nothing about what ran. `execution_census` closes it: labels are
 collected as they execute and compared against `declared_labels()`.
 
-Fix round 2 closed a real vacuity here (Finding 1): `check_journal_refusal`
+A review closed a real vacuity here: `check_journal_refusal`
 used to exercise only the `Journal` API, never `mutate.py`'s own refusal
 block — deleting that block left this control PASSING. It now imports and
 calls `mutate.main` directly, capturing stdout/stderr so the self-test's own
@@ -205,7 +205,7 @@ def check_no_bytecode_written() -> tuple[bool, str]:
 def check_restore_failed_is_observable() -> tuple[bool, str]:
     """RESTORE_FAILED must reach a CALLER, not just get raised past one.
 
-    Until fix round 2, `run_mutations`'s `finally` block built a
+    Until a review fix, `run_mutations`'s `finally` block built a
     `MutationResult` row for this outcome and then immediately lost it: the
     `raise` immediately after `results.append(...)` propagated past the
     function's own `return results`, so no caller — `mutate.main` included —
@@ -345,8 +345,8 @@ class Check:
 
 
 # The registry. Adding a check means adding a row here; there is no other way
-# to get one invoked, which is the property the final whole-branch review's
-# Finding 2 asked for: previously `total` was `len(POSITIVE) + len(NEGATIVE) +
+# to get one invoked, which is the property the final whole-branch review
+# asked for: previously `total` was `len(POSITIVE) + len(NEGATIVE) +
 # 5` and the coverage set carried a hardcoded `RESTORE_FAILED`, so deleting a
 # check's INVOCATION (leaving the function intact) printed "18/18 checks
 # passed" and a green coverage line having run 17. That is the dual of a trap
@@ -362,8 +362,8 @@ STANDALONE_CHECKS: tuple[Check, ...] = (
     Check("RESTORE_FAILED", "observable via mutate.main",
           check_restore_failed_is_observable, Outcome.RESTORE_FAILED),
     # Counted like any other check rather than printed as a free extra line
-    # (fix round 2, Finding 6), and now derived rather than hardcoded as the
-    # `+ 5` that finding produced.
+    # (a review fix), and now derived rather than hardcoded as the
+    # `+ 5` that fix first produced.
     Check("outcome coverage", "every outcome in §5.5 has a control or check",
           check_outcome_coverage),
 )
@@ -381,7 +381,7 @@ def declared_labels() -> tuple[str, ...]:
 def execution_census(declared: Sequence[str], executed: Sequence[str]) -> tuple[bool, str]:
     """Did the run actually EXECUTE what the three tables declare?
 
-    Deriving the printed total from the tables (Finding 2's fix) closes a
+    Deriving the printed total from the tables (the registry above) closes a
     dropped table ROW — the count moves — but on its own it re-creates the
     same fail-open one level up, which is what deleting the whole
     `STANDALONE_CHECKS` loop demonstrated during the fix: five declared checks

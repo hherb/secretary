@@ -12,7 +12,7 @@ use crate::vault::record::*;
 /// undocumented.
 ///
 /// `pub(crate)`, re-exported through `test_support/mod.rs` and then
-/// `record/mod.rs` (#547 Task 5 fix round 1): a caller needs to name these
+/// `record/mod.rs` (#547): a caller needs to name these
 /// variants to drive [`random_record`], and `block.rs`'s own differential
 /// test is exactly that caller — see the comment on the `record/mod.rs`
 /// re-export for why widening this (same-crate, `#[cfg(test)]` only) is
@@ -63,7 +63,7 @@ pub(crate) enum TombstoneState {
 /// already-documented substitution.
 ///
 /// `pub(crate)`, re-exported through `test_support/mod.rs` and then
-/// `record/mod.rs` (#547 Task 5 fix round 1): originally `block.rs`'s own
+/// `record/mod.rs` (#547): originally `block.rs`'s own
 /// differential test duplicated a much smaller, ASCII-only local generator
 /// rather than reuse this one, on the theory that "record.rs's fixture already
 /// covers record-level edge cases exhaustively." Review caught the category

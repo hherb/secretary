@@ -259,7 +259,7 @@ fn not_a_map(_base: &[u8]) -> Vec<u8> {
 
 /// The base plus an eleventh entry keyed by an integer instead of text.
 ///
-/// Fix round 1 (IMPORTANT 2): the first version ignored the base entirely
+/// An earlier version ignored the base entirely
 /// (a one-entry map `a1 01 00`), which also carried an unknown key and ten
 /// missing required fields — three faults, not one. Splicing into the full
 /// base instead leaves every other entry well-typed and present, so the

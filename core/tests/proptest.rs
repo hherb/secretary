@@ -547,7 +547,7 @@ mod vault {
 
     /// Strategy for one `RecordField`. Per-field `unknown` left empty —
     /// modelling forward-compat unknowns in proptest adds significant
-    /// strategy complexity beyond Task 7's scope; the fixed KATs and the
+    /// strategy complexity beyond this strategy's scope; the fixed KATs and the
     /// integration tests in `core/tests/conflict.rs` /
     /// `core/tests/vault_e2e.rs` cover that path. (This cited
     /// `core/tests/vault.rs` until the #584 review; that file contains no
@@ -1816,7 +1816,7 @@ mod manifest_props {
         /// Construction: sign the body honestly (so AEAD is valid under
         /// the chosen IBK / nonce / header), then flip a byte in `sig_ed`
         /// to break the Ed25519 half. `verify_manifest` MUST return an
-        /// error — the orchestrator pattern (Task 11 `open_vault`)
+        /// error — the orchestrator pattern (`open_vault`)
         /// enforces verify-then-decrypt; this property pins the verify
         /// half rejects independently.
         ///

@@ -28,7 +28,7 @@
 //!
 //! See `docs/superpowers/specs/2026-08-05-474-error-payload-hygiene-design.md`.
 //!
-//! Split into a directory module (#547 Task 3): this file keeps the codec
+//! Split into a directory module (#547): this file keeps the codec
 //! error classification; `secret_tree` (a private submodule) holds
 //! `SecretValueTree` / `SecretEntries`, the zeroize-on-drop wrapper for
 //! what `ciborium::de::from_reader` itself allocates while parsing — a

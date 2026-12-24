@@ -165,7 +165,7 @@ pub fn save_block(
 
     // Step 7: atomic-write the block file. blocks/ subdirectory is created
     // if missing; filename is the lowercase hyphenated UUID + ".cbor.enc"
-    // (mirrors Task 10's contacts/<uuid>.card pattern).
+    // (mirrors the contacts/<uuid>.card naming pattern).
     let blocks_dir = folder.join(BLOCKS_SUBDIR);
     std::fs::create_dir_all(&blocks_dir).map_err(|e| VaultError::Io {
         context: "failed to create blocks/ subdirectory",

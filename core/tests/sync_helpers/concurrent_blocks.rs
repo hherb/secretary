@@ -20,7 +20,7 @@ pub struct SiblingFiles<'a> {
     pub block_suffix: &'a str,
 }
 
-/// Per-block-divergent two-manifest fixture for C.1.1b Task 13's veto
+/// Per-block-divergent two-manifest fixture for C.1.1b's veto
 /// tests. Writes BOTH a canonical block file (with `canonical.records`)
 /// AND a sibling block file at
 /// `blocks/<uuid>.cbor.enc<sibling_files.block_suffix>` (with
@@ -60,7 +60,7 @@ pub struct SiblingFiles<'a> {
 /// - `canonical.block_clock` and `sibling.block_clock` MUST be
 ///   concurrent (or sibling strictly dominate canonical) — otherwise
 ///   `ingest_block_divergence` skips this block and the bundle's
-///   `diverging_blocks` is empty (same outcome as Task 9's smoke test).
+///   `diverging_blocks` is empty (same outcome as `sync_merge.rs`'s rewrite smoke test).
 /// - `canonical.manifest_clock` and `sibling.manifest_clock` MUST be
 ///   concurrent — otherwise `sync_once` returns a non-`ConcurrentDetected`
 ///   outcome and the merge pipeline never engages.
@@ -70,7 +70,7 @@ pub struct SiblingFiles<'a> {
 ///   [`crate::sync::enumerate_block_siblings`] (any filename strictly
 ///   starting with `<uuid>.cbor.enc` and not equal to it qualifies).
 /// - `sibling_files.manifest_filename` MUST start with `"manifest.cbor.enc"`
-///   for the same reason — see Task 8's existing helpers for the
+///   for the same reason — see `manifests.rs`'s existing helpers for the
 ///   convention.
 ///
 /// `now_ms` is written into both blocks' `header.last_mod_ms` AND both

@@ -351,7 +351,7 @@ fn replay_fingerprint_repair(name: &str, v: &FingerprintRepairVector) {
     // Corrupt the canonical block file by flipping a single byte. The
     // manifest still references the OLD block fingerprint; the on-disk
     // bytes hash to a different value; `open_vault`'s eager
-    // `verify_block_fingerprints` step (Task 5) detects the mismatch.
+    // `verify_block_fingerprints` step detects the mismatch.
     let block_path = sync_helpers::block_file_path(&folder, &block_uuid);
     let mut bytes = std::fs::read(&block_path)
         .unwrap_or_else(|e| panic!("vector {name} read block failed: {e}"));

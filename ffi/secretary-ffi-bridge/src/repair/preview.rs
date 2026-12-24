@@ -1,4 +1,4 @@
-//! Read-only `preview_repair` FFI projection (#374 Task 6).
+//! Read-only `preview_repair` FFI projection (#374).
 //!
 //! Three arms mirror the three `repair_vault_with_*` arms in
 //! [`super::orchestration`] — same unlock mapping (password →

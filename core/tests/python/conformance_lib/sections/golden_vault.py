@@ -33,7 +33,7 @@ from conformance_lib.wire.vault_toml import parse_vault_toml
 
 
 def section2_golden_vault_001() -> tuple[bool, list[str]]:
-    """Run Task 15's full crypto verify against golden_vault_001.
+    """Run the Section 2 full crypto verify against golden_vault_001.
 
     Returns (ok, lines). Loads every input fixture, runs the verify
     path, then re-runs against three tampered in-memory copies to

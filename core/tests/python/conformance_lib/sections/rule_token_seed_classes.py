@@ -70,7 +70,7 @@ _BUNDLE_FILE_CLASSES: dict[str, str] = {
     "unsupported_version__format_version_below": "UnsupportedEnvelopeVersion",
 }
 
-# Check 2 (CRITICAL, fix round 1): the Python class every `contact_card`
+# Check 2: the Python class every `contact_card`
 # seed must be rejected with, keyed by file stem -- the same default-deny
 # discipline `_BLOCK_FILE_CLASSES` gives `block_file`, and for the identical
 # reason: `wrong_type` is carried by both `CardWrongType` and
@@ -106,7 +106,7 @@ _CONTACT_CARD_CLASSES: dict[str, str] = {
     "non_canonical_unclassified__non_shortest_created_at": "CardNonCanonical",
 }
 
-# Check 2's per-target class table, keyed by target name (fix round 1): one
+# Check 2's per-target class table, keyed by target name: one
 # lookup instead of an `elif target == ...` per target, so another
 # class-checked target is one dict entry, not a new branch.
 #

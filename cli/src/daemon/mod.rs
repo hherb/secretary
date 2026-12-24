@@ -19,10 +19,10 @@
 //! [`crate::watcher::debounce`] documents: every fresh
 //! [`crate::watcher::WatcherEvent::SyncCandidate`] *resets* the deadline. The
 //! sync only fires once an entire debounce window has elapsed without
-//! a new event. The previous design (see C.2 Task 7 plan §"Plan
+//! a new event. The previous design (see the C.2 plan's §"Plan
 //! deviation" in the handoff) used a blocking `std::thread::sleep` in
 //! the match arm and effectively degraded to *leading-edge with burst
-//! coalescing* — that contradicted the semantic Task 6's debounce
+//! coalescing* — that contradicted the semantic the debounce
 //! module + its 5 unit tests pin. The closure-shaped loop (`runtime`) uses
 //! the `poll` timeout itself as the debounce timer, which is the
 //! straightforward implementation of trailing-edge semantics.
@@ -78,7 +78,7 @@ pub struct DaemonConfig {
     /// keep flag-flip assertions fast.
     pub shutdown_poll_interval: Duration,
     /// Cancellation flag set by the signal handler (SIGINT/SIGTERM,
-    /// landing in Task 8). The loop polls this flag at most every
+    /// see `crate::signal`). The loop polls this flag at most every
     /// [`Self::shutdown_poll_interval`].
     pub shutdown_flag: Arc<AtomicBool>,
 }

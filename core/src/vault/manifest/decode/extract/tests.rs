@@ -128,7 +128,7 @@ fn rejects_wrong_type_for_vault_uuid() {
 /// Regression: ensures `decode_manifest` rejects a fixed-length `bstr`
 /// field whose byte count is wrong. `vault_uuid` is `bstr 16`; here we
 /// supply 15 bytes so `take_fixed_bytes::<16>` fails its
-/// `<[u8; N]>::try_from` conversion (#547 Task 7b: was `Vec::try_into`
+/// `<[u8; N]>::try_from` conversion (#547: was `Vec::try_into`
 /// before the borrow conversion — same failure, different spelling).
 #[test]
 fn rejects_invalid_byte_length_for_vault_uuid() {

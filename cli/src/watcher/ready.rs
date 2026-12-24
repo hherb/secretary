@@ -143,7 +143,7 @@ impl Clock for RealClock {
 /// Performs **one** `stat()`, sleeps for exactly `window` via
 /// [`Clock::sleep`], then performs a **second** `stat()` and compares.
 /// This is a single probe, **not** a retry loop: a still-changing file
-/// yields `Ok(false)` on the first miss. The driver (Task 7's daemon
+/// yields `Ok(false)` on the first miss. The driver (the daemon
 /// loop) provides the retry by re-firing this function on the next
 /// debounce tick — see [`super::debounce::step`].
 ///
