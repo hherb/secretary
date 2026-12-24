@@ -375,12 +375,22 @@ mod tests {
     }
 
     /// Every `first_unusable` field the warn events inside `f` carry.
+    ///
+    /// The capture is the process-wide default, installed once, and records
+    /// only on a thread inside this function. A scoped `with_default` lost
+    /// events (#972): while it is the only dispatcher, a callsite's first
+    /// registration takes its interest from the REGISTERING thread's default,
+    /// so a test thread with none cached `Interest::never` for everyone.
     fn captured_first_unusable(f: impl FnOnce()) -> Vec<String> {
-        use std::sync::{Arc, Mutex};
+        use std::cell::RefCell;
+        use std::sync::Once;
         use tracing::field::{Field, Visit};
         use tracing::span::{Attributes, Id, Record};
 
-        struct Capture(Arc<Mutex<Vec<String>>>);
+        thread_local! {
+            static SEEN: RefCell<Option<Vec<String>>> = const { RefCell::new(None) };
+        }
+        struct Capture;
         struct Fields<'a>(&'a mut Vec<String>);
         impl Visit for Fields<'_> {
             fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
@@ -399,16 +409,28 @@ mod tests {
             fn record(&self, _: &Id, _: &Record<'_>) {}
             fn record_follows_from(&self, _: &Id, _: &Id) {}
             fn event(&self, event: &tracing::Event<'_>) {
-                event.record(&mut Fields(&mut self.0.lock().unwrap()));
+                SEEN.with_borrow_mut(|seen| {
+                    if let Some(seen) = seen {
+                        event.record(&mut Fields(seen));
+                    }
+                });
             }
             fn enter(&self, _: &Id) {}
             fn exit(&self, _: &Id) {}
         }
 
-        let seen = Arc::new(Mutex::new(Vec::new()));
-        tracing::subscriber::with_default(Capture(Arc::clone(&seen)), f);
-        let got = seen.lock().unwrap().clone();
-        got
+        static INSTALL: Once = Once::new();
+        INSTALL.call_once(|| {
+            tracing::subscriber::set_global_default(Capture)
+                .expect("nothing else in this test binary installs a global subscriber");
+        });
+        // shortcut: a thread mid-way through registering a callsite as the
+        // global default goes in can still store `never` after this; that
+        // window is once per process and nanoseconds wide.
+        tracing::callsite::rebuild_interest_cache();
+        SEEN.set(Some(Vec::new()));
+        f();
+        SEEN.take().expect("captures do not nest")
     }
 
     /// The refusal's warn line names the refused block's own recorded file,
@@ -440,6 +462,23 @@ mod tests {
         });
         let want = "/mine: signature does not verify".to_owned();
         assert_eq!(logged, vec![want.clone(), want]);
+    }
+
+    /// A thread with no capture that reaches the warn callsite first, while a
+    /// capture is live, must not make the capture miss it (#972). Run alone
+    /// (`--exact`) it is the first to register the callsite.
+    #[test]
+    fn a_capture_survives_another_thread_registering_the_callsite_first() {
+        let collisions = [(BLOCK, TrashCollision::TrashedVersionUnavailable)]
+            .into_iter()
+            .collect();
+        let logged = captured_first_unusable(|| {
+            std::thread::scope(|s| {
+                s.spawn(|| ensure_trash_collisions_are_decided(&collisions, &BTreeMap::new()));
+            });
+            assert!(ensure_trash_collisions_are_decided(&collisions, &BTreeMap::new()).is_err());
+        });
+        assert_eq!(logged, vec![first_unusable(None)]);
     }
 
     /// The warn line names the unusable file and why, not a fixed list of
