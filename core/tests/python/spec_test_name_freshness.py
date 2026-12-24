@@ -32,7 +32,8 @@ Suggested CI invocation (no workflow file shipped — separate decision):
 Exit codes (mirrors core/tests/python/conformance.py):
     0  - all citations resolve or are allowlisted; no stale allowlist
     1  - drift detected (unresolved or stale-allowlist)
-    2  - scan setup failure (missing input, malformed allowlist, etc.)
+    2  - scan setup failure (missing input, malformed allowlist, etc.), or
+         an unrecognised flag (argparse usage error; no scan runs)
 """
 
 from __future__ import annotations
@@ -1375,6 +1376,36 @@ docs/threat-model.md::concurrent_tombstone_wins_preserves_live_unknown
     return failures
 
 
+def _self_test_argv() -> list[str]:
+    """A near-miss flag must be a usage error, not a silent scan (#913).
+
+    Spawns this script for real: what matters is that `main()` rejects the
+    flag, which a parser-only check would not see.
+    """
+    failures: list[str] = []
+    for flag in ("--self-tset", "--audit-allowlst"):
+        try:
+            proc = subprocess.run(
+                [sys.executable, str(Path(__file__).resolve()), flag],
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+        except subprocess.TimeoutExpired:
+            failures.append(f"argv {flag!r}: child still running after 300 s (a scan, not a usage error)")
+            continue
+        if (
+            proc.returncode != 2
+            or "unrecognized arguments" not in proc.stderr
+            or proc.stdout
+        ):
+            failures.append(
+                f"argv {flag!r}: expected exit 2 with a usage error and no scan, "
+                f"got exit {proc.returncode}, stdout {proc.stdout[:200]!r}"
+            )
+    return failures
+
+
 def run_self_test() -> int:
     """Run the in-script smoke fixture. Returns 0 on PASS, 1 on FAIL."""
     sections: list[tuple[str, list[str]]] = [
@@ -1382,6 +1413,7 @@ def run_self_test() -> int:
         ("indexers", _self_test_indexers()),
         ("resolution", _self_test_resolution()),
         ("allowlist", _self_test_allowlist()),
+        ("argv", _self_test_argv()),
     ]
     any_fail = False
     for name, failures in sections:
@@ -1454,7 +1486,8 @@ def _build_parser() -> argparse.ArgumentParser:
 
 def main() -> int:
     parser = _build_parser()
-    args, _ = parser.parse_known_args()
+    # Strict: an unrecognised flag is a usage error (exit 2), never a scan (#913).
+    args = parser.parse_args()
 
     if args.self_test:
         return run_self_test()
