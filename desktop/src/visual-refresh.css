@@ -21,6 +21,7 @@
   --color-on-primary: #fffdf8;
   --color-danger: #b4232c;
   --color-danger-bg: #fff0f0;
+  --color-on-danger: #fffdf8;
   --color-warning: #946200;
   --color-warning-bg: #fff5d9;
   --color-success: #28734f;
@@ -61,6 +62,8 @@
     --color-on-primary: #10182a;
     --color-danger: #ff858b;
     --color-danger-bg: #351c24;
+    /* Dark text over the light-red fill: theme.css's white was 2.34:1 here (#889). */
+    --color-on-danger: #10182a;
     --color-warning: #efc467;
     --color-warning-bg: #332a19;
     --color-success: #71c899;
