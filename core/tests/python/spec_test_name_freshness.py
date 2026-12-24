@@ -32,7 +32,8 @@ Suggested CI invocation (no workflow file shipped — separate decision):
 Exit codes (mirrors core/tests/python/conformance.py):
     0  - all citations resolve or are allowlisted; no stale allowlist
     1  - drift detected (unresolved or stale-allowlist)
-    2  - scan setup failure (missing input, malformed allowlist, etc.)
+    2  - scan setup failure (missing input, malformed allowlist, etc.), or
+         an unrecognised flag (argparse usage error; no scan runs)
 """
 
 from __future__ import annotations
@@ -1383,12 +1384,16 @@ def _self_test_argv() -> list[str]:
     """
     failures: list[str] = []
     for flag in ("--self-tset", "--audit-allowlst"):
-        proc = subprocess.run(
-            [sys.executable, str(Path(__file__).resolve()), flag],
-            capture_output=True,
-            text=True,
-            timeout=300,
-        )
+        try:
+            proc = subprocess.run(
+                [sys.executable, str(Path(__file__).resolve()), flag],
+                capture_output=True,
+                text=True,
+                timeout=300,
+            )
+        except subprocess.TimeoutExpired:
+            failures.append(f"argv {flag!r}: child still running after 300 s (a scan, not a usage error)")
+            continue
         if (
             proc.returncode != 2
             or "unrecognized arguments" not in proc.stderr
