@@ -272,6 +272,15 @@ jobs:
       # would silently track latest. Bump deliberately: `snap info kotlin`.
       - name: Install Kotlin compiler
         run: sudo snap install --classic --revision=98 kotlin # kotlin 2.4.0 (stable)
+      # Cache the two pinned jars (#985): #877's curl retries do not outlast a
+      # sustained Maven Central 429. The script skips a download when the jar is
+      # already in lib/, and still SHA-256-verifies both, so a bad cache entry
+      # fails closed. The key hashes the script, where the pins live.
+      - name: Cache pinned JNA + org.json jars
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ffi/secretary-ffi-uniffi/tests/kotlin/lib
+          key: kotlin-conformance-jars-${{ hashFiles('ffi/secretary-ffi-uniffi/tests/kotlin/run_conformance.sh') }}
       # Builds only the uniffi cdylib (no Tauri desktop crate → no GUI deps).
       - name: Kotlin uniffi conformance KAT replay
         run: bash ffi/secretary-ffi-uniffi/tests/kotlin/run_conformance.sh
