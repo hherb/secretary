@@ -38,7 +38,7 @@ pub enum Operation {
     ShareBlock,
     TrashBlock,
     RestoreBlock,
-    // Purge ops — issue #399 (Task 11a).
+    // Purge ops — issue #399.
     PurgeBlock,
     EmptyTrash,
 }
@@ -46,7 +46,7 @@ pub enum Operation {
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Expected {
-    // Boxed: the #399 Task 11a purge_report / empty_trash_report additions
+    // Boxed: the #399 purge_report / empty_trash_report additions
     // pushed OkPayload past clippy::large_enum_variant's threshold relative
     // to the Err variant.
     Ok(Box<OkPayload>),
@@ -72,10 +72,10 @@ pub struct OkPayload {
     // v2 lifecycle ops:
     #[serde(default)]
     pub post_state: Option<PostState>,
-    // purge_block (#399, Task 11a). Present only on purge_block Ok vectors.
+    // purge_block (#399). Present only on purge_block Ok vectors.
     #[serde(default)]
     pub purge_report: Option<ExpectedPurgeReport>,
-    // empty_trash (#399, Task 11a). Present only on empty_trash Ok vectors.
+    // empty_trash (#399). Present only on empty_trash Ok vectors.
     #[serde(default)]
     pub empty_trash_report: Option<ExpectedEmptyTrashReport>,
 }

@@ -155,7 +155,7 @@ def test_a_non_string_path_is_rejected(tmp_path):
         parse_spec(bad, tmp_path)
 
 
-# --- Final whole-branch review, Findings 4/5: wrong-shaped input -----------
+# --- Final whole-branch review: wrong-shaped input -------------------------
 #
 # `str()` coercion is not validation. Two of these used to raise an UNTYPED
 # `TypeError: unhashable type` (never reaching `mutate.main`'s SpecError

@@ -1,5 +1,5 @@
 //! `golden_vault_001/` — the §15 cross-language conformance vector
-//! (Task 14 of PR-B).
+//! (the v1 reference vault).
 //!
 //! A complete v1 vault on disk: `vault.toml`, `identity.bundle.enc`,
 //! `manifest.cbor.enc`, one block under `blocks/`, and three signed

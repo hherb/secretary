@@ -25,11 +25,11 @@ use super::*;
 /// fingerprint or pass it forward to a sibling-manifest writer.
 ///
 /// The block's per-block `vector_clock_summary` and `last_modifier_device`
-/// are **preserved verbatim** from the cached manifest. Tasks that need
+/// are **preserved verbatim** from the cached manifest. Tests that need
 /// to force per-block divergence between canonical and sibling
-/// manifests must extend this helper (or compose with a future sibling
-/// writer) — out of scope for Task 9, which only needs a clean post-
-/// rewrite vault for the merge-layer smoke test.
+/// manifests use `fresh_vault_two_concurrent_blocks`
+/// (`concurrent_blocks.rs`) instead; this helper serves callers needing
+/// only a clean post-rewrite vault, e.g. the merge-layer smoke test.
 ///
 /// **Test helper: not crash-safe.** The block file is written before
 /// the manifest is re-signed, so a crash between the two `std::fs::write`

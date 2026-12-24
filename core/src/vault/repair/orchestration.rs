@@ -201,7 +201,7 @@ pub fn repair_vault(
     };
 
     // Pass 1 — read-only classification via the single-source
-    // classifier (#374 Task 4). All-or-nothing: any gate failure
+    // classifier (#374). All-or-nothing: any gate failure
     // returns before anything is staged or written. The classifier
     // decides HOW a block's on-disk residue relates to the committed
     // entry; only the policy decision for a consent-eligible widening
@@ -335,7 +335,7 @@ pub fn repair_vault(
     })
 }
 
-/// Read-only preview of what [`repair_vault`] would find (#374 Task 4):
+/// Read-only preview of what [`repair_vault`] would find (#374):
 /// every consent-eligible recipient widening in the vault's crash
 /// residue, with the recipients' verified display names and identity
 /// fingerprints so a caller can present an informed consent prompt
@@ -421,7 +421,7 @@ pub fn preview_repair(
     }
 
     // Name lookup for the added recipients: scan contacts/ once (shared
-    // scanner, #374 Task 4) rather than once per widening. Keyed by the
+    // scanner, #374) rather than once per widening. Keyed by the
     // CARD's own identity fingerprint (§6.1: BLAKE3 over the card's
     // canonical CBOR, which covers its embedded public keys) — never by
     // `contact_uuid`. `verify_self` only proves a card is internally

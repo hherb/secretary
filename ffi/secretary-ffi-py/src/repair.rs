@@ -23,7 +23,7 @@
 //! freshness, or the recipient-widening guard) refused the on-disk residue
 //! — no change was written.
 //!
-//! ## Informed consent (#374 Task 8)
+//! ## Informed consent (#374)
 //!
 //! `approvals` licenses consent-eligible recipient-widening crash residue
 //! (the crashed-`share_block` shape). `None` (the default — existing

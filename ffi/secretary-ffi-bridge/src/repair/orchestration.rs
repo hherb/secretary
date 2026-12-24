@@ -62,7 +62,7 @@ use crate::vault::orchestration::{split_core_open_vault, OpenVaultOutput};
 /// Map the FFI-seam approvals slice into the [`RepairPolicy`] the three
 /// arms hand to core `repair_vault`. An empty `approvals` slice is the
 /// documented safe zero-value: it maps to [`RepairPolicy::FailClosed`],
-/// replacing the Task 2 hardcoded stopgap. A non-empty slice licenses
+/// replacing the earlier hardcoded stopgap. A non-empty slice licenses
 /// ONLY the exact widenings named — every other consent-eligible shape
 /// (missing approval, mismatched fingerprint, mismatched added-recipient
 /// set) still refuses inside core's classification (see

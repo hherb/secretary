@@ -109,7 +109,7 @@ def test_run_gate_records_a_timeout(tmp_path):
 
 
 def test_a_timed_out_gate_is_not_credited_as_a_catch(tmp_path):
-    """Regression for the Important finding (fix round 1): `run_gate`'s
+    """Regression for a review finding: `run_gate`'s
     timeout handler records exit_code 124, which a naive `is_red` read as a
     failure — so for an `expect="red"` row with an empty `expect_red` (a
     legitimate, common shape; `_spec()`'s default), a naive `classify` read

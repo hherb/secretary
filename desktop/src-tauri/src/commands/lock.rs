@@ -8,14 +8,14 @@
 //!
 //! `notify_activity` is a no-op when locked (per `VaultSession::notify_activity`
 //! itself). Frontend debouncing at `ACTIVITY_NOTIFY_MIN_INTERVAL_MS` (2 s)
-//! lands in Task 6; the Rust handler is intentionally cheap so per-call
+//! lives in `desktop/src/lib/auto_lock.ts`; the Rust handler is intentionally cheap so per-call
 //! cost is negligible even without it.
 //!
 //! Tauri event payload schema for `vault-locked`:
 //! ```json
 //! { "reason": "explicit" | "auto" }
 //! ```
-//! Task 5's auto-lock timer emits the same event with `reason: "auto"`.
+//! `main::auto_lock_timer_loop` emits the same event with `reason: "auto"`.
 
 use std::sync::Mutex;
 
@@ -97,14 +97,14 @@ mod tests {
     #[test]
     fn vault_locked_event_name_is_kebab_case() {
         // Pin the Tauri event name — Svelte's `listen('vault-locked', ...)`
-        // (Task 6) depends on this exact string. A typo here is silent at
+        // (in `App.svelte`) depends on this exact string. A typo here is silent at
         // build time and only surfaces as a missed toast at runtime.
         assert_eq!(VAULT_LOCKED_EVENT, "vault-locked");
     }
 
     #[test]
     fn lock_reason_constants_match_frontend_discriminator() {
-        // The frontend AppError-style discriminated union (Task 6) keys off
+        // `App.svelte`'s `VaultLockedPayload` discriminated union keys off
         // these literal strings. Pin both so a rename here can't desync
         // the wire format from the TS layer silently.
         assert_eq!(LOCK_REASON_EXPLICIT, "explicit");
@@ -115,7 +115,7 @@ mod tests {
     fn explicit_lock_event_payload_serializes_to_expected_json() {
         // Exercises the same `vault_locked_payload` helper the `lock`
         // command calls — so a typo in the production call site (e.g.,
-        // renaming the JSON key) is caught here, not only in Task 6's
+        // renaming the JSON key) is caught here, not only in `App.svelte`'s
         // listener at runtime.
         assert_eq!(
             vault_locked_payload(LOCK_REASON_EXPLICIT).to_string(),
@@ -126,7 +126,7 @@ mod tests {
     #[test]
     fn auto_lock_event_payload_serializes_to_expected_json() {
         // Mirror of the explicit-reason test for the auto-lock path; the
-        // timer thread in `main::auto_lock_timer_loop` (Task 5) calls
+        // timer thread in `main::auto_lock_timer_loop` calls
         // `vault_locked_payload(LOCK_REASON_AUTO)` so this same assertion
         // covers its emit body.
         assert_eq!(

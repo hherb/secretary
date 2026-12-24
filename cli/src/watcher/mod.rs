@@ -14,7 +14,7 @@
 //!
 //! The [`notify::RecommendedWatcher`](https://docs.rs/notify) integration
 //! that produces the actual event stream lives in [`notify_driver`]
-//! (Task 7) and consumes both pure pieces through a
+//! and consumes both pure pieces through a
 //! [`WatcherEvent`]-emitting driver.
 
 pub mod debounce;
@@ -57,7 +57,7 @@ mod tests {
 
     #[test]
     fn watcher_event_copy_round_trip() {
-        // Pin the `Copy` derive — Task 7's daemon loop passes these by
+        // Pin the `Copy` derive — `daemon::runtime::run` passes these by
         // value across debounce/poll/shutdown branches; losing `Copy`
         // would force `.clone()` calls at every match arm.
         let original = WatcherEvent::SyncCandidate;
@@ -67,8 +67,8 @@ mod tests {
 
     #[test]
     fn watcher_event_debug_is_non_empty() {
-        // Pin a Debug shape so operators see informative log lines (the
-        // daemon loop in Task 7 will log `?event` on every tick).
+        // Pin a Debug shape so a `?event` log line, if one is added to
+        // the daemon loop, would be informative.
         assert!(!format!("{:?}", WatcherEvent::SyncCandidate).is_empty());
         assert!(!format!("{:?}", WatcherEvent::PollTick).is_empty());
         assert!(!format!("{:?}", WatcherEvent::ShutdownRequested).is_empty());

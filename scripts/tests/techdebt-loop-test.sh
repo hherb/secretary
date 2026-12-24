@@ -256,7 +256,7 @@ t_teardown
 # Scenario tests bypass the real timeout machinery: its watcher calls
 # `sleep`, which the stub turns into an instant no-op, so the watcher would
 # TERM the fake claude in a race. run_with_timeout has its own tests
-# (Task 2); here we run the worker command directly — but backgrounded and
+# (above); here we run the worker command directly — but backgrounded and
 # explicitly `wait`ed (like the real function), not called synchronously in
 # the foreground. Verified empirically: bash only notices a pending TERM/INT
 # trap promptly while blocked in the `wait` builtin; a plain foreground
@@ -294,7 +294,7 @@ make_stub_env() {
   echo 0 > "$COUNTER"
   cat > "$STUB/claude" <<'EOF'
 #!/bin/bash
-# Evidence trail (review finding 2): record argv + the env-var contract the
+# Evidence trail (from review): record argv + the env-var contract the
 # driver promised the worker, before doing anything else, so a wrong flag
 # or wrong var name fails a test instead of passing silently.
 echo "argv=$* smoke=${TECHDEBT_SMOKE:-} force=${TECHDEBT_FORCE_ISSUE:-} epics=${TECHDEBT_INCLUDE_EPICS:-} apikey=${ANTHROPIC_API_KEY:-}" \
@@ -426,7 +426,7 @@ t_assert_ok "summary reports 1 skipped" grep -q "skipped: 1" "$T_TMP/main-out"
 t_teardown
 
 # ---- single-shot mode exit code reflects the sole attempt's outcome ----
-# (review finding 1: a scripting caller invoking --issue N or --smoke needs
+# (from review: a scripting caller invoking --issue N or --smoke needs
 # a non-zero exit when that one attempt failed, not a blanket exit 0.)
 t_setup; make_stub_env failed
 run_main --issue 11
@@ -440,7 +440,7 @@ t_assert_eq "single-shot merged exits 0" "0" "$MAIN_RC"
 t_assert_ok "--issue 11 passes force=11 to the worker" grep -q "force=11" "$CLAUDE_CALLS"
 t_teardown
 
-# ---- driver-contract fidelity (review finding 2): assert on the fake
+# ---- driver-contract fidelity (from review): assert on the fake
 # claude's recorded argv/env, not just on the outcome it produces, so a
 # wrong flag name or wrong env var would fail these tests. ----
 t_setup; make_stub_env merged dry
@@ -481,7 +481,7 @@ t_assert_ok "--include-epics sets TECHDEBT_INCLUDE_EPICS=1 for the worker" \
   grep -q "epics=1" "$CLAUDE_CALLS"
 t_teardown
 
-# ---- parse_args direct unit test (review finding 3a): --timeout/--max-wait/
+# ---- parse_args direct unit test (from review): --timeout/--max-wait/
 # --max-issues had no direct coverage; run parse_args itself rather than
 # only inferring its effect through a full main() scenario. ----
 t_setup
@@ -495,7 +495,7 @@ t_assert_eq "parse_args sets MAX_ISSUES" "3" "$MAX_ISSUES"
 TIMEOUT_HOURS=3; MAX_WAIT_HOURS=6; MAX_ISSUES=0
 t_teardown
 
-# ---- main --setup-labels dispatch (review finding 3b): exits 0, creates
+# ---- main --setup-labels dispatch (from review): exits 0, creates
 # all 7 labels via the stubbed gh, and never takes the run lock. ----
 t_setup
 STUB="$T_TMP/bin"
@@ -651,7 +651,7 @@ t_teardown
 # died before its own Step-9 verify-and-close. The PENDING arm cannot catch
 # this (the PR is no longer open), so the LANDED scan must also read the
 # OPEN claimed-issue list; finish_adopted_cycle then closes the issue, as
-# it already does when a watched merge lands. (cairn-ehr PR #321 review finding 1.)
+# it already does when a watched merge lands. (cairn-ehr PR #321 review.)
 t_setup; make_stub_env crash dry
 GH_CALLS="$T_TMP/gh-calls"; : > "$GH_CALLS"; export GH_CALLS
 cat > "$STUB/gh" <<'EOF'

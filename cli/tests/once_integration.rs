@@ -11,9 +11,9 @@
 //!   `core/tests/data/golden_vault_001/`. Each test stages its own
 //!   tempdir (vault + state-dir) so they don't interfere when run in
 //!   parallel under `cargo test`'s default scheduler.
-//! - **Out of scope:** the `run` subcommand's daemon loop — Task 10
-//!   wires the two-instance convergence test plus the cross-platform
-//!   `notify` quirk pin. The `run` subcommand's `--ready-window-ms`,
+//! - **Out of scope:** the `run` subcommand's daemon loop — see
+//!   `two_instance_convergence.rs` plus the cross-platform
+//!   `notify` quirk pin in `notify_quirk.rs`. The `run` subcommand's `--ready-window-ms`,
 //!   `--debounce-ms`, and `--poll-interval-secs` flags are covered by
 //!   `cli/src/args.rs::tests` (parse-only) and by the daemon's own unit
 //!   tests in `cli/src/daemon/tests/`; this file exercises the `once`
@@ -22,7 +22,7 @@
 //! ## Why these tests live in a separate file
 //!
 //! `cli/tests/main_validate.rs` covers the args-layer validation
-//! contract (Task 1) — that one stays terse and stub-message-free.
+//! contract — that one stays terse and stub-message-free.
 //! `cli/tests/pipeline_integration.rs` covers the [`run_one`] library
 //! API directly against the same golden vault. This file is the only
 //! place the actual `secretary-sync` binary is driven end-to-end with

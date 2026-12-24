@@ -157,9 +157,9 @@ fn parse_block_entry(v: &Value) -> Result<BlockEntry, ManifestError> {
                 take_fixed_bytes::<UUID_LEN>(val, KEY_BLOCK_UUID)
             })?,
             KEY_BLOCK_NAME => {
-                // #547 Task 7b: `block_name` is user-visible plaintext
+                // #547: `block_name` is user-visible plaintext
                 // within the encrypted manifest (see the doc comment on
-                // `BlockEntry::block_name`) — the exact content this task
+                // `BlockEntry::block_name`) — the exact content that issue
                 // exists to cover; the design spec's "manifest.rs carries
                 // no decrypted user content" premise was false precisely
                 // because of this field (see the corrected "Scope note").

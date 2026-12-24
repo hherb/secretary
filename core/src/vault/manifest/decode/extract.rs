@@ -14,11 +14,11 @@ use crate::vault::record::{RecordError, UnknownValue};
 // fourth caller materialises).
 // ---------------------------------------------------------------------------
 
-/// Borrows rather than consumes throughout this whole helper family (#547
-/// Task 7b): every caller holds `v`/`k` as a reference into the
+/// Borrows rather than consumes throughout this whole helper family
+/// (#547): every caller holds `v`/`k` as a reference into the
 /// [`SecretValueTree`](crate::cbor::SecretValueTree) `decode_manifest`
 /// **itself** holds — not one of `decode_manifest`'s callers, as an
-/// earlier version of this comment said (#547 Task 8 review — corrected
+/// earlier version of this comment said (#547 review — corrected
 /// here rather than silently reworded). No caller of `decode_manifest`
 /// holds a `SecretValueTree` at all; `manifest.rs` has exactly one root,
 /// owned by `decode_manifest` (see `parse_manifest_map`'s doc). That
@@ -127,7 +127,7 @@ fn take_integer_i128(v: &Value, field: &'static str) -> Result<i128, ManifestErr
 /// re-decode through `UnknownValue::from_canonical_cbor` so any future
 /// tightening of the unknown-value invariant fires here too.
 ///
-/// Borrows rather than consumes (#547 Task 7b): every caller now holds
+/// Borrows rather than consumes (#547): every caller now holds
 /// `v` as a reference into a
 /// [`SecretValueTree`](crate::cbor::SecretValueTree) (directly for
 /// `parse_manifest_map`, or transitively via a parent entry map for
@@ -135,13 +135,13 @@ fn take_integer_i128(v: &Value, field: &'static str) -> Result<i128, ManifestErr
 /// ownership without first cloning the whole subtree. Unlike every
 /// `take_*` helper above, this conversion needs NO added clone at all:
 /// serialising only ever needed a borrow — `ciborium::ser::into_writer`'s
-/// `value` parameter is `&T` — so the pre-Task-7b `Value` parameter was
+/// `value` parameter is `&T` — so the pre-#547 owned `Value` parameter was
 /// already only used as `&v`. `UnknownValue::from_canonical_cbor` below
 /// still allocates its own fresh `Value` by re-parsing `buf`, exactly as
 /// it always has; that allocation is `UnknownValue`'s own, not a copy
 /// this function introduces.
 ///
-/// The output buffer is pre-reserved (#560 review). Task 7b removed the
+/// The output buffer is pre-reserved (#560 review). #547 removed the
 /// added CLONE from this function but left `buf` a bare `Vec::new()`, which
 /// grows by doubling and frees each old buffer unwiped — and `v` borrows
 /// from `decode_manifest`'s `SecretValueTree`, so this is the same content

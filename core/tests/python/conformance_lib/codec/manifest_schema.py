@@ -49,8 +49,8 @@ MANIFEST_KNOWN_KEYS = frozenset({
 })
 
 # All nine are required -- `manifest/types.rs::Manifest` has no `Option`
-# among them, so `decode_manifest` requires every one (#585 fix round 1,
-# Finding 2). A prior version of this decoder only hard-required three;
+# among them, so `decode_manifest` requires every one (#585).
+# A prior version of this decoder only hard-required three;
 # the re-encode-and-compare does NOT catch that gap on its own, because a
 # body simply missing a key re-encodes to itself byte-for-byte.
 MANIFEST_REQUIRED_KEYS = MANIFEST_KNOWN_KEYS
@@ -72,8 +72,8 @@ TRASH_ENTRY_KNOWN_KEYS = frozenset({
     "fingerprint", "purged_at_ms",
 })
 
-# Required subsets of the two entry-known-key sets above (#585 fix round 2,
-# Finding 4). `BlockEntry` has no `Option` field at all, so all 8 known
+# Required subsets of the two entry-known-key sets above (#585).
+# `BlockEntry` has no `Option` field at all, so all 8 known
 # keys are required; `TrashEntry` has exactly 2 (`fingerprint`,
 # `purged_at_ms`), so its required set excludes them.
 BLOCK_ENTRY_REQUIRED_KEYS = BLOCK_ENTRY_KNOWN_KEYS
@@ -82,8 +82,8 @@ TRASH_ENTRY_REQUIRED_KEYS = frozenset({"block_uuid", "tombstoned_at_ms", "tombst
 # `KdfParamsRef`'s known wire keys, verified against
 # `manifest/decode/entries.rs::parse_kdf_params`: its catch-all
 # match arm returns `WrongType` for any key outside this set -- unlike
-# `BlockEntry`/`TrashEntry`, `KdfParamsRef` has NO `unknown` bag (#585 fix
-# round 2, Finding 3). All four are required (no `Option` field).
+# `BlockEntry`/`TrashEntry`, `KdfParamsRef` has NO `unknown` bag
+# (#585). All four are required (no `Option` field).
 KDF_PARAMS_KNOWN_KEYS = frozenset({"memory_kib", "iterations", "parallelism", "salt"})
 
 # Every `KdfParamsRef` field is mandatory: `parse_kdf_params` ends by
@@ -94,7 +94,7 @@ KDF_PARAMS_REQUIRED_KEYS = KDF_PARAMS_KNOWN_KEYS
 # `VectorClockEntry`'s known wire keys, verified against
 # `manifest/decode/entries.rs::parse_vector_clock_entry`: same
 # catch-all `WrongType` shape as `parse_kdf_params` -- no `unknown` bag
-# (#585 fix round 2, Finding 3). Serves BOTH the top-level `vector_clock`
+# (#585). Serves BOTH the top-level `vector_clock`
 # array and each block entry's `vector_clock_summary` array: Rust's
 # `parse_vector_clock` is one function taking only an error-message
 # `field: &'static str`, called with `KEY_VECTOR_CLOCK` at the top level
@@ -116,7 +116,7 @@ def _decode_strict_entry_map(
     label: str,
 ) -> dict:
     """Decode one CBOR map with a FIXED shape and NO forward-compat
-    `unknown` bag (#585 fix round 2, Finding 3) -- the OPPOSITE polarity to
+    `unknown` bag (#585) -- the OPPOSITE polarity to
     `_decode_manifest_entry_map` below. `KdfParamsRef` and
     `VectorClockEntry` have no `unknown` field, unlike `BlockEntry`/
     `TrashEntry`: `parse_kdf_params` / `parse_vector_clock_entry` each end
@@ -172,9 +172,9 @@ def _decode_strict_array(
     required_keys: frozenset,
     label: str,
 ) -> list:
-    """Decode an array of `_decode_strict_entry_map` entries -- the
-    `vector_clock` / `vector_clock_summary` shape (#585 fix round 2,
-    Finding 3).
+    """Decode an array of `_decode_strict_entry_map` entries --
+    the `vector_clock` / `vector_clock_summary` shape
+    (#585): fixed-shape entries with no `unknown` bag.
     """
     items, arr_end = _scan_array_items(data, pos)
     if arr_end != end:
@@ -195,7 +195,7 @@ def _decode_manifest_entry_map(
 ) -> dict:
     """Decode one manifest-array entry map (a `blocks[i]` or `trash[i]`),
     matching the corresponding Rust `parse_block_entry` / `parse_trash_entry`
-    (#585 fix round 1, Finding 1): the design originally scoped span-based
+    (#585): the design originally scoped span-based
     byte retention to the manifest body's TOP-LEVEL `unknown` bag only, but
     `BlockEntry` and `TrashEntry` each carry their OWN forward-compat
     `unknown` bag one level deeper (`manifest/types.rs`) -- so a duplicate
@@ -205,7 +205,7 @@ def _decode_manifest_entry_map(
 
     Dispatches KNOWN entry keys through `cbor2.loads` on their value span
     -- EXCEPT `vector_clock_summary`, routed through `_decode_strict_array`
-    (#585 fix round 2, Finding 3), since a `VectorClockEntry` has no
+    (#585), since a `VectorClockEntry` has no
     `unknown` bag of its own and must reject any key outside its fixed
     shape, unlike this entry itself. Retains UNKNOWN values as raw bytes;
     rejects a duplicate key -- known or unknown -- within this one entry
@@ -218,8 +218,8 @@ def _decode_manifest_entry_map(
     called on its own).
 
     Finally, asserts every key in `required_keys` is present, raising
-    `ValueError` (not `KeyError`) naming the missing field (#585 fix round
-    2, Finding 4) -- `BlockEntry` has no `Option` field (all 8 known keys
+    `ValueError` (not `KeyError`) naming the missing field (#585) --
+    `BlockEntry` has no `Option` field (all 8 known keys
     required) and `TrashEntry` excludes its 2 `Option` fields
     (`fingerprint`, `purged_at_ms`) from its required set. `ValueError` is
     deliberate: a `KeyError` here would still be caught cleanly at the
@@ -283,7 +283,7 @@ def _decode_manifest_array(
     """Decode a manifest `blocks`/`trash` array at `pos` into a list of
     per-entry dicts via `_scan_array_items` + `_decode_manifest_entry_map`,
     one nesting level below `py_decode_manifest`'s own top-level loop
-    (#585 fix round 1, Finding 1).
+    (#585).
     """
     items, arr_end = _scan_array_items(data, pos)
     if arr_end != end:

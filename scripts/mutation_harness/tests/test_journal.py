@@ -144,11 +144,11 @@ def test_binary_files_round_trip(tmp_path):
     assert target.read_bytes() == bytes(range(256))
 
 
-# --- Fix round 1 additions ---------------------------------------------
+# --- Journal hardening: corrupt index, LIFO drain, kill survival -------
 
 
 def test_a_corrupt_index_fails_closed_with_a_typed_error(tmp_path):
-    """Finding 1 (Critical): a journal whose index cannot be parsed must
+    """A journal whose index cannot be parsed must
     never be silently treated as clean (an empty entries list) — that would
     report a possibly-mutated tree as safe. It must raise a typed,
     directory-naming error instead."""
@@ -160,7 +160,7 @@ def test_a_corrupt_index_fails_closed_with_a_typed_error(tmp_path):
 
 
 def test_flush_leaves_no_temp_artifacts_behind(tmp_path):
-    """Finding 1 (Critical): the index is now written via a temp-file +
+    """The index is now written via a temp-file +
     os.replace atomic-rename, not a truncating open(). A successful flush
     must leave no leftover `.tmp` file in the journal directory."""
     target = tmp_path / "f.txt"
@@ -172,7 +172,7 @@ def test_flush_leaves_no_temp_artifacts_behind(tmp_path):
 
 
 def test_repeated_record_before_drain_restores_the_true_original(tmp_path):
-    """Finding 2 (Important): two record() calls on the same path before a
+    """Two record() calls on the same path before a
     drain must not leave the file in the intermediate (first-mutation)
     state. drain() must unwind LIFO, restoring the second (most recent)
     entry first and the first (true-original) entry last."""
@@ -192,7 +192,7 @@ def test_repeated_record_before_drain_restores_the_true_original(tmp_path):
 
 
 def test_restore_raises_restorefailed_when_the_backup_is_missing(tmp_path):
-    """Finding 4 (Minor): a missing backup blob must fail closed as the
+    """A missing backup blob must fail closed as the
     module's own typed RestoreFailed, not a bare FileNotFoundError — same
     failure class as a sha256 mismatch, consistently typed."""
     target = tmp_path / "f.txt"
@@ -318,7 +318,7 @@ def _wait_readable(stream, timeout):
 
 
 def test_a_sigterm_mid_mutation_is_restored_by_the_installed_signal_handler(tmp_path):
-    """Finding 3 (Minor): this module's whole claim is surviving a kill.
+    """This module's whole claim is surviving a kill.
     Prove it by actually sending SIGTERM to a live subprocess mid-mutation
     — not by calling `_on_signal` directly — so `install_handlers()`,
     `_on_signal`, and `_drain_quietly` are exercised for real."""
@@ -360,7 +360,7 @@ def test_a_sigterm_mid_mutation_is_restored_by_the_installed_signal_handler(tmp_
     assert not Journal(journal_dir).is_dirty()
 
 
-# --- Final whole-branch review, Finding 5: structurally-malformed index -----
+# --- Final whole-branch review: structurally-malformed index ----------------
 
 
 @pytest.mark.parametrize(

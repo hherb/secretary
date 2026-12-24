@@ -51,7 +51,7 @@ pub(crate) fn user_block_summaries(summaries: &[BlockSummary]) -> Vec<BlockSumma
 
 /// Top-level read projection of an unlocked vault. Returned by
 /// `unlock_with_password` and `get_manifest`. The `warnings` vec carries
-/// any non-fatal settings-load issues surfaced during unlock — Task 3's
+/// any non-fatal settings-load issues surfaced during unlock —
 /// `UnlockedSession::pending_warnings` is the source of truth.
 #[derive(Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -85,7 +85,7 @@ impl ManifestDto {
 }
 
 /// Serializable mirror of [`Settings`]. Identical shape today — the
-/// indirection exists so Task 6's TS pin can rename a wire-format field
+/// indirection exists so the TS `SettingsDto` pin can rename a wire-format field
 /// (e.g. for unit suffixes like `auto_lock_timeout_seconds`) without
 /// breaking the Rust struct that the rest of the backend uses.
 #[derive(Debug, serde::Serialize)]
@@ -139,7 +139,7 @@ impl From<&SettingsInput> for Settings {
 mod tests {
     //! DTO wire-format tests. Pin every field name + casing + type so a
     //! frontend break surfaces at Rust compile / test time rather than at
-    //! Svelte runtime. Task 6's TS discriminated union will mirror these
+    //! Svelte runtime. The TS types in `desktop/src/lib/ipc.ts` mirror these
     //! shapes; mismatches here are mismatches there.
 
     use super::*;
@@ -268,7 +268,7 @@ mod tests {
     #[test]
     fn settings_input_rejects_snake_case_payload() {
         // Lock down that the TS frontend MUST send camelCase — a serde
-        // round-trip from snake_case must fail so a Task 6 TS-pin
+        // round-trip from snake_case must fail so a TS-pin
         // regression surfaces immediately at the boundary rather than
         // silently overwriting the field with the type's default.
         let result: Result<SettingsInput, _> = serde_json::from_str(

@@ -6,7 +6,7 @@ fsynced BEFORE the first byte of the target changes, so there is no window in
 which a file is mutated and unrecorded.
 
 The index and the backup blobs use DIFFERENT durability mechanisms, on
-purpose (fix round 1, finding 1): a backup is write-once to a fresh,
+purpose: a backup is write-once to a fresh,
 content-addressed name, so `_fsync_write`'s straightforward
 open("wb")+write+fsync is safe — a torn write can only corrupt its OWN
 bytes, and `restore()`'s sha256 check catches that. The index instead
@@ -48,7 +48,7 @@ each run BORROWS rather than overwrites. (The first version left every
 run's handler installed: in a pytest process a SIGTERM landed in whichever
 `Journal` had installed last, whose temp directory was gone, and became an
 in-test `SystemExit` that the runner recorded as an ordinary failure and
-kept going past.) `uninstall_handlers()` (fix round 3) undoes the `atexit`
+kept going past.) `uninstall_handlers()` undoes the `atexit`
 half and exists ONLY for the one self-test control that deliberately
 corrupts its own backup to prove `RESTORE_FAILED` is observable
 (`selftest.check_restore_failed_is_observable`) — its journal is left

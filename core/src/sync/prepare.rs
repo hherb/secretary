@@ -388,15 +388,15 @@ pub fn prepare_merge(
         // `acc_records` here would see `local_rec.tombstone == true`
         // and `continue` past the very case the veto is meant to
         // surface — making the integration veto branch unreachable
-        // under well-formed inputs (proved by the test corpus from
-        // C.1.1b Task 13.1; the pre-fix behavior produced
+        // under well-formed inputs (proved by C.1.1b's veto tests in
+        // `core/tests/sync_merge_vetoes.rs`; the pre-fix behavior produced
         // `vetoes.is_empty()` on a per-block-divergent fixture where
         // the design says exactly one veto must fire).
         //
         // Linear scan: O(canonical_records · copies · records_per_copy).
         // Acceptable at v1 scale (a handful of copies × tens of records);
         // a per-copy `BTreeMap<record_uuid, &Record>` index would be the
-        // tighter shape if Task 15's proptests show this in a hot path.
+        // tighter shape if `sync_merge_proptest.rs` shows this in a hot path.
         // A block new to this device has no local records to protect.
         let local_records = match added_entry {
             None => canonical_pt.records.as_slice(),

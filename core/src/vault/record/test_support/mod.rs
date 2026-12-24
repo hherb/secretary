@@ -7,9 +7,9 @@ mod random;
 pub(crate) use random::{random_record, TombstoneState};
 
 // `canonical_sort_entries` / `encode_canonical_map` have no production
-// caller left in the `record` module after #547 Task 4 (NOT `block.rs`
-// either, as of #547 Task 5, which gave that file the same treatment the
-// `record` module got in Task 4 — which is why both stay `pub` on
+// caller left in the `record` module after #547 moved its encode onto the
+// borrowing `CanonicalMap` (NOT `block.rs` either, which #547 gave the same
+// treatment — which is why both stay `pub` on
 // `crate::vault::canonical` rather than being deleted). Both still have real
 // production callers elsewhere in the crate, so their non-dead-code status
 // does not depend on the `pub` path or on these test fixtures. An
@@ -234,7 +234,7 @@ pub(super) fn owned_fields_to_value_for_test(fields: &BTreeMap<String, RecordFie
 }
 
 /// A verbatim copy of the pre-#547 `field_to_entries` — including the
-/// `s.expose().to_owned()` copy Task 4 exists to remove from
+/// `s.expose().to_owned()` copy #547 exists to remove from
 /// production. See the module note above
 /// `owned_record_entries_for_test`.
 pub(super) fn owned_field_entries_for_test(field: &RecordField) -> Vec<(Value, Value)> {

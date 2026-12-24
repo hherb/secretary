@@ -45,7 +45,7 @@ only: its body was measured to report the same token under the pre-#641
 order, because the entry scan meets a truncated key before any key type is
 read. The `record`/`block_file` rows need TWO controls to prove
 a two-fault body actually discriminates; `contact_card`'s last four rows
-(fix round 1) need only ONE, and that is structural rather than an
+(the `created_at` ones) need only ONE, and that is structural rather than an
 oversight -- see `_card_ordering_cases`'s own docstring.
 """
 
@@ -281,8 +281,8 @@ def _card_ordering_cases() -> tuple[_OrderingCase, ...]:
     fixes no report order between them (#618's lesson, restated for the
     card).
 
-    The last four (fix round 1) were committed single-fault seeds until
-    this round found each ALSO carries a competing, order-dependent verdict:
+    The last four (`created_at`) were committed single-fault seeds until
+    review found each ALSO carries a competing, order-dependent verdict:
     the card has no forward-compat `unknown` bag, so a simple-value / depth
     / rule-4 fault can only be planted inside a KNOWN field's value, where a
     per-field type check always also applies. `undefined`, an excessively

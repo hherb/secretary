@@ -5,7 +5,7 @@ degrades a check is the failure mode `payload_guard`'s `ControlExpectation`
 already records; the same ruling applies here.
 
 **A wrong-TYPED value is an error too, and `str()` coercion is not
-validation** (final whole-branch review, Findings 4/5 — the fifth instance of
+validation** (final whole-branch review — the fifth instance of
 this defect class on this branch, which is why it is closed by rule rather
 than per site). Every string-typed field is required to BE a string:
 

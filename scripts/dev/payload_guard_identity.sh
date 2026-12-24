@@ -3,7 +3,7 @@
 # OBSERVABLE BEHAVIOUR, for proving the #486 package split is inert.
 #
 # This script is deliberately NOT wired into CI. It is a manual diagnostic
-# tool: a human (or Task 5's automated diff) runs it by hand before and after
+# tool: a human (or an automated diff) runs it by hand before and after
 # moving code, then diffs the two transcripts. Its absence from any workflow
 # file is intentional, not an oversight.
 #

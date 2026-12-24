@@ -169,7 +169,7 @@ fn reopen_ok(folder: &Path, pw: &SecretBytes) {
 }
 
 // ---------------------------------------------------------------------------
-// auto_purge_expired — Task 4
+// auto_purge_expired
 // ---------------------------------------------------------------------------
 
 /// The OLD block (age 9_000 > window 100) is purged; the FRESH block (age
@@ -357,12 +357,12 @@ fn auto_purge_expired_is_subset_of_empty_trash() {
 }
 
 // ---------------------------------------------------------------------------
-// Cross-language KAT replay — Task 6
+// Cross-language KAT replay
 //
 // Loads `core/tests/data/retention_kat.json` and replays each vector through
 // `expired_trash_entries`, asserting the SET of selected UUIDs matches the
 // fixture's `expected_uuids_hex`. The Python sibling
-// (`core/tests/python/conformance.py::section4c_retention_kat`, Task 7)
+// (`core/tests/python/conformance.py::section4c_retention_kat`)
 // re-implements the eligibility predicate from `docs/vault-format.md` §7
 // step 5 alone and replays the same fixture, completing the cross-language
 // conformance contract for the retention selector (mirrors

@@ -7,7 +7,7 @@
 //! (#547), the four long-term secret keys on the identity-bundle path
 //! (#548). That allocation belongs to the parser, not to any caller here,
 //! and cannot be eliminated — only wiped before drop, which is what the two
-//! types in this file do. Split out of `cbor/mod.rs` (#547 Task 3) once the
+//! types in this file do. Split out of `cbor/mod.rs` (#547) once the
 //! combined file passed the project's 500-line split threshold; see the
 //! parent module's doc comment for how the two files divide the concern.
 //!
@@ -35,11 +35,11 @@
 //! divergence between the two modules, only a description of one that used
 //! to exist.
 //!
-//! Task 6 (#547) gave `SecretValueTree` its first real production caller
+//! #547 gave `SecretValueTree` its first real production caller
 //! (`record::decode` / `block::decode_plaintext`), so the module-level gate
 //! moved up one level to `cbor/mod.rs`'s `mod secret_tree;` line, and this
 //! file's `SecretValueTree` definition became unconditionally compiled.
-//! Task 7 (#548) does the same for `SecretEntries`: its first production
+//! #548 does the same for `SecretEntries`: its first production
 //! caller is `unlock::bundle::IdentityBundle::from_canonical_cbor`, so its
 //! struct/impl/`Drop` definitions below are no longer individually
 //! `#[cfg(test)]`-gated either — same reasoning as the module-level gate
@@ -172,8 +172,8 @@ pub(crate) fn wipe_leaked_value(value: &mut Value) {
 /// `user_uuid` and `x25519_pk` ahead of every secret key, so `Malformed` or
 /// `UnknownField` on either of those two fires while none of the four
 /// secret keys has been consumed yet. "Up to three" stood here until
-/// fix-round-1 (this section's own review), an undercount inherited from
-/// the memo on `main` — Task 8 owns correcting the memo itself.
+/// this section's own review (#548), an undercount inherited from the
+/// memo on `main`; correcting the memo itself was a later step of #548.
 ///
 /// # What this does not claim
 ///
@@ -277,9 +277,9 @@ impl Drop for SecretValueTree {
 /// (`Sensitive`/`SecretBytes`) on success, or call `wipe_leaked_value`
 /// before an early return that never examines it at all.
 ///
-/// Task 7's consumer, `unlock::bundle::IdentityBundle::from_canonical_cbor`,
-/// does both, and an earlier version of this doc comment claimed only the
-/// first half — found wrong in fix-round-1 G1, because two of its loop's
+/// Its first consumer, `unlock::bundle::IdentityBundle::from_canonical_cbor`
+/// (#548), does both, and an earlier version of this doc comment claimed only
+/// the first half — found wrong in the #548 review, because two of its loop's
 /// early-return arms (an entry whose KEY fails the `Value::Text` shape
 /// check; an entry whose key does not match any recognised §5 field) never
 /// reach a wrapper at all. Cloning a yielded value into some other unwiped
@@ -287,9 +287,9 @@ impl Drop for SecretValueTree {
 /// dropping it unwiped by falling through to neither choice does the same
 /// thing more quietly.
 ///
-/// No longer `#[cfg(test)]`-gated (struct, impl, and `Drop` below): Task 7
-/// (#548) gives this its first production caller, the same reasoning that
-/// un-gated `SecretValueTree` in Task 6 (#547) — see the module doc.
+/// No longer `#[cfg(test)]`-gated (struct, impl, and `Drop` below): #548
+/// gives this its first production caller, the same reasoning that
+/// un-gated `SecretValueTree` in #547 — see the module doc.
 pub(crate) struct SecretEntries(Vec<(Value, Value)>);
 
 impl SecretEntries {

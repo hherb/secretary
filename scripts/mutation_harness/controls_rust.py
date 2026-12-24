@@ -42,7 +42,7 @@ def _build_c10(root: Path) -> MutationSpec:
     diagnostics and inlining — so shifting `answer()`'s start line by one
     changed the `.rmeta` bytes, and the control reported `UNEXPECTED_GREEN`
     (live, gate passed) instead of `NOT_LIVE`. Exactly the failure mode
-    the design doc's Task 6 Step 5 warned about ("release builds can embed
+    the design doc warned about ("release builds can embed
     source paths or line tables") and told the implementer to fix by
     construction rather than by weakening the control.
 

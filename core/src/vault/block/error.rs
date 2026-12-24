@@ -24,11 +24,11 @@ pub enum BlockError {
     /// deserialisation to that module rather than reimplementing it; any
     /// error from that layer surfaces here unchanged. `decode_value` reads
     /// the already-parsed subtree directly rather than re-serialising it
-    /// and calling [`crate::vault::record::decode`] (#547 Task 6) — same error
+    /// and calling [`crate::vault::record::decode`] (#547) — same error
     /// type either way, since `decode_value` is `decode`'s own map-parsing
     /// core.
     ///
-    /// DECODE-ONLY as of #547 Task 5: `crate::vault::record::encode` has no
+    /// DECODE-ONLY as of #547: `crate::vault::record::encode` has no
     /// production caller in this module any more (`plaintext_to_canonical`
     /// calls the infallible `record_to_canonical` directly), so
     /// [`encode_plaintext`] can no longer return this variant — its only
@@ -283,7 +283,7 @@ pub enum BlockError {
     /// `secretary-v1-pq-hybrid`. Mirrors [`Self::SigEdWrongLength`]: a
     /// wire-format length violation is a parse error, not a sign / verify
     /// failure, and gets its own variant rather than being collapsed into
-    /// [`Self::Sig`] (same discipline as the Task 4 fix `7fa9a7b` that
+    /// [`Self::Sig`] (same discipline as the fix `7fa9a7b` that
     /// introduced [`Self::RecipientCtWrongLength`] rather than reusing
     /// [`Self::Aead`]).
     #[error(
@@ -316,7 +316,7 @@ pub enum BlockError {
     /// buffer (sized from `CanonicalMap::size_bound`, not
     /// `encode_canonical_map`'s `cbor_size_bound` — the two are different
     /// formulas over different input shapes; block's own plaintext encode
-    /// uses `to_canonical_vec` as of #547 Task 5) needed more bytes than
+    /// uses `to_canonical_vec` as of #547) needed more bytes than
     /// expected (lifted from `CanonicalError::CapacityBoundExceeded`, an
     /// internal `pub(crate)` type not reachable from public docs). This is
     /// a post-hoc tripwire for a future `ciborium::Value` variant the size

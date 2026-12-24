@@ -1,4 +1,4 @@
-//! Read-only `preview_repair` pyo3 projection (#374 Task 8): lets a Python
+//! Read-only `preview_repair` pyo3 projection (#374): lets a Python
 //! caller build an informed-consent prompt (recipient names + fingerprints)
 //! BEFORE choosing an [`crate::repair::ApprovedWidening`] set to hand to
 //! one of `crate::repair`'s `repair_with_*` functions.

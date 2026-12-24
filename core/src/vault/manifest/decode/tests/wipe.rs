@@ -2,7 +2,7 @@
 
 use super::*;
 
-// ---- Decode wipes its parsed tree (#547 Task 7b) ----------------------
+// ---- Decode wipes its parsed tree (#547) ------------------------------
 //
 // Both also drive `encode_manifest` to build their input; the wipe
 // counts they assert are `decode_manifest`'s. `encode_manifest` runs
@@ -11,7 +11,7 @@ use super::*;
 // `from_secret_reader` call on the encode side, #569 path 2) left both
 // counts at 2. Re-derived, not assumed: see each assertion's comment.
 
-/// THE test #547 Task 7b's brief asks for: drive an early-return path
+/// THE test #547 asks for: drive an early-return path
 /// through `decode_manifest` and prove `SecretValueTree::drop` actually
 /// fires, mirroring `record::decode`'s
 /// `decode_wipes_its_parsed_tree_on_an_early_return` and
@@ -57,7 +57,7 @@ use super::*;
 /// assertion below still pins `WrongType`, unchanged. (This paragraph
 /// read "which `decode_manifest` does not check" until #572 added it.)
 ///
-/// **Updated to `before + 2` by Task 2 (#561), and re-tightened to an
+/// **Updated to `before + 2` by #561, and re-tightened to an
 /// exact count in review.** `decode_manifest` now parses through
 /// `crate::cbor::from_secret_reader` instead of plain
 /// `ciborium::de::from_reader`; that call's own `CborScratch` wipes

@@ -1,5 +1,5 @@
 //! Integration tests for `secretary_core::vault::share_block` —
-//! Task 13 of PR-B. Each test creates a vault first via the
+//! Sub-project A. Each test creates a vault first via the
 //! shared `fast_vault` builder, saves an initial block, then
 //! exercises the `share_block` orchestrator: decrypt → re-wrap
 //! for the new recipient set → re-sign block → re-sign manifest →

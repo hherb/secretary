@@ -56,7 +56,7 @@ pub const READY_NOT_READY_WARN_THRESHOLD: u32 = 5;
 ///
 /// This helper is the production seam; it is **not** independently
 /// unit-tested because its only logic is the closure composition —
-/// the integration test suite (Task 10) will exercise it end-to-end
+/// `cli/tests/two_instance_convergence.rs` exercises it end-to-end
 /// against `golden_vault_001`. Each individual piece (`NotifyWatcher`,
 /// `debounce_step`, `wait_for_ready`, `run_one`, `after_sync`) is
 /// unit-tested on its own.

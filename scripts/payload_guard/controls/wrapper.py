@@ -54,8 +54,8 @@ pub(crate) fn project(d: Detail) -> String {
 }
 '''
 
-# A wrapper `detail.rs` stand-in carrying a DECOY type called `Detail` (#500
-# fix round 1). `SAFE_PARAM_TYPES` matches the spelling, not the resolved
+# A wrapper `detail.rs` stand-in carrying a DECOY type called `Detail`
+# (#500). `SAFE_PARAM_TYPES` matches the spelling, not the resolved
 # type, so before the fix this sanctioned `detail::launder(<anything>)`.
 SELF_TEST_WRAPPER_DETAIL_SRC_WITH_DECOY = '''
 pub(crate) struct Detail(pub String);
@@ -196,7 +196,7 @@ WRAPPER_POSITIVE_CONTROLS: list[tuple] = [
         {"rule": "E3", "field": "uuid_hex"},
     ),
     (
-        "WP8 #500 fix round 1: a LOCALLY-DECLARED decoy type named `Detail` "
+        "WP8 #500: a LOCALLY-DECLARED decoy type named `Detail` "
         "in a wrapper's own detail.rs must NOT satisfy SAFE_PARAM_TYPES' "
         "spelling test. The set matches the TEXT `Detail`, not the resolved "
         "type, and only the BRIDGE declares the authentic newtype — so "
@@ -212,7 +212,7 @@ WRAPPER_POSITIVE_CONTROLS: list[tuple] = [
     (
         # NOTE: labelled `WP10`, not `WP9` — `WP9` was already taken by
         # `check_wrapper_alias_collision_isolated_from_decoy_check` in
-        # `selftest.py` (#500 fix round 2, "Important 1"), a DIFFERENT
+        # `selftest.py` (#500 review), a DIFFERENT
         # control (wrapper cross-file alias collision) that predates this
         # one. Caught during this control's own review before it shipped
         # with a colliding label.

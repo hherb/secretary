@@ -442,8 +442,8 @@ pub struct BlockKatInputs {
     #[serde(deserialize_with = "de_hex_array::<16, _>")]
     pub block_uuid: [u8; 16],
     /// 16-byte recipient fingerprint (here, the self-recipient = author).
-    /// Pinned because Task 6 fingerprints are opaque test handles —
-    /// real fingerprints from the §6 contact card land with PR-B.
+    /// Pinned because these fixture fingerprints are opaque test handles,
+    /// not real fingerprints derived from a §6 contact card.
     #[serde(deserialize_with = "de_hex_array::<16, _>")]
     pub author_fingerprint: [u8; 16],
     /// Header `created_at_ms`.

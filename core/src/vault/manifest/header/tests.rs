@@ -46,7 +46,7 @@ fn header_encode_round_trips() {
 #[test]
 fn header_decode_returns_tail() {
     // Decoder leaves any post-header bytes as the returned tail so a
-    // future ManifestFile decoder (Task 7) can keep parsing.
+    // caller such as `decode_manifest_file` can keep parsing.
     let h = fixed_manifest_header();
     let mut buf = h.encode().to_vec();
     buf.extend_from_slice(&[0xab, 0xcd, 0xef]);

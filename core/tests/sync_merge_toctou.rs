@@ -12,7 +12,7 @@
 //!
 //! The companion test
 //! [`sync_merge.rs::commit_with_decisions_stale_manifest_hash_aborts_with_no_disk_writes`]
-//! (Task 12) proves the *manifest* half using the empty-divergence
+//! proves the *manifest* half using the empty-divergence
 //! fixture — there are no affected blocks, so manifest byte-equality is
 //! the single commit-point check. This file adds the *block* half: a
 //! divergence-bearing fixture (`bundle.diverging_blocks` non-empty) so
@@ -229,7 +229,7 @@ fn commit_with_decisions_stale_manifest_with_diverging_blocks_writes_no_block_fi
     );
 
     // Step 7: the canonical manifest is byte-identical too — no manifest
-    // write happened either (mirrors the Task 12 manifest-half assertion).
+    // write happened either (mirrors the companion test's manifest-half assertion).
     let manifest_after = std::fs::read(&manifest_path).expect("read manifest after commit");
     assert_eq!(
         manifest_before, manifest_after,

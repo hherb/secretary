@@ -16,10 +16,10 @@
 //! order only if its faults, each alone, name DIFFERENT errors. Every test
 //! therefore asserts a single-fault control beside the two-fault body.
 //!
-//! **The last four rows (fix round 1) have only ONE control, not two, and
+//! **The last four rows (`created_at`) have only ONE control, not two, and
 //! that is structural rather than an oversight.** `undefined`,
 //! `depth_257`, `float` and `bignum_narrow` were committed single-fault
-//! seeds until this round found each also carries a competing,
+//! seeds until review found each also carries a competing,
 //! order-dependent verdict — but the card has **no** forward-compat
 //! `unknown` bag, so a simple-value / depth / rule-4 fault can only ever be
 //! planted inside a KNOWN field's value, where a per-field type check
@@ -186,7 +186,7 @@ fn a_repeated_key_whose_second_copy_is_wrong_typed_reports_the_wrong_type() {
         KEY_CREATED_AT,
         Value::Integer(0.into()),
     );
-    // Fix round 1 (MINOR 5): reuse the same clean, single-fault wrong-type
+    // Reuse the same clean, single-fault wrong-type
     // control the next test builds, rather than a one-entry map that ALSO
     // carries nine missing required fields.
     let wrong_type_alone = with_value(with_sigs_entries(), KEY_CREATED_AT, text("bad"));
@@ -223,7 +223,7 @@ fn a_wrong_typed_field_beside_trailing_bytes_reports_the_wrong_type() {
     assert!(matches!(decode(&both), Err(CardError::Malformed(_))));
 }
 
-/// Fix round 1 (IMPORTANT 1): moved off the committed corpus. `undefined`
+/// Moved off the committed corpus. `undefined`
 /// (`0xf7`) is well-formed nowhere in this format, so the walk rejects it —
 /// but `ciborium` itself parses it to `Value::Null` (measured), which is
 /// exactly what a per-field type check alone would then reject as
@@ -247,7 +247,7 @@ fn an_undefined_created_at_reports_malformed_cbor() {
     assert!(matches!(decode(&both), Err(CardError::CborDecode(_))));
 }
 
-/// Fix round 1 (IMPORTANT 1): moved off the committed corpus. 256 nested
+/// Moved off the committed corpus. 256 nested
 /// one-element arrays around `0` sit `created_at` at nesting level 257 —
 /// one past crypto-design §6.2 rule 6's limit, which the walk rejects. **This
 /// row alone does not prove the walk is what rejects it**: `ciborium` 0.2.2
@@ -275,7 +275,7 @@ fn an_excessively_deep_created_at_reports_malformed_cbor() {
     assert!(matches!(decode(&both), Err(CardError::CborDecode(_))));
 }
 
-/// Fix round 1 (IMPORTANT 1): moved off the committed corpus. A float
+/// Moved off the committed corpus. A float
 /// anywhere in the body is crypto-design §6.2 rule 4, which the walk
 /// rejects before interpretation — but `ciborium` parses a float16 fine
 /// (`Value::Float`), which a per-field type check alone would then reject
@@ -299,7 +299,7 @@ fn a_float_created_at_reports_rule_four() {
     ));
 }
 
-/// Fix round 1 (IMPORTANT 1): moved off the committed corpus. A bignum tag
+/// Moved off the committed corpus. A bignum tag
 /// over a definite byte string of 1 byte is also rule 4, which the walk
 /// rejects — but within that width `ciborium` folds it to a plain integer
 /// (measured), which passes every type check and is caught only by the

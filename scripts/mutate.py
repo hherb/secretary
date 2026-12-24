@@ -91,7 +91,7 @@ def main(argv: list[str]) -> int:
             # with a remedy (read the message, inspect the backup blobs by
             # hand), not a traceback. `CorruptJournal` says where the blobs
             # are; swallowing it into a stack trace buries that (final
-            # whole-branch review, Finding 5).
+            # whole-branch review).
             print(f"mutate: {exc}", file=sys.stderr)
             return 2
         for path in restored:
@@ -128,7 +128,7 @@ def main(argv: list[str]) -> int:
         # (FileNotFoundError / PermissionError / ...) for a bad spec PATH,
         # before `parse_spec` ever runs — a missing or unreadable spec is a
         # user-facing usage error, same as a malformed one, not a traceback
-        # (fix round 2, Finding 5).
+        # (found in review).
         print(f"mutate: {exc}", file=sys.stderr)
         return 2
 

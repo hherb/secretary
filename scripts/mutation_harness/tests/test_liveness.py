@@ -1,10 +1,10 @@
-"""Fix-round-1 coverage for `liveness.py` (Findings 1 and 2, PR review), the
-final whole-branch review's Findings 1 and 6, and the PR #652 review's typed
-Rust readings.
+"""Review-driven coverage for `liveness.py`: the PR review's fixes, the
+final whole-branch review's absent-side and DIFF fixes, and the PR #652
+review's typed Rust readings.
 
-Task 3's own design leaves both PROOFS largely uncovered by unit tests because
-they need a real interpreter / a real `cargo build` (Task 6 exercises them as
-integration controls instead). What CAN be pinned without either is the
+The harness design leaves both PROOFS largely uncovered by unit tests because
+they need a real interpreter / a real `cargo build` (the `--self-test`
+controls exercise them instead). What CAN be pinned without either is the
 comparison logic each proof ends in — and, since the PR #652 review, cargo's
 JSON parsing through a faked `run_bounded`, which had ZERO unit tests before
 (the one fake returned empty stdout, so the artifact filter, the package-id
@@ -50,14 +50,14 @@ def test_clear_pycache_removes_a_directory_and_counts_it(tmp_path):
 
 
 def test_clear_pycache_raises_when_a_cache_survives_removal(tmp_path, monkeypatch):
-    """Pins Finding 1: `clear_pycache`'s job is defeating false-green
+    """`clear_pycache`'s job is defeating false-green
     mechanism 1 (stale bytecode served under a `(mtime, size)` cache key a
     size-preserving mutation can satisfy), so a cache that fails to go away
     must never be silently reported as cleared.
 
     `shutil.rmtree` is monkeypatched to a no-op so the EXISTENCE CHECK, not
     `rmtree`'s return, is what fires — verified by execution that reverting
-    Finding 1's fix (dropping the `cache.exists()` check and the
+    the fix (dropping the `cache.exists()` check and the
     unconditional `removed += 1`) turns this from a pass into a failure; see
     the fix report for the exact command and output.
     """
@@ -124,7 +124,7 @@ def test_observe_python_reports_every_way_a_reading_can_fail(tmp_path, monkeypat
     assert wanted in observation.error
 
 
-# --- Final whole-branch review, Finding 1: the Python proof is a DIFF ------
+# --- Final whole-branch review: the Python proof is a DIFF -----------------
 
 
 def test_an_unchanged_python_value_is_not_live_even_when_it_equals_the_spec():
@@ -179,7 +179,7 @@ def test_a_probe_that_could_not_be_taken_is_not_live(before, after, wanted):
     assert wanted in result.detail
 
 
-# --- Final whole-branch review, Finding 6 + PR #652 Critical: absent sides --
+# --- Final whole-branch review + PR #652 review: absent sides ---------------
 
 
 def test_an_empty_before_side_is_not_live():
@@ -349,7 +349,7 @@ def test_a_build_that_outlives_its_timeout_is_build_timed_out(tmp_path, monkeypa
     assert "7s" in reading.detail
 
 
-# --- Fix-round-3, Finding B: the timeout PLUMBING, not just its handling ---
+# --- The timeout PLUMBING, not just its handling ---------------------------
 #
 # Everything above pins what happens once a timeout is REPORTED. Nothing
 # pinned that the `timeout` kwarg each function receives is actually the one

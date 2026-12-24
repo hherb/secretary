@@ -45,8 +45,8 @@ pub fn encode_header(header: &BlockHeader) -> Result<Vec<u8>, BlockError> {
 }
 
 /// Decode a [`BlockHeader`] from `bytes`, returning the parsed header
-/// alongside the trailing byte slice (which Task 4 consumes for the
-/// recipient table and beyond).
+/// alongside the trailing byte slice (which `decode_block_file` hands to
+/// `decode_recipient_table` and the sections after it).
 ///
 /// Validates:
 ///

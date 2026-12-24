@@ -14,7 +14,7 @@
 //! check expiry — racing if the user changed settings between the two), or
 //! (b) inline the entire tick body in `main.rs` and bypass this module.
 //!
-//! The Task 5 implementation chooses a third option: `tick` reads the
+//! The implementation chooses a third option: `tick` reads the
 //! threshold from `session.current_settings()` inside the same lock
 //! acquisition that checks `should_auto_lock`. The pure-function surface
 //! stays testable, and there is no race window where the threshold and the

@@ -1,6 +1,6 @@
 //! Settings record schema + parse/serialize adapter over the shared
 //! [`secretary_ffi_bridge::settings`] module. The pure schema, bounds, and
-//! (de)serialization logic itself lives in the bridge crate (Task 1/2 of the
+//! (de)serialization logic itself lives in the bridge crate (since the
 //! mobile-vault-settings epic) so desktop and mobile share one Rust
 //! definition of the on-disk settings schema; this module's job is solely
 //! to map the bridge's crate-native `SettingsWarning` / `SettingsParseError`

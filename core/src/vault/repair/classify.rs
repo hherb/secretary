@@ -1,4 +1,4 @@
-//! Single-source per-block crash-residue classification (#374 Task 4).
+//! Single-source per-block crash-residue classification (#374).
 //!
 //! [`classify_block`] is the ONLY place the repair gate logic lives —
 //! both [`super::orchestration::repair_vault`] and

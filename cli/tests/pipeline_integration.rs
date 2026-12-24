@@ -8,8 +8,8 @@
 //!
 //! ## Why these tests live here, not in `core/`
 //!
-//! `run_one` is the seam consumed by both `once` (Task 9) and `run`
-//! (Task 7) subcommands. The bottom half — the dispatch logic — is
+//! `run_one` is the seam consumed by both the `once` and `run`
+//! subcommands. The bottom half — the dispatch logic — is
 //! cli-owned (it folds `SyncOutcome` into `RunOutcome` and threads the
 //! `VetoUx` trait through). Putting orchestration tests here keeps the
 //! contract close to its only caller; `core/tests/sync.rs` already

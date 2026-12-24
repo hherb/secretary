@@ -18,11 +18,11 @@ use secretary_core::sync::SyncError;
 /// | 13 | BlockFingerprintMismatch on commit. |
 /// | 14 | Lockfile held — another secretary-sync process is running on this vault. |
 /// | 15 | BlockCopyUnavailable — a block file the merge must read is unreadable; retry once it has arrived. |
-// As of C.2 Task 5, `ExitCode` is library-public (`secretary_cli::exit::ExitCode`)
+// Since C.2, `ExitCode` is library-public (`secretary_cli::exit::ExitCode`)
 // and the discriminant table is locked in by the per-variant unit tests
-// below. Variants not yet referenced from `main.rs` will be wired by
-// the dispatch path in Task 9 (`run_one` outcome → exit code), but the
-// surface is part of the library API today, so no `#[allow(dead_code)]`
+// below. Variants not named in `main.rs` come from `from_sync_error` on
+// the dispatch path, except the reserved, unreachable `VetoPolicyRefused`;
+// the surface is part of the library API, so no `#[allow(dead_code)]`
 // is needed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(i32)]

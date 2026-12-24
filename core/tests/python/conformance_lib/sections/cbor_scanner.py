@@ -91,7 +91,7 @@ def section_cbor_scanner_units() -> tuple[bool, list[str]]:
     # not here -- but every well-formedness raise in `scanner.py` and
     # `well_formed.py` IS one (#641), and `cbor_faults.py`'s own module
     # docstring already claimed this section asserted its base before this
-    # loop actually did (#641 fix round 1 review).
+    # loop actually did (#641 review).
     for cls in (NonCanonicalItem, DuplicateMapKey, MalformedCbor):
         if not issubclass(cls, ValueError):
             issues.append(
@@ -223,10 +223,10 @@ def section_cbor_scanner_units() -> tuple[bool, list[str]]:
         ("rule 4 tag", cbor2.dumps(cbor2.CBORTag(24, b"x")), 4),
         # 0x63 = major 3 (tstr), length 3 -- but only 2 bytes follow. An
         # oversized length claim must not silently return a bogus
-        # out-of-buffer offset (the bug Finding 1 fixed).
+        # out-of-buffer offset (the bug the string-overrun check fixed).
         ("bounds-check truncated tstr", bytes([0x63, 0x61, 0x62]), None),
         # 0x61 = major 3 (tstr), length 1; 0xFF is never a valid standalone
-        # UTF-8 byte (RFC 3629) -- regression pin for Finding A: this used
+        # UTF-8 byte (RFC 3629) -- regression pin for the UTF-8 gap: it used
         # to reach `cbor2.loads`, which raised on it, before this scanner
         # took over the `unknown`-subtree path and stopped checking it.
         ("invalid-UTF-8 text string", bytes([0x61, 0xFF]), None),

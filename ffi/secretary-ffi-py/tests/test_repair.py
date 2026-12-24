@@ -137,7 +137,7 @@ def _stage_recipient_widening_residue(tmp_path: Path) -> Path:
 
     Factored out of the original recipient-widening rejection test (below)
     for reuse by the informed-consent (`preview_repair`/`ApprovedWidening`)
-    tests added in #374 Task 8.
+    tests added in #374.
     """
     vault = _fresh_writable_vault(tmp_path)
     password = _golden_vault_password()
@@ -189,7 +189,7 @@ def test_repair_rejects_recipient_widening(tmp_path: Path) -> None:
 # Case 3: informed consent — refusal without approvals mentions "consent";
 # preview_repair surfaces the widening with a display_name; passing the
 # preview-derived approval back adopts the widening and the vault reopens
-# clean. (#374 Task 8)
+# clean. (#374)
 # ---------------------------------------------------------------------------
 
 
@@ -316,7 +316,7 @@ def test_repair_with_device_secret_wrong_length_secret_raises_value_error(
 
 
 # ---------------------------------------------------------------------------
-# Precedence pins (#513 Task 8) — device_uuid / device_secret / folder_path
+# Precedence pins (#513) — device_uuid / device_secret / folder_path
 # ---------------------------------------------------------------------------
 #
 # `repair_with_device_secret` and `preview_repair_with_device_secret` carry

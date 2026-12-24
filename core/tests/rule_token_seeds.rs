@@ -1,5 +1,5 @@
 //! Committed single-fault seeds for the `record`, `block_file` (#641),
-//! `contact_card` (task 10, #641/#691) and `bundle_file` (#641) replay
+//! `contact_card` (#641/#691) and `bundle_file` (#641) replay
 //! targets: the generator, and
 //! the check that binds every committed seed to its label. See
 //! `rule_token_seeds_helpers` for the table, and

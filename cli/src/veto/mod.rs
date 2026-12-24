@@ -3,8 +3,8 @@
 //! Spec: [`docs/superpowers/specs/2026-05-23-c2-headless-sync-cli-design.md`](../../../docs/superpowers/specs/2026-05-23-c2-headless-sync-cli-design.md)
 //! §D4 (default `KeepLocal` veto policy in non-interactive mode).
 //!
-//! Two impls ship together (both tiny) so the upcoming `pipeline.rs`
-//! (Task 5) can wire either one behind a `&mut dyn VetoUx` without
+//! Two impls ship together (both tiny) so `pipeline`
+//! can wire either one behind a `&mut dyn VetoUx` without
 //! ordering churn:
 //!
 //! - [`noninteractive::AutoKeepLocalVetoUx`] — auto-resolves every veto

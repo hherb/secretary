@@ -35,7 +35,7 @@ use crate::vault::VaultError;
 /// fresh authored block under the caller's own identity) is NOT
 /// implemented in PR-B. That path produces a different
 /// `author_fingerprint` and a different `block_uuid`, which is a
-/// distinct user-visible operation; deferring it keeps Task 13's
+/// distinct user-visible operation; deferring it keeps `share_block`'s
 /// surface focused on the "owner extends access" case.
 ///
 /// **Operational restriction.** Because `share_block` rotates the

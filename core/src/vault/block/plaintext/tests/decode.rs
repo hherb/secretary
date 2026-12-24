@@ -52,7 +52,7 @@ fn first_record_value(value: &Value) -> &Value {
 /// map's key order. Everything else in the tree round-trips
 /// byte-identically through `ciborium::Value` because `good` was
 /// already canonical (shortest-form, definite-length) when it was
-/// parsed — the same equivalence Task 5's review established between
+/// parsed — the same equivalence #547's review established between
 /// `CanonicalMap`'s serializer and plain `ciborium::Value` serialize.
 fn reorder_first_nested_record_keys_for_test(good: &[u8]) -> Vec<u8> {
     let mut value: Value =
@@ -265,7 +265,7 @@ fn duplicate_key_in_block_plaintext_reports_index_not_the_key() {
 /// every_container_arm`), which is where the recursive walk is pinned
 /// for all three of its entry points.
 ///
-/// **Updated to `before + 2` by Task 2 (#561).** `decode_plaintext` now
+/// **Updated to `before + 2` by #561.** `decode_plaintext` now
 /// parses through `crate::cbor::from_secret_reader` instead of plain
 /// `ciborium::de::from_reader`; that call's own `CborScratch` wipes
 /// unconditionally when it drops at the end of `from_secret_reader`,

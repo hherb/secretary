@@ -325,7 +325,7 @@ pub enum VaultError {
     /// not been given. The caller is expected to source recipient
     /// cards from the manifest's `BlockEntry.recipients` list
     /// (contact UUIDs) → the on-disk `contacts/<uuid>.card` files; the
-    /// orchestrator does not read them itself today (Task 13 scope).
+    /// orchestrator does not read them itself today (kept out of `share_block`'s scope).
     #[error("share_block: existing recipient with fingerprint {fingerprint:?} is missing from the supplied recipient cards list")]
     MissingRecipientCard {
         fingerprint: crate::identity::fingerprint::Fingerprint,

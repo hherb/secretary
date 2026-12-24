@@ -192,11 +192,11 @@ fn rewrite_block_with_records_distinct_seeds_produce_distinct_ciphertexts() {
 ///    top-level `vector_clock` equals `sibling_manifest_clock`. This
 ///    rules out an accidental copy of canonical data into the
 ///    sibling manifest by `write_manifest_with_block_entry` — the
-///    downstream Task 13 tests would catch a swap via
+///    downstream merge tests would catch a swap via
 ///    `plan.diverging_blocks` non-empty, but the failure mode would
 ///    point at `ingest_block_divergence`, not the fixture builder.
 ///
-/// Acceptance for downstream Task 13 tests: this fixture produces
+/// Acceptance for downstream merge tests (`sync_merge_*.rs`): this fixture produces
 /// a per-block-divergent state that `sync_once` will detect as
 /// concurrent AND `ingest_block_divergence` will include in
 /// `bundle.diverging_blocks`.
@@ -221,7 +221,7 @@ fn fresh_vault_two_concurrent_blocks_produces_consistent_canonical_with_sibling_
 
     // Discover the golden vault's first block_uuid via a throwaway
     // open. Using the same UUID for both canonical + sibling is
-    // the per-block-divergent shape Task 13's tests require.
+    // the per-block-divergent shape the veto tests require.
     let (probe_folder, _probe_tmp) = fresh_vault_with_clock(Vec::new());
     let block_uuid = golden_vault_001_first_block_uuid(&probe_folder);
 
@@ -279,7 +279,7 @@ fn fresh_vault_two_concurrent_blocks_produces_consistent_canonical_with_sibling_
 
     // Decrypt + inspect the sibling manifest. Closes the gap where a
     // bug in [`write_manifest_with_block_entry`] could write
-    // canonical data to both manifests — the downstream Task 13
+    // canonical data to both manifests — the downstream merge
     // tests rely on the sibling manifest carrying the sibling
     // fingerprint to drive `bundle.diverging_blocks` non-empty.
     let sibling_mf_bytes =

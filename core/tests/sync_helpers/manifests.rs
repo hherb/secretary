@@ -20,7 +20,7 @@ pub fn fresh_vault_with_clock(new_clock: Vec<VectorClockEntry>) -> (PathBuf, tem
 /// manifests are signed by the same owner identity but with distinct
 /// AEAD nonces ([`CANONICAL_NONCE_A`] + [`SIBLING_NONCE_B`]).
 ///
-/// Consumed by C.1.1a integration tests (Task 13); annotated to
+/// Consumed by C.1.1a integration tests (`sync_ingest.rs` et al.); annotated to
 /// suppress clippy `dead_code` during the per-task TDD commits.
 #[allow(dead_code)]
 pub fn fresh_vault_two_concurrent_manifests(
@@ -37,7 +37,7 @@ pub fn fresh_vault_two_concurrent_manifests(
 /// siblings instead of one (for N-way fixtures). Each sibling uses a
 /// distinct AEAD nonce ([`SIBLING_NONCE_B`] / `_C` / `_D`).
 ///
-/// Consumed by C.1.1a integration tests (Task 13); annotated to
+/// Consumed by C.1.1a integration tests (`sync_ingest.rs` et al.); annotated to
 /// suppress clippy `dead_code` during the per-task TDD commits.
 #[allow(dead_code)]
 pub fn fresh_vault_four_concurrent_manifests(

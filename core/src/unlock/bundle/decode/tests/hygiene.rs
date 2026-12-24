@@ -75,7 +75,7 @@ fn secret_entries_drop_runs_wipe() {
 /// this path, since the duplicate fires before any `wipe_leaked_value`
 /// arm is reachable.
 ///
-/// **Updated to `before + 2` by Task 2 (#561).** `from_canonical_cbor`
+/// **Updated to `before + 2` by #561.** `from_canonical_cbor`
 /// now parses through `crate::cbor::from_secret_reader` instead of
 /// plain `ciborium::de::from_reader`; that call's own `CborScratch`
 /// wipes unconditionally when it drops at the end of
@@ -218,7 +218,7 @@ fn duplicate_field_bundle_cbor_for_test() -> Vec<u8> {
 /// every_payload_it_is_given`, which is effect-based. Neither test
 /// alone pins the property; together they do.
 ///
-/// **Updated to `before + 4` by Task 2 (#561).** `from_canonical_cbor`
+/// **Updated to `before + 4` by #561.** `from_canonical_cbor`
 /// now parses through `crate::cbor::from_secret_reader` instead of
 /// plain `ciborium::de::from_reader`; that call's own `CborScratch`
 /// wipes unconditionally when it drops at the end of
@@ -273,7 +273,7 @@ fn non_string_map_key_wipes_its_value() {
 /// Exact-count assertion for the same reason as the non-string-key test
 /// above — see that test's doc for why `> before` does not pin this.
 ///
-/// **Updated to `before + 3` by Task 2 (#561).** Same reasoning as the
+/// **Updated to `before + 3` by #561.** Same reasoning as the
 /// non-string-key test above: `from_canonical_cbor` now parses through
 /// `crate::cbor::from_secret_reader`, whose `CborScratch` wipes
 /// unconditionally on drop, before the field loop that rejects the

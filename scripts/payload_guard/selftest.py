@@ -223,7 +223,7 @@ def scan_control(src: str) -> list[Finding]:
     exists to test cannot catch a `roots.py` edit that changes it. `core`'s
     `bridge_mode=False` means this value is never actually consulted by
     `is_bridge_field_safe`, but `scan_source` requires it regardless (#500).
-    `shadowed_type_names` (#500 fix round 2) is the SAME story: `core`'s
+    `shadowed_type_names` (#500 review) is the SAME story: `core`'s
     `gated_field_types` is always empty, so nothing can ever be shadowed
     OUT of it, and `frozenset()` here is passed for the same
     never-consulted-under-`bridge_mode=False` reason.
@@ -360,12 +360,12 @@ def _check_root_rule_flags() -> list[str]:
 # Fields that are LEGITIMATELY per-crate and must NOT be compared between the
 # two wrapper roots: the root's own identity and the paths into its crate.
 # EVERYTHING ELSE must agree, and the list is DERIVED from `ScanRoot` rather
-# than spelled out (#500 fix round 2).
+# than spelled out (#500 review).
 #
 # It used to be a hardcoded 5-tuple whose comment claimed it covered "every
 # RULE-SELECTING flag: `scan_wrapper_control` now dispatches off all of them".
-# That claim decayed twice. `gated_field_types` (#500 Task 2) was never added
-# — the plan's parked minor P6 — and `owns_detail_type` (#500 fix round 1) was
+# That claim decayed twice. `gated_field_types` (#500) was never added
+# — a deferred minor review item — and `owns_detail_type` (#500) was
 # dispatched on by `scan_wrapper_control` while missing here, so setting it
 # asymmetrically WITH `_EXPECTED_ROOT_FLAGS` updated to match left the
 # self-test green: the harness then ran strict (`_wrapper_flag`'s `all(...)`)
@@ -420,7 +420,7 @@ def _check_wrapper_roots_agree(
     to. The compared set is DERIVED (`_wrapper_agreement_flags`), not listed,
     because the listed version fell behind twice. This surfaces that
     disagreement as a NORMAL harness failure
-    (review finding, task 9): the check used to be a bare `assert` inside
+    (review finding): the check used to be a bare `assert` inside
     `_wrapper_allow_field_access`, and `run_self_test` is not wrapped at its
     call site, so a real disagreement would have escaped as a raw Python
     traceback instead of the usual `self-test: FAIL` reporting — loud in the
@@ -464,7 +464,7 @@ def _perturb(value: object) -> object:
 
 def _check_wrapper_agreement_is_live() -> list[str]:
     """`_check_wrapper_roots_agree` must actually FIRE for every field
-    `_wrapper_agreement_flags` claims to cover (#500 fix round 2).
+    `_wrapper_agreement_flags` claims to cover (#500 review).
 
     This is the non-vacuity proof the hardcoded tuple never had, and the
     reason it decayed twice unnoticed (see `_WRAPPER_AGREEMENT_EXEMPT`). It
@@ -597,7 +597,7 @@ def scan_bridge_control(
     declaration has moved off `String`, so a bridge control exercises the
     NARROWED carve-out `is_bridge_field_safe` grants.
 
-    `shadowed_type_names` (#500 fix round 2) is derived from THIS control's
+    `shadowed_type_names` (#500 review) is derived from THIS control's
     own fixture, the same self-contained-design discipline every other
     input here follows: `frozenset(aliases)` — the discovered alias dict's
     KEY SET is already the full candidate set regardless of collision for a
@@ -726,7 +726,7 @@ def scan_wrapper_control(
     constant's comment for why the two wrapper roots' agreement is already
     enforced elsewhere).
 
-    `shadowed_type_names` (#500 fix round 2) is derived from this control's
+    `shadowed_type_names` (#500 review) is derived from this control's
     own fixture, same as `scan_bridge_control` — see that function's
     docstring. A wrapper root's `gated_field_types` never contains `Detail`,
     so a decoy `Detail` declaration can shadow nothing THIS root's carve-out
@@ -792,7 +792,7 @@ def _check_distinct_e2_keys(label: str, src: str, variant: str) -> list[str]:
 
 def check_bridge_key_distinctness() -> list[str]:
     """Rule E2's allowlist key must include the OWNING type name, not just
-    the variant/struct's own name (#480 review finding 2): two DIFFERENT
+    the variant/struct's own name (#480 review): two DIFFERENT
     types in ONE file with a same-named, same-shaped variant must not
     collide on the same key. `SettingsWarning::Corrupt` and
     `SettingsParseError::Corrupt` (settings/parse.rs:24, :39) are the LIVE
@@ -854,7 +854,7 @@ def check_bridge_key_distinctness() -> list[str]:
 
 
 def check_cross_file_alias_collision_still_denies() -> list[str]:
-    """`BP56` (#500 fix round 2, review finding "Important 1"): a gated
+    """`BP56` (#500 review): a gated
     field spelled `Detail` must still DENY when a `type Detail = String;`
     alias declared in ONE bridge file collides with a DIFFERENT, conflicting
     `type Detail = ...;` declared in ANOTHER bridge file.
@@ -878,7 +878,7 @@ def check_cross_file_alias_collision_still_denies() -> list[str]:
     fixture) alone produced 2 findings; adding FILE_B — containing only
     `type Detail = Vec<u8>;`, no gated field of its own — took it to ZERO,
     because the collision emptied `aliases["Detail"]` from the RESOLVED
-    dict `is_bridge_field_safe`'s fix-round-1 check consulted, and an empty
+    dict `is_bridge_field_safe`'s earlier check consulted, and an empty
     dict has no member to deny on. The fix reads `alias_candidate_names`
     (the PRE-collision-drop set) instead, which still names `"Detail"`
     regardless of which value won the collision.
@@ -940,7 +940,7 @@ def check_cross_file_alias_collision_still_denies() -> list[str]:
 
 
 def check_wrapper_alias_collision_isolated_from_decoy_check() -> list[str]:
-    r"""`WP9` (#500 fix round 2, review finding "Important 1", isolation
+    r"""`WP9` (#500 review, isolation
     proof): a WRAPPER-root gated field spelled `String` must still DENY
     when a `type String = usize;` alias in ONE wrapper file collides with a
     conflicting `type String = Vec<u8>;` in another — the SAME collision-
@@ -1098,8 +1098,8 @@ def check_gated_detail_naming_param_types_are_all_withdrawn_under_decoy() -> lis
     return failures
 
 
-# `BP57`'s TWO planted-decoy targets (#500 fix round 2, review finding "the
-# Important that matters more than either T4-I1/T4-I2"; the second added in
+# `BP57`'s TWO planted-decoy targets (#500 review, its most important
+# wiring finding; the second added in
 # the final whole-branch review). Deliberately unmistakable — no real PR
 # would ever choose these names. Repo-RELATIVE: since #516 they are planted
 # under a temporary copy of the scan roots, never in the live tree.
@@ -1134,7 +1134,7 @@ _E6_WIRING_PROBE_REL = (
 
 
 def check_real_scan_shadow_wiring_is_live() -> list[str]:
-    r"""`BP57` (#500 fix round 2 review): `run_real_scan`'s OWN per-root
+    r"""`BP57` (#500 review): `run_real_scan`'s OWN per-root
     computation of `shadowed_type_names` —
 
         shadowed_type_names = alias_candidate_names | discover_local_detail_decoys(

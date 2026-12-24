@@ -230,7 +230,7 @@ def py_encode_manifest(parsed: dict) -> bytes:
     `blocks`/`trash`, each of which is rebuilt entry-by-entry through
     `_encode_manifest_array` so a per-entry `unknown` subtree is spliced
     from its retained raw bytes rather than collapsed through `cbor2`
-    (#585 fix round 1, Finding 1). Top-level unknown subtrees are spliced
+    (#585). Top-level unknown subtrees are spliced
     from their retained bytes the same way, never re-encoded.
 
     Refuses a manifest violating §4.2's repeated-value rules before

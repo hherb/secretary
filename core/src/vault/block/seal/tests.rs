@@ -281,8 +281,8 @@ fn smoke_decrypt_block_rejects_non_recipient() {
 /// signature and assert [`decrypt_block`] returns
 /// [`BlockError::Sig`] wrapping [`SigError::Ed25519VerifyFailed`].
 /// Comprehensive corruption coverage (every byte field flipped)
-/// lands in Task 6 — this test fixes the verify happy + sad path
-/// contract before then.
+/// is a separate, broader concern — this test fixes the verify happy +
+/// sad path contract on its own.
 #[test]
 fn smoke_decrypt_block_rejects_tampered_signature() {
     use crate::unlock::bundle;

@@ -108,7 +108,7 @@ def section_manifest_body_duplicate_key_guard() -> tuple[bool, list[str]]:
 
 
 def section_manifest_body_nested_entry_guard() -> tuple[bool, list[str]]:
-    """Pin the #585 fix round 1, Finding 1 fix: byte retention must reach
+    """Pin the #585 nested-entry fix: byte retention must reach
     ONE nesting level deeper than the design originally scoped it to.
 
     `BlockEntry` and `TrashEntry` each carry their OWN forward-compat
@@ -214,7 +214,7 @@ def section_manifest_body_nested_entry_guard() -> tuple[bool, list[str]]:
 
 
 def section_manifest_body_required_keys_guard() -> tuple[bool, list[str]]:
-    """Pin the #585 fix round 1, Finding 2 fix: all NINE known top-level
+    """Pin the #585 required-keys fix: all NINE known top-level
     manifest body keys are required, matching `manifest/types.rs::Manifest`
     (no `Option` among them) -- not just the three (`manifest_version`,
     `vault_uuid`, `owner_user_uuid`) the pre-fix decoder hard-required.
@@ -284,7 +284,7 @@ def section_manifest_body_required_keys_guard() -> tuple[bool, list[str]]:
 
 
 def section_manifest_body_entry_required_fields_guard() -> tuple[bool, list[str]]:
-    """Pin the #585 fix round 2, Finding 4 fix: `_decode_manifest_entry_map`
+    """Pin the #585 fix: `_decode_manifest_entry_map`
     now validates that every `BlockEntry`/`TrashEntry` required field is
     present, raising `ValueError` (not `KeyError`) naming the missing
     field. Before this fix, a block entry missing e.g. `block_uuid`

@@ -1,4 +1,4 @@
-//! Repair-preview DTOs (#374 Task 9). `preview_repair` returns
+//! Repair-preview DTOs (#374). `preview_repair` returns
 //! [`RepairPreviewDto`] — a read-only projection of every consent-eligible
 //! recipient widening the bridge's `preview_repair_with_password` found in
 //! crash residue. `ApprovedWideningArg` is the inverse: the frontend echoes

@@ -34,7 +34,7 @@ and `CardDisplayNameTooLong`, and `malformed_cbor` by BOTH
 all of them, deleting the `sig_ed_len` check let the parse fail a few bytes
 later as a truncation carrying the same token, and this section stayed
 green (PR #673 review, measured); the identical shape on the card side was
-found in the fix round 1 review, measured the same way: repointing
+found in the #641/#691 review, measured the same way: repointing
 `codec/card.py`'s `raise CardDisplayNameTooLong(...)` at `CardWrongType` --
 deleting crypto-design §6's 4096-byte `display_name` bound as a NAMED check
 -- left `uv run core/tests/python/conformance.py` and the gated differential
@@ -71,7 +71,7 @@ with a vocabulary token, and the class tables and parity cases must cover
 exactly those keys.
 
 CHECK 5 IS PARITY, NOT SPEC, and lives in its own module,
-`rule_token_seeds_ordering.py` (fix round 1: split out once this file's own
+`rule_token_seeds_ordering.py` (split out once this file's own
 growth pushed it past the project's 500-line threshold).  It builds
 two-fault bodies for `record`, `block_file`, `contact_card` and `bundle_file`, never
 committed, because vault-format §6.1/§6.3 and crypto-design §6 fix no report

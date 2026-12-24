@@ -1,5 +1,5 @@
 //! Integration tests for `secretary_core::vault::save_block` —
-//! Task 12 of PR-B. Each test creates a vault first via the
+//! Sub-project A. Each test creates a vault first via the
 //! shared `fast_vault` builder, opens it via `open_vault`, then
 //! exercises the `save_block` orchestrator: encrypt block →
 //! atomic write → manifest update → re-sign → atomic write.

@@ -1,4 +1,4 @@
-"""#399 Task 11a pytest suite — purge_block + empty_trash end-to-end.
+"""#399 pytest suite — purge_block + empty_trash end-to-end.
 
 Mirrors test_trash_restore.py's fixture shape exactly: each test gets its
 own writable copy of golden_vault_001 in pytest's ``tmp_path`` so the

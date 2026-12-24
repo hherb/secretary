@@ -29,9 +29,9 @@ mod slot;
 // classify the resulting `RecordError`. That function is deleted (the encode
 // path borrows the subtree instead), so the re-export had no users left and
 // the helper is now file-private to `extract.rs`, its one remaining caller
-// (`value_to_unknown`) being in that same file. Task 1's own report
-// anticipated this: the widening to `pub(in crate::vault::manifest)` was
-// recorded there as existing solely for `encode.rs`.
+// (`value_to_unknown`) being in that same file. This was anticipated when
+// the widening to `pub(in crate::vault::manifest)` was made: it was
+// recorded as existing solely for `encode.rs`.
 
 use ciborium::Value;
 
@@ -129,16 +129,16 @@ pub fn decode_manifest(bytes: &[u8]) -> Result<Manifest, ManifestError> {
     // The parsed tree owns a copy of every decrypted plaintext value in
     // `bytes` — including every `block_name` (user-visible, plaintext
     // within the encrypted manifest — see `BlockEntry::block_name`'s own
-    // doc comment) and every forward-compat `unknown` value. #547 Task 6
+    // doc comment) and every forward-compat `unknown` value. #547 first
     // wrapped `record::decode` / `block::decode_plaintext` in exactly this
-    // type; `manifest.rs` was excluded from that task on the premise that
+    // type; `manifest.rs` was excluded from that step on the premise that
     // it "carries no decrypted user content" — false, contradicted by
     // `block_name`'s own doc comment, which predates the exclusion (see
-    // the design spec's corrected "Scope note", #547 Task 7b). Wrapping
+    // the design spec's corrected "Scope note", #547). Wrapping
     // means `Drop` wipes this copy on every exit from this function —
     // including the `?` early returns below and inside every nested
     // `parse_*` helper `parse_manifest_map` calls, and an unwinding panic
-    // — where the pre-Task-7b code left it unwiped on every one of those
+    // — where the pre-#547 code left it unwiped on every one of those
     // paths. The tree is BORROWED from here on; nothing moves out of it.
     let parsed = SecretValueTree::new(parsed);
 
@@ -282,8 +282,8 @@ pub fn decode_manifest(bytes: &[u8]) -> Result<Manifest, ManifestError> {
 /// Takes `&[(Value, Value)]` rather than owning the entry list:
 /// [`decode_manifest`] borrows from a [`SecretValueTree`] it holds and
 /// cannot hand over ownership without first cloning the whole entry list,
-/// which would reintroduce the unwiped copy this design removes (#547
-/// Task 7b, mirroring Task 6's `record::parse_record_map` /
+/// which would reintroduce the unwiped copy this design removes (#547,
+/// mirroring `record::parse_record_map` /
 /// `block::parse_plaintext_map`). Every nested `parse_*` helper below
 /// (`parse_vector_clock`, `parse_blocks` / `parse_block_entry`,
 /// `parse_trash` / `parse_trash_entry`, `parse_kdf_params`) and every
@@ -297,8 +297,8 @@ pub fn decode_manifest(bytes: &[u8]) -> Result<Manifest, ManifestError> {
 /// A `?` anywhere below therefore does not need a `wipe_leaked_value` call
 /// the way `unlock/bundle/decode.rs`'s `take_next`-yielded entries do: there
 /// is no "yielded, now-unprotected" value to leak, because nothing is ever
-/// taken out of the tree by value. (Checked deliberately, per #547 Task 7b's
-/// brief, against the same fall-through shape Task 7 found in the
+/// taken out of the tree by value. (Checked deliberately, as #547 asked,
+/// against the same fall-through shape #548 found in the
 /// then-single-file `bundle.rs` — it does not recur here, for the reason
 /// just given.)
 /// Whatever this function — or any callee — returns early from,

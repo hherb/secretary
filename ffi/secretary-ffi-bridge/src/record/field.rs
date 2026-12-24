@@ -120,7 +120,7 @@ impl FieldHandle {
     /// and `core::vault::record::parse_record_field` only constructs
     /// `RecordFieldValue::Text(SecretString::new(s))` from an already-
     /// validated `Value::Text(s)`. The fuzz harness has a defense-in-
-    /// depth assertion (B.4b Task 5) that would catch any future
+    /// depth assertion (B.4b) that would catch any future
     /// regression.
     pub fn expose_text(&self) -> Option<String> {
         lock_or_recover(&self.inner)

@@ -22,7 +22,7 @@
 //! `ZeroizingEntries::new` `debug_assert` checked at development time only:
 //! like the `debug_assert!` this module's own runtime check replaced (see
 //! above), it compiled out of every build this project actually runs, so it
-//! pinned nothing at runtime. Task 7 (#548) deleted both `cbor_size_bound`
+//! pinned nothing at runtime. #548 deleted both `cbor_size_bound`
 //! and `ZeroizingEntries` from `bundle.rs`, which now calls this recursive
 //! version via [`super::encode_canonical_map`] like every other caller. The
 //! record path nests a per-field map inside an outer map inside an array,

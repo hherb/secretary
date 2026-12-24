@@ -17,7 +17,7 @@
 //!   vault and against `tempfile::tempdir()` write-path vaults.
 //!
 //! This pattern is the project's chosen pragmatic alternative to
-//! `tauri::test::mock_builder()` — see the Task 4 plan note. Pure
+//! `tauri::test::mock_builder()` — see the D.1.1 plan note. Pure
 //! testable functions over runtime mocking; spec §5 still pins the wire
 //! format via the DTO serde tests in [`crate::dtos`].
 

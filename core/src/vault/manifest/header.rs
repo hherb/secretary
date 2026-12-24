@@ -73,7 +73,7 @@ impl ManifestHeader {
 
     /// Decode the 42-byte header. Returns the parsed [`ManifestHeader`]
     /// alongside the trailing byte slice (so a caller mid-parse of the
-    /// surrounding §4.1 envelope — which Task 7's `ManifestFile` will be —
+    /// surrounding §4.1 envelope — `decode_manifest_file`, building a `ManifestFile` —
     /// can keep parsing the AEAD section).
     ///
     /// Validates:
@@ -90,7 +90,7 @@ impl ManifestHeader {
     /// `created_at_ms` and `last_mod_ms` are read verbatim — temporal
     /// invariants (e.g. `created_at_ms <= last_mod_ms`) are not policed
     /// at this layer; the manifest body and orchestrator layers handle
-    /// rollback and freshness checks (Task 8 onward).
+    /// rollback and freshness checks.
     pub fn decode(bytes: &[u8]) -> Result<(ManifestHeader, &[u8]), ManifestError> {
         if bytes.len() < MANIFEST_HEADER_LEN {
             return Err(ManifestError::HeaderTruncated {
@@ -155,7 +155,7 @@ fn slice_array<const N: usize>(bytes: &[u8], pos: &mut usize) -> [u8; N] {
 /// `nonce`, binding `header.encode()` into the AAD per §4.1.
 ///
 /// Returns `aead_ct || aead_tag` — the concatenation that the §4.1
-/// envelope places between `aead_nonce` and the (Task 7) signature
+/// envelope places between `aead_nonce` and the signature
 /// suffix. The tag length is [`crate::crypto::aead::AEAD_TAG_LEN`] (16
 /// bytes); the ciphertext length matches `manifest_bytes.len()`.
 ///
@@ -181,7 +181,7 @@ pub fn encrypt_manifest_body(
 
 /// AEAD-decrypt a manifest body. `ct_with_tag` is the concatenation of
 /// `aead_ct` (length declared upstream by the §4.1 envelope's
-/// `aead_ct_len` field — Task 7 territory) and `aead_tag`. AAD is
+/// `aead_ct_len` field, read by `decode_manifest_file`) and `aead_tag`. AAD is
 /// `header.encode()`.
 ///
 /// On AEAD success, parses the recovered plaintext via [`decode_manifest`]

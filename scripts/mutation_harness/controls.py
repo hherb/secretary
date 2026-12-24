@@ -73,7 +73,7 @@ def _build_c1(root: Path) -> MutationSpec:
     Without the pre-created `.pyc` this control is VACUOUS — a fresh temp dir
     has no bytecode, so it would pass with `clear_pycache` deleted.
 
-    **What this pins, stated precisely (fix round 2, Finding 2).** `runner.py`
+    **What this pins, stated precisely.** `runner.py`
     has TWO `clear_pycache` call sites: a BASELINE sweep of the whole
     `repo_root`, fired once per distinct gate command before any spec
     touching it runs; and a PRE-PROBE sweep inside `_observe`, scoped to the

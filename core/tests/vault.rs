@@ -104,8 +104,8 @@ fn make_identity(seed: u8) -> IdentityBundle {
 /// `pk_bundle` byte string. Mirrors the smoke tests in
 /// `core/src/vault/block/seal/tests.rs`. [`kem::encap`] / [`kem::decap`]
 /// treat the bundle opaquely (HKDF-bound only), so any deterministic byte
-/// string round-trips. Replace with `ContactCard::pk_bundle_bytes()` once that
-/// helper lands (deferred at Task 4).
+/// string round-trips. `ContactCard::pk_bundle_bytes()` is the real encoding;
+/// these tests build no contact card, so they do not use it.
 fn pk_bundle_for(id: &IdentityBundle) -> Vec<u8> {
     let mut v = Vec::with_capacity(
         id.x25519_pk.len() + id.ml_kem_768_pk.len() + id.ed25519_pk.len() + id.ml_dsa_65_pk.len(),
@@ -160,7 +160,7 @@ struct Handles {
 /// Materialise the typed key handles from an [`IdentityBundle`]. The
 /// fingerprint is a deterministic 16-byte handle keyed by `seed_byte`
 /// (a real fingerprint requires the canonical-CBOR signed contact card
-/// which Task 6 does not depend on; [`encrypt_block`] / [`decrypt_block`]
+/// which these tests do not depend on; [`encrypt_block`] / [`decrypt_block`]
 /// treat the fingerprint as opaque).
 fn handles(id: &IdentityBundle, seed_byte: u8) -> Handles {
     let pk_bundle = pk_bundle_for(id);

@@ -1,6 +1,6 @@
 """`mutate.main`'s refusal surface and its exit-code contract.
 
-Final whole-branch review, Finding 5: `SpecError` and a bad spec PATH already
+Final whole-branch review: `SpecError` and a bad spec PATH already
 exited 2 with a `mutate:` line. A journal that could not be OPENED did not:
 `Journal(journal_dir)` is constructed outside every handler, so a
 `CorruptJournal` — the one error whose whole value is telling a reader that
@@ -86,9 +86,9 @@ def test_a_missing_spec_file_still_exits_2(tmp_path):
 
 
 def test_a_wrong_typed_spec_field_exits_2_rather_than_tracebacking(tmp_path):
-    """Finding 4's user-visible half: `expect = ["red"]` used to raise an
-    untyped `TypeError: unhashable type: 'list'` out of `parse_spec`, which
-    `main`'s `except (SpecError, OSError)` does not catch."""
+    """User-visible half of `spec.py`'s wrong-type rule: `expect = ["red"]`
+    used to raise an untyped `TypeError: unhashable type: 'list'` out of
+    `parse_spec`, which `main`'s `except (SpecError, OSError)` misses."""
     spec_path = tmp_path / "spec.toml"
     spec_path.write_text(
         "[[mutation]]\n"

@@ -14,10 +14,10 @@
 //! module docs for why this must happen pre-write rather than via a
 //! post-write `enforce_rollback_resistance` call).
 //!
-//! Task 7 (#374) projects the informed-consent surface upward: callers may
+//! #374 projects the informed-consent surface upward: callers may
 //! pass a `Vec<ApprovedWidening>` licensing specific consent-eligible
 //! recipient-widening residue (an empty vec is the documented safe
-//! zero-value, unchanged from Task 5's stopgap), and three new
+//! zero-value, unchanged from the earlier stopgap), and three new
 //! `preview_repair_with_*` fns let a caller build that approval set from a
 //! read-only, nothing-written-to-disk preview. Every `bytes` field of
 //! every `ApprovedWidening` is length-validated here — 16 bytes for
@@ -261,7 +261,7 @@ pub fn repair_with_device_secret(
 }
 
 /// Preview a crash-residue vault opened by master password, without
-/// writing anything. uniffi-projected. (#374 Task 7)
+/// writing anything. uniffi-projected. (#374)
 ///
 /// Mirrors [`repair_with_password`] minus `device_uuid`/`now_ms` — preview
 /// never writes, so there is no device-clock tick and no manifest re-sign
@@ -298,7 +298,7 @@ pub fn preview_repair_with_password(
 }
 
 /// Preview a crash-residue vault opened by its 24-word BIP-39 recovery
-/// phrase, without writing anything. uniffi-projected. (#374 Task 7)
+/// phrase, without writing anything. uniffi-projected. (#374)
 ///
 /// See [`preview_repair_with_password`] for the shared semantics.
 /// `mnemonic` is a zero-copy borrow of the foreign caller's buffer
@@ -329,7 +329,7 @@ pub fn preview_repair_with_recovery(
 }
 
 /// Preview a crash-residue vault opened by a per-device wrap secret,
-/// without writing anything. uniffi-projected. (#374 Task 7)
+/// without writing anything. uniffi-projected. (#374)
 ///
 /// See [`preview_repair_with_password`] for the shared semantics.
 /// `device_uuid` must be exactly 16 bytes; `device_secret` must be exactly
@@ -387,7 +387,7 @@ mod tests {
     use super::*;
 
     // -------------------------------------------------------------------
-    // #374 Task 7: approvals length-validation regression tests. Pin the
+    // #374: approvals length-validation regression tests. Pin the
     // observable error contract (InvalidArgument, indexed field name in
     // the detail) so a future refactor that drops a validation step (or
     // reorders it after the credential is consumed) breaks a named test
@@ -609,7 +609,7 @@ mod tests {
 
     #[test]
     fn repair_with_device_secret_bad_uuid_and_bad_secret_reports_uuid_first() {
-        // Precedence pin (#513 Task 9): with approvals valid (empty vec,
+        // Precedence pin (#513): with approvals valid (empty vec,
         // the documented safe zero-value), `device_uuid` is checked BEFORE
         // `device_secret`. Mirrors
         // `open_with_device_secret_bad_uuid_and_bad_secret_reports_uuid_first`
@@ -657,7 +657,7 @@ mod tests {
 
     #[test]
     fn preview_repair_with_device_secret_bad_uuid_and_bad_secret_reports_uuid_first() {
-        // Precedence pin (#513 Task 9): same shape as
+        // Precedence pin (#513): same shape as
         // `repair_with_device_secret_bad_uuid_and_bad_secret_reports_uuid_first`,
         // for the preview (no-approvals) sibling.
         match preview_repair_with_device_secret(b"irrelevant".to_vec(), vec![0u8; 15], &[0u8; 31]) {

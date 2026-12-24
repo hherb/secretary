@@ -7,7 +7,7 @@ Step ordering is load-bearing:
    half of requirement 5. A baseline that TIMED OUT is a third thing again —
    `GATE_TIMEOUT`, not `BASELINE_DIRTY`: a gate that did not finish is not a
    gate that failed, and collapsing the two is the same class of error `C12`
-   exists to prevent one step later (final whole-branch review, Finding 7).
+   exists to prevent one step later (final whole-branch review).
 2. Observe the probe on the CLEAN tree, then journal, then apply. BOTH
    languages take a before-reading now; see `_observe`.
 3. Observe again and COMPARE. A row whose observed value did not move

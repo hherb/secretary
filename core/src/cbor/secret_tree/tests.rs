@@ -183,7 +183,7 @@ fn every_ciborium_value_variant_is_accounted_for() {
         let mut t = SecretValueTree::new(v);
         t.wipe_for_test();
     }
-    // Fix round 1, MINOR finding: this used to end with
+    // This used to end with
     // `assert_eq!(secretary_core_value_variant_count(), 9, "...")`, comparing
     // a function's return value against a literal `9` when that function
     // ALWAYS returned the literal `9` — an assertion that can never fire,

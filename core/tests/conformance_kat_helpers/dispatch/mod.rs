@@ -10,7 +10,7 @@
 //! - [`lifecycle`] — v2 write ops (`save_block`, `share_block`,
 //!   `trash_block`, `restore_block`) plus `assert_post_state`, and the
 //!   #399 purge ops (`purge_block`, `empty_trash`) plus their report
-//!   assertions (Task 11a).
+//!   assertions.
 //! - [`inputs`] — JSON-input → typed-value helpers shared by all
 //!   v2 write-op dispatchers (`uuid_from_inputs` /
 //!   `block_input_from_inputs` / `now_ms_from_inputs`).

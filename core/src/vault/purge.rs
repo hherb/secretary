@@ -388,7 +388,7 @@ pub fn empty_trash(
         }
     }
 
-    // Single batch commit via the shared primitive (Task 3).
+    // Single batch commit via the shared primitive `purge_batch_commit`.
     let (removed, failed) = purge_batch_commit(
         folder,
         open,

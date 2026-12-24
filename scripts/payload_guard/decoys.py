@@ -23,10 +23,10 @@ from payload_guard.scopes import (
 )
 
 
-# A LOCAL declaration of a type called `Detail` (#500 fix round 1), one of
+# A LOCAL declaration of a type called `Detail` (#500), one of
 # `struct|enum|union Detail` or `type Detail = ...`/`type Detail<...>`.
-# Moved here from `rules/e3.py` (#500 fix round 2, review finding "Important
-# 2") so `discover_local_detail_decoys` below — which needs it for rule E2's
+# Moved here from `rules/e3.py` (#500 review) so
+# `discover_local_detail_decoys` below — which needs it for rule E2's
 # gated-field carve-out, a DIFFERENT consumer than E3's `SAFE_PARAM_TYPES`
 # signature gate — can share the one definition instead of a second, drifting
 # copy. `rules/e3.py` imports it back from here (this module sits below
@@ -61,7 +61,7 @@ LOCAL_DETAIL_TYPE_RE = re.compile(
 # rules already keep for `LOCAL_DETAIL_TYPE_RE` itself before this addition.
 #
 # RESIDUAL — IDENTICAL to `LOCAL_DETAIL_TYPE_RE`'s, restated here rather than
-# left to be inferred from the sibling (#500 Task 8). This matcher sees a
+# left to be inferred from the sibling (#500). This matcher sees a
 # local DECLARATION of the trait and nothing else, so an IMPORT evades it in
 # both spellings: `use crate::zz_evil::GatedDetail;` written inside a wrapper
 # crate's own `detail.rs`, with the decoy trait declared in a SIBLING FILE of
@@ -82,7 +82,7 @@ def discover_local_detail_decoys(
 ) -> frozenset[str]:
     """Bare gated-carve-out type spellings SHADOWED by a locally-declared
     `struct|enum|union|type` of the same name, anywhere in `sources` OTHER
-    THAN `exempt_label` (#500 fix round 2, review finding "Important 2").
+    THAN `exempt_label` (#500 review).
 
     `is_bridge_field_safe`'s gated-field carve-out (rule E2) matches a
     field's declared type by SPELLING alone — `Detail` under a
@@ -107,7 +107,7 @@ def discover_local_detail_decoys(
 
     Reuses `LOCAL_DETAIL_TYPE_RE` rather than a second, independently-
     maintained matcher — the two rules drifted out of step exactly once
-    already (#500 fix round 1 closed E3's copy of this hole; this closes
+    already (#500 first closed E3's copy of this hole; this closes
     E2's). `exempt_label` is the root's own `detail_module_rel` (or `None`
     for a root with none, e.g. `core`): the bridge's OWN legitimate
     declaration must not shadow itself. STRICT `#[cfg(test)]` exclusion
@@ -125,7 +125,7 @@ def discover_local_detail_decoys(
     found (short-circuits — `LOCAL_DETAIL_TYPE_RE` names exactly one
     spelling today), else `frozenset()`.
 
-    LIMITS (#500 fix round 2 review) — FIVE shapes this function does NOT
+    LIMITS (#500 review) — FIVE shapes this function does NOT
     catch (the header said "four" until final review counted the list
     below; the two places that cite this docstring's count both said five
     and were right — `check-error-payload-hygiene.py`'s E2 bullet in THE

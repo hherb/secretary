@@ -1,4 +1,4 @@
-//! Integration test for C.1.1b Task 14 — partial-commit crash recovery
+//! Integration test for C.1.1b — partial-commit crash recovery
 //! via CRDT-idempotent re-run (design §D6 / option (d)).
 //!
 //! `commit_with_decisions` writes blocks first (step 5) and the manifest
@@ -18,8 +18,8 @@
 //! canonical block records — CRDT idempotence in action.
 //!
 //! Lives in its own test binary rather than extending `sync_merge_vetoes.rs`
-//! because that file already sits at ~500 LOC after Task 13.4 and crash
-//! recovery is a distinct concern from veto handling.
+//! because that file was already ~500 LOC when this test was added (before
+//! #836 moved its fixtures out), and crash recovery is a distinct concern.
 
 use secretary_core::sync::{
     commit_with_decisions, prepare_merge, sync_once, SyncError, SyncOutcome, SyncState,
@@ -84,7 +84,7 @@ fn read_canonical_block_records(folder: &std::path::Path, block_uuid: [u8; 16]) 
     plaintext.records
 }
 
-/// Task 14 — a crash between block-write and manifest-write is
+/// A crash between block-write and manifest-write is
 /// detectable, recoverable, and the retried commit converges to the
 /// same observable state.
 ///

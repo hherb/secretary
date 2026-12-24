@@ -126,7 +126,7 @@ pub(crate) fn decode_value(value: &Value) -> Result<Record, RecordError> {
 /// borrows a record subtree that in the nested case belongs to a BLOCK's
 /// own `SecretValueTree` — neither caller can hand this function ownership
 /// without first cloning the whole entry list, which would reintroduce the
-/// unwiped copy this design removes (#547 Task 6).
+/// unwiped copy this design removes (#547).
 ///
 /// **The unavoidable cost of borrowing, stated as a class rather than a
 /// count** (an earlier version of this comment named "the two conversion
@@ -211,7 +211,7 @@ fn parse_record_map(map: &[(Value, Value)]) -> Result<Record, RecordError> {
                 // pre-#547 owning path, which moved `v` straight into the
                 // `UnknownValue` with zero copies. Borrowing forces this
                 // clone because `v` belongs to the caller's
-                // `SecretValueTree` and cannot be moved out (#547 Task 6).
+                // `SecretValueTree` and cannot be moved out (#547).
                 // The SOURCE is now covered (the enclosing
                 // `SecretValueTree`'s `Drop` wipes it), where the pre-#547
                 // single buffer was uncovered on any `?` earlier in this

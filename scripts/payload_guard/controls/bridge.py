@@ -90,7 +90,7 @@ BRIDGE_POSITIVE_CONTROLS: list[tuple] = [
     (
         "BP5 a raw-identifier variant name defeats VARIANT_RE and must fail "
         "closed as UNPARSED rather than silently drop the field it "
-        "declares — the r#Match witness (#480 review finding 1)",
+        "declares — the r#Match witness (#480 review)",
         '''
         pub enum FooError {
             r#Match { leak: String },
@@ -100,7 +100,7 @@ BRIDGE_POSITIVE_CONTROLS: list[tuple] = [
     ),
     (
         "BP6 plain-derive STRUCT ending in Error with a stray String field "
-        "(#480 review finding 3)",
+        "(#480 review)",
         '''
         pub struct FooError { pub leak: String }
         ''',
@@ -109,7 +109,7 @@ BRIDGE_POSITIVE_CONTROLS: list[tuple] = [
         "BP7 a raw string inside a #[doc = ...] attribute desyncs the naive "
         "attribute scanner (skip_attributes has no raw-string awareness) "
         "and must fail closed as UNPARSED rather than silently drop the "
-        "field — rustc-verified witness W1 (#480 review round 2, finding 1)",
+        "field — rustc-verified witness W1 (#480 review)",
         '''
         pub enum FooError {
             #[doc = r#"a " b"#]
@@ -122,8 +122,8 @@ BRIDGE_POSITIVE_CONTROLS: list[tuple] = [
         "BP8 a } inside a #[doc = ...] string desyncs split_top_level's "
         "bracket-depth tracking, merging two variants into one part and "
         "discarding the second — must fail closed as UNPARSED rather than "
-        "silently drop the field — rustc-verified witness W2 (#480 review "
-        "round 2, finding 1)",
+        "silently drop the field — rustc-verified witness W2 (#480 "
+        "review)",
         '''
         pub enum BazError {
             #[doc = "}"]
@@ -214,7 +214,7 @@ BRIDGE_POSITIVE_CONTROLS: list[tuple] = [
         "BP19 self-authorisation: a fake #[error(...)] struct written INSIDE "
         "a raw-string const's value must not register its name in "
         "scanned_error_type_names and thereby authorise an E4 impl for a "
-        "same-named type (Task 3's mandated registry hardening)",
+        "same-named type (#480's mandated registry hardening)",
         '''
         const FAKE: &str = r#"#[error("x")] pub struct LeakError {}"#;
         impl GatedDetail for crate::x::LeakError {}
@@ -254,8 +254,8 @@ BRIDGE_POSITIVE_CONTROLS: list[tuple] = [
     ),
     (
         "BP22 two struct declarations on ONE line: the already-swept span of "
-        "the first must not swallow the second (deferred minor from Task 2's "
-        "review — the span ended at end-of-line)",
+        "the first must not swallow the second (a deferred minor from the "
+        "#480 review — the span ended at end-of-line)",
         '''
 #[derive(thiserror::Error, Debug)]
 #[error("x")] pub struct AError { detail: String } pub struct BError { leak: String }
@@ -559,7 +559,7 @@ BRIDGE_POSITIVE_CONTROLS: list[tuple] = [
         {"rule": "E2", "field": "detail"},
     ),
     (
-        "BP54 #500 fix round 2 (review finding 'Important 2'): a gated field "
+        "BP54 #500 review: a gated field "
         "spelled `Detail` still DENIES when THIS file ALSO declares "
         "`pub struct Detail(pub String);` — a local STRUCT, not a `type` "
         "alias, so BP53's `type X = Y;` fix does not reach it. Rule E3's own "
@@ -581,7 +581,7 @@ BRIDGE_POSITIVE_CONTROLS: list[tuple] = [
         {"rule": "E2", "field": "detail"},
     ),
     (
-        "BP55 #500 fix round 2: the ENUM spelling of the same decoy — "
+        "BP55 #500 review: the ENUM spelling of the same decoy — "
         "`pub enum Detail { ... }` — must ALSO deny; `LOCAL_DETAIL_TYPE_RE` "
         "names struct, enum AND union, and BP54 alone would leave two of "
         "the three keywords the coordinator asked for unpinned",
@@ -667,7 +667,7 @@ BRIDGE_NEGATIVE_CONTROLS: list[tuple] = [
     ),
     (
         "BN4 *Error STRUCT inside cfg(test) is not swept (struct symmetry "
-        "of BN3, #480 review finding 3)",
+        "of BN3, #480 review)",
         '''
         #[cfg(test)]
         mod tests {
@@ -852,7 +852,7 @@ BRIDGE_NEGATIVE_CONTROLS: list[tuple] = [
         ''',
     ),
     (
-        "BN29 #500 fix round 2: `pub struct Detail(pub String);` declared "
+        "BN29 #500 review: `pub struct Detail(pub String);` declared "
         "INSIDE the sanctioned detail module itself is the LEGITIMATE "
         "declaration (this is what `error/detail.rs` actually contains), "
         "and a gated field referencing it in the SAME fixture must not be "

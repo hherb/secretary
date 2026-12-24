@@ -12,7 +12,7 @@ use crate::vault::{TrashEntry, VaultError};
 
 /// Subdirectory holding tombstoned block files (vault-format.md §7).
 /// Created lazily on first `trash_block` call. `pub(crate)` so sibling
-/// folder ops (the open-time orphan sweep, #350 Task 4) share the single
+/// folder ops (the open-time orphan sweep, #350) share the single
 /// source rather than re-declaring the literal.
 pub(crate) const TRASH_SUBDIR: &str = "trash";
 
@@ -60,7 +60,7 @@ pub(crate) const TRASH_SUBDIR: &str = "trash";
 /// shape — a signed `TrashEntry` with no matching `trash/` file — and
 /// resumes from the orphaned `blocks/` file once its bytes hash to the
 /// committed `TrashEntry.fingerprint` (the #351 resume path). A later
-/// open-time sweep (#350 Task 4) opportunistically relocates the orphan
+/// open-time sweep (#350) opportunistically relocates the orphan
 /// into `trash/` so it doesn't linger indefinitely, but correctness does
 /// not depend on that sweep running. `EXDEV` is therefore no longer a
 /// `trash_block` abort condition — it degrades to the same best-effort
@@ -154,7 +154,7 @@ pub fn trash_block(
     // EXDEV cross-filesystem config, permissions) is swallowed: the
     // signed manifest already says trashed; the leftover blocks/ file is
     // a benign orphan open_vault ignores, restore_block resumes from
-    // (#351), and the open-time sweep relocates it (#350 Task 4).
+    // (#351), and the open-time sweep relocates it (#350).
     let dst = folder
         .join(TRASH_SUBDIR)
         .join(format!("{uuid_hex}{BLOCK_FILE_EXTENSION}.{now_ms}"));

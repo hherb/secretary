@@ -2,15 +2,15 @@
 //! [`docs/superpowers/specs/2026-05-23-c2-headless-sync-cli-design.md`](../../docs/superpowers/specs/2026-05-23-c2-headless-sync-cli-design.md)
 //! §"Public surface" + §"Daemon loop sketch".
 //!
-//! [`main`] parses args, runs the cross-flag validation that landed in
-//! Task 1, installs logging (Task 8), then dispatches:
+//! [`main`] parses args, runs the cross-flag validation,
+//! installs logging, then dispatches:
 //!
 //! - `once` → one sync attempt via [`secretary_cli::pipeline::run_one`]
-//!   (Task 5) and exit.
-//! - `run`  → install SIGINT/SIGTERM handlers (Task 8), build a
+//!   and exit.
+//! - `run`  → install SIGINT/SIGTERM handlers, build a
 //!   [`DaemonConfig`] from `--debounce-ms` / `--poll-interval-secs` /
 //!   `--ready-window-ms`, hand it to
-//!   [`secretary_cli::daemon::run_against_vault`] (Task 7).
+//!   [`secretary_cli::daemon::run_against_vault`].
 //!
 //! Common to both subcommands: read the password (TTY or stdin),
 //! `open_with_password` the on-disk vault, load the per-vault state

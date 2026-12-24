@@ -3,11 +3,11 @@
 //!
 //! The module ships two entry points, split across files:
 //!
-//! - `apply_decisions` (C.1.1b Task 10, in the `apply` submodule): pure helper
+//! - `apply_decisions` (C.1.1b, in the `apply` submodule): pure helper
 //!   that enforces the bijection between [`crate::sync::DraftMerge::vetoes`]
 //!   and the caller's [`crate::sync::VetoDecision`] slice and returns
 //!   the post-decision merged record set.
-//! - [`commit_with_decisions`] (C.1.1b Task 11, in the `write` submodule): the disk-
+//! - [`commit_with_decisions`] (C.1.1b, in the `write` submodule): the disk-
 //!   mutation orchestrator. Re-opens the vault (signature + block-
 //!   fingerprint verification), re-checks the on-disk manifest envelope's
 //!   BLAKE3 against `draft.manifest_hash` for TOCTOU freshness, applies
@@ -15,8 +15,8 @@
 //!   signs a new manifest, and atomically writes block-first then
 //!   manifest-last per design doc §D6 / option (d).
 //!
-//! Sibling-file split per `feedback_split_files_proactively`: the
-//! single-file form crossed the 500-line soft cap once Task 11 landed.
+//! Sibling-file split per `feedback_split_files_proactively`: the single-file
+//! form crossed the 500-line soft cap once `commit_with_decisions` landed.
 //! `apply.rs` is the pure-helper concept; `write.rs` is the disk-
 //! mutation concept; `block_rewrite.rs` is the per-block half of the
 //! write (owner key bag, written clocks, re-encrypt of one block). Each

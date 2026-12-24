@@ -394,7 +394,7 @@ def _scan_array_items(buf: bytes, pos: int) -> tuple[list[tuple[int, int]], int]
     element's `(start, end)` span rather than decoding it, so a manifest
     `blocks`/`trash` array can be walked entry by entry with each entry's
     own forward-compat subtree inspected and re-spliced, one nesting level
-    below the top-level map (#585 fix round 1, Finding 1).
+    below the top-level map (#585).
     """
     major, _, arg, head = _decode_head(buf, pos)
     if major != 4:
