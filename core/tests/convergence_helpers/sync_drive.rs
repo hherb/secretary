@@ -21,8 +21,8 @@
 use std::path::Path;
 
 use secretary_core::sync::{
-    commit_with_decisions, prepare_merge, sync_once, DraftMerge, SyncError, SyncOutcome, SyncState,
-    VetoDecision,
+    commit_with_decisions, prepare_merge, sync_once, DiffPlan, DraftMerge, SyncError, SyncOutcome,
+    SyncState, VaultBundle, VetoDecision,
 };
 use secretary_core::unlock::{open_with_password, UnlockedIdentity};
 
@@ -123,14 +123,14 @@ pub fn sync_as_adopter(
     }
 }
 
-/// Run `sync_once` (at `now_ms`) and `prepare_merge` over `shared` as
-/// `merger`, returning the draft unwrapped so a test can assert a refusal.
-pub fn prepare_as(
+/// Run `sync_once` (at `now_ms`) over `shared` as `merger`, returning the
+/// ingest product so a test can inspect the bundle before `prepare_merge`.
+pub fn bundle_as(
     baseline: &Baseline,
     shared: &Path,
     merger: &Device,
     now_ms: u64,
-) -> (UnlockedIdentity, Result<DraftMerge, SyncError>) {
+) -> (UnlockedIdentity, VaultBundle, DiffPlan) {
     let identity = open_with_password(
         &std::fs::read(shared.join("vault.toml")).expect("vault.toml"),
         &std::fs::read(shared.join("identity.bundle.enc")).expect("bundle"),
@@ -144,6 +144,18 @@ pub fn prepare_as(
     else {
         panic!("expected ConcurrentDetected");
     };
+    (identity, bundle, plan)
+}
+
+/// Run `sync_once` (at `now_ms`) and `prepare_merge` over `shared` as
+/// `merger`, returning the draft unwrapped so a test can assert a refusal.
+pub fn prepare_as(
+    baseline: &Baseline,
+    shared: &Path,
+    merger: &Device,
+    now_ms: u64,
+) -> (UnlockedIdentity, Result<DraftMerge, SyncError>) {
+    let (identity, bundle, plan) = bundle_as(baseline, shared, merger, now_ms);
     let draft = prepare_merge(shared, &identity, &bundle, &plan, merger.device_uuid());
     (identity, draft)
 }
