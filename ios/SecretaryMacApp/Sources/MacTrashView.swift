@@ -93,7 +93,7 @@ struct MacTrashView: View {
         }
         .frame(minWidth: 440, minHeight: 440)
         .navigationTitle("Trash")
-        .onAppear { viewModel.load() }
+        .onAppear { Task { await viewModel.load() } }
         .confirmationDialog("Delete forever?",
             isPresented: Binding(get: { pendingPurge != nil },
                                  set: { if !$0 { pendingPurge = nil } }),
@@ -137,7 +137,7 @@ private struct MacRetentionSheet: View {
         VStack(spacing: 20) {
             Text("Run retention").font(.headline)
             if let preview = viewModel.preview {
-                Text(retentionSummary(entries: preview, windowMs: viewModel.retentionWindowMs))
+                Text(retentionSummary(entries: preview, windowMs: viewModel.previewWindowMs ?? viewModel.retentionWindowMs))
                     .multilineTextAlignment(.center)
                 if !preview.isEmpty {
                     Button(role: .destructive) {
@@ -157,7 +157,7 @@ private struct MacRetentionSheet: View {
         }
         .padding()
         .frame(minWidth: 360, minHeight: 220)
-        .onAppear { viewModel.previewRetention() }
+        .onAppear { Task { await viewModel.previewRetention() } }
         .onDisappear { viewModel.clearPreview() }
     }
 }

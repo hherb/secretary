@@ -159,7 +159,9 @@ struct MacSettingsView: View {
                     // share the sheet's message area, and letting Save fire while a
                     // "Forget This Mac" revocation is in flight could clobber that
                     // banner/error state with a concurrent, unrelated write.
-                    .disabled(viewModel.isWriting || deviceViewModel.isBusy)
+                    // Also off until the settings have loaded (#933): until then
+                    // the fields hold no persisted value to edit.
+                    .disabled(viewModel.isWriting || deviceViewModel.isBusy || !viewModel.hasLoaded)
             }
             .padding()
         }
@@ -196,8 +198,11 @@ struct MacSettingsView: View {
                  + "Other devices are unaffected.")
         }
         .onAppear {
-            viewModel.load()
-            edits.seed(retentionDays: viewModel.retentionDays, graceMinutes: viewModel.graceMinutes)
+            // The read runs off the main actor (#933); seed the fields once it lands.
+            Task {
+                await viewModel.load()
+                edits.seed(retentionDays: viewModel.retentionDays, graceMinutes: viewModel.graceMinutes)
+            }
             // The fields have just been re-seeded from disk, so a refusal left over
             // from an earlier Save no longer describes anything on screen. Cleared
             // unconditionally rather than relying on this view's `@State` being

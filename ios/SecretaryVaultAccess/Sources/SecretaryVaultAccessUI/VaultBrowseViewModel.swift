@@ -57,6 +57,9 @@ public final class VaultBrowseViewModel: ObservableObject {
     /// may already have wiped these records' reveal handles, so `reveal` ignores
     /// them until the new records land.
     private var recordsGeneration = 0
+    /// Bumped by `hideAll` (and so `lock`), so an in-flight reveal can tell it
+    /// was hidden while it ran.
+    private var hideEpoch = 0
 
     /// The last block read issued. Each read waits for the one before it, so the
     /// session finishes them in the order they were issued. That matters: the
@@ -256,13 +259,26 @@ public final class VaultBrowseViewModel: ObservableObject {
     /// Materialize one field's plaintext on explicit user action. Takes the full
     /// `FieldView` (not just string ids) because it must call `field.reveal()` —
     /// the on-demand closure that pulls plaintext across the FFI boundary.
-    public func reveal(record: RecordView, field: FieldView) {
+    ///
+    /// The closure runs off the main actor (#933) as defence in depth: today's
+    /// real closure takes only its own field handle's lock, not the session lock,
+    /// but it is an FFI call made from a UI action and nothing pins it staying
+    /// that cheap. A reveal that a newer read, `hideAll` or `lock` overtook while it ran
+    /// drops its result, so plaintext never lands after the screen hid it.
+    public func reveal(record: RecordView, field: FieldView) async {
         guard recordsGeneration == readGeneration else { return }  // replaced records
+        let generation = readGeneration, epoch = hideEpoch
+        let reveal = field.reveal
+        let stillWanted = { generation == self.readGeneration && epoch == self.hideEpoch }
         do {
-            revealed[key(record.uuidHex, field.name)] = try field.reveal()
+            let value = try await runOffMainActor { try reveal() }
+            guard stillWanted() else { return }
+            revealed[key(record.uuidHex, field.name)] = value
         } catch let e as VaultAccessError {
+            guard stillWanted() else { return }
             error = e
         } catch {
+            guard stillWanted() else { return }
             self.error = .other(foldDiagnostic(error))
         }
     }
@@ -276,7 +292,7 @@ public final class VaultBrowseViewModel: ObservableObject {
     }
 
     /// Drop all revealed plaintext (e.g. on backgrounding) without locking.
-    public func hideAll() { revealed.removeAll() }
+    public func hideAll() { hideEpoch &+= 1; revealed.removeAll() }
 
     /// Lock the vault: drop all plaintext AND release the session's handles.
     /// After `lock`, this VM should be discarded (route back to unlock).
@@ -285,7 +301,7 @@ public final class VaultBrowseViewModel: ObservableObject {
     /// which a sync pass can hold) and finishes when the returned task does.
     @discardableResult
     public func lock() -> Task<Void, Never> {
-        revealed.removeAll()
+        hideAll()
         blockNameDialog = nil
         movingRecord = nil
         let session = self.session

@@ -34,7 +34,7 @@ final class VaultBrowseViewModelSettingsFactoryTests: XCTestCase {
         XCTAssertNotNil(vm.makeSettingsViewModel(), "settings port + retargetable gate → settings VM")
     }
 
-    func testMakeTrashViewModelThreadsSettingsPortForPerVaultRetention() throws {
+    func testMakeTrashViewModelThreadsSettingsPortForPerVaultRetention() async throws {
         let trash = FakeTrashPort(defaultWindowMs: 90 * 86_400_000)
         let settings = FakeSettingsPort(settings: VaultSettings(
             autoLockTimeoutMs: 600_000, requirePasswordBeforeEdits: true,
@@ -42,7 +42,7 @@ final class VaultBrowseViewModelSettingsFactoryTests: XCTestCase {
         let vm = VaultBrowseViewModel(session: session(), gate: FakeWriteReauthGate(),
                                       trashPort: trash, settingsPort: settings)
         let trashVM = try XCTUnwrap(vm.makeTrashViewModel())
-        trashVM.load()
+        await trashVM.load()
         XCTAssertEqual(trashVM.retentionWindowMs, 15 * 86_400_000,
                        "browse VM threads the settings port into the Trash VM")
     }

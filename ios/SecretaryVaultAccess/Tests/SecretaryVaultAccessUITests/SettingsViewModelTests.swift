@@ -33,20 +33,20 @@ final class SettingsViewModelTests: XCTestCase {
 
     // MARK: load
 
-    func testLoadPopulatesControls() {
+    func testLoadPopulatesControls() async {
         let port = FakeSettingsPort(settings: vs(graceMs: 300_000, retentionMs: 30 * 86_400_000))
         let vm = SettingsViewModel(port: port, gate: makeGate(RecordingFactory()))
-        vm.load()
+        await vm.load()
         XCTAssertEqual(vm.retentionDays, 30)
         XCTAssertEqual(vm.graceMinutes, 5)
         XCTAssertNil(vm.error)
     }
 
-    func testLoadFallsBackToDefaultsOnReadError() {
+    func testLoadFallsBackToDefaultsOnReadError() async {
         let port = FakeSettingsPort(settings: vs(graceMs: 300_000, retentionMs: 30 * 86_400_000))
         port.failNextRead = .corruptVault("x")
         let vm = SettingsViewModel(port: port, gate: makeGate(RecordingFactory()))
-        vm.load()
+        await vm.load()
         XCTAssertEqual(vm.retentionDays, 90, "fallback to bounds default")
         XCTAssertEqual(vm.graceMinutes, 2)
         XCTAssertEqual(vm.error, .corruptVault("x"))
@@ -78,7 +78,7 @@ final class SettingsViewModelTests: XCTestCase {
                                                  graceMs: 300_000, retentionMs: 30 * 86_400_000))
         let f = RecordingFactory()
         let vm = SettingsViewModel(port: port, gate: makeGate(f))
-        vm.load()
+        await vm.load()
         vm.setRetentionDays(45)
         vm.setGraceMinutes(7)
         await vm.save()
@@ -103,7 +103,7 @@ final class SettingsViewModelTests: XCTestCase {
         let port = FakeSettingsPort(settings: vs(graceMs: 120_000, retentionMs: 90 * 86_400_000))
         let f = RecordingFactory()
         let vm = SettingsViewModel(port: port, gate: makeGate(f))
-        vm.load()                       // grace populated from persisted (2 min == makeGate's window)
+        await vm.load()                       // grace populated from persisted (2 min == makeGate's window)
         vm.setRetentionDays(45)         // change retention only; grace untouched
         await vm.save()
 
@@ -137,7 +137,7 @@ final class SettingsViewModelTests: XCTestCase {
         let port = FakeSettingsPort()
         let f = RecordingFactory()
         let vm = SettingsViewModel(port: port, gate: makeGate(f))
-        vm.load()
+        await vm.load()
         port.failNextRead = .corruptVault("x")        // the save's pre-write re-read throws
         await vm.save()
         XCTAssertEqual(vm.error, .corruptVault("x"))
@@ -153,7 +153,7 @@ final class SettingsViewModelTests: XCTestCase {
         let port = FakeSettingsPort()
         let f = RecordingFactory()
         let vm = SettingsViewModel(port: port, gate: makeGate(f))
-        vm.load()
+        await vm.load()
         vm.setGraceMinutes(30)
         f.gates[0].failNext = .reauthFailed("cancelled")   // the delegate built at init
         await vm.save()
@@ -169,7 +169,7 @@ final class SettingsViewModelTests: XCTestCase {
         port.failNextWrite = .invalidArgument("out of range")
         let f = RecordingFactory()
         let vm = SettingsViewModel(port: port, gate: makeGate(f))
-        vm.load()
+        await vm.load()
         await vm.save()
 
         XCTAssertEqual(vm.error, .invalidArgument("out of range"))
@@ -195,7 +195,7 @@ final class SettingsViewModelTests: XCTestCase {
             return LoggingGate(label: label, log: log)
         }
         let vm = SettingsViewModel(port: port, gate: gate)
-        vm.load()
+        await vm.load()
         vm.setGraceMinutes(10)   // 600 s
         await vm.save()
 
@@ -211,7 +211,7 @@ final class SettingsViewModelTests: XCTestCase {
                                           clock: { self.t0 }) { _, _ in blocking }
         let port = FakeSettingsPort()
         let vm = SettingsViewModel(port: port, gate: gate)
-        vm.load()
+        await vm.load()
 
         let first = Task { await vm.save() }
         while blocking.authorizeCount == 0 { await Task.yield() }   // wait until save 1 is at the gate

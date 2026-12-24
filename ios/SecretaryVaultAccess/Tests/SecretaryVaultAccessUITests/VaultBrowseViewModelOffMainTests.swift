@@ -102,7 +102,7 @@ final class VaultBrowseViewModelOffMainTests: XCTestCase {
 
         let second = Task { await vm.selectBlock(cards) }
         await fulfillment(of: [started], timeout: 5)
-        vm.reveal(record: shown, field: field)
+        await vm.reveal(record: shown, field: field)
         release.signal()
         await second.value
 

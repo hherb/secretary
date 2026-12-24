@@ -66,7 +66,7 @@ struct TrashScreen: View {
                 }
             }
         }
-        .onAppear { viewModel.load() }
+        .onAppear { Task { await viewModel.load() } }
         .confirmationDialog("Delete forever?",
             isPresented: Binding(get: { pendingPurge != nil },
                                  set: { if !$0 { pendingPurge = nil } }),
@@ -108,7 +108,7 @@ private struct RetentionSheet: View {
             VStack(spacing: 20) {
                 if let preview = viewModel.preview {
                     Text(retentionSummary(entries: preview,
-                                          windowMs: viewModel.retentionWindowMs))
+                                          windowMs: viewModel.previewWindowMs ?? viewModel.retentionWindowMs))
                         .multilineTextAlignment(.center)
                     if !preview.isEmpty {
                         Button(role: .destructive) {
@@ -129,7 +129,7 @@ private struct RetentionSheet: View {
                     Button("Close") { isPresented = false }
                 }
             }
-            .onAppear { viewModel.previewRetention() }
+            .onAppear { Task { await viewModel.previewRetention() } }
             .onDisappear { viewModel.clearPreview() }
         }
     }
