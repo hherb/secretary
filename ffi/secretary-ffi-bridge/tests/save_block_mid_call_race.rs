@@ -10,11 +10,12 @@ use std::sync::mpsc::{sync_channel, Receiver, SyncSender};
 
 use secretary_core::crypto::secret::SecretString;
 use secretary_ffi_bridge::{
-    open_vault_with_password, read_block, save_block, BlockInput, FfiVaultError, FieldInput,
-    FieldInputValue, OpenVaultManifest, RecordInput,
+    read_block, save_block, BlockInput, FfiVaultError, FieldInput, FieldInputValue,
+    OpenVaultManifest, RecordInput,
 };
 use secretary_test_utils::golden_vault_001_password;
 
+use share_block_helpers::isolated_state::open_vault_with_password;
 use share_block_helpers::{
     fresh_writable_vault, DEVICE_UUID, NEW_BLOCK_UUID, NEW_RECORD_UUID, NOW_MS_BASE,
 };

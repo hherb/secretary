@@ -7,9 +7,13 @@
 
 use std::path::{Path, PathBuf};
 
+#[allow(dead_code)]
+mod isolated_state;
+
+use isolated_state::open_vault_with_password;
 use secretary_ffi_bridge::{
-    create_block, list_trashed_blocks, open_vault_with_password, purge_block, trash_block,
-    OpenVaultManifest, UnlockedIdentity,
+    create_block, list_trashed_blocks, purge_block, trash_block, OpenVaultManifest,
+    UnlockedIdentity,
 };
 use secretary_test_utils::{copy_dir_to_tempdir, core_test_data_dir, golden_vault_001_password};
 

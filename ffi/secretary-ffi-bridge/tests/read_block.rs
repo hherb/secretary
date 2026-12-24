@@ -9,9 +9,10 @@
 use std::fs;
 use std::path::PathBuf;
 
-use secretary_ffi_bridge::{
-    open_vault_with_password, open_vault_with_recovery, read_block, FfiVaultError,
-};
+mod isolated_state;
+
+use isolated_state::{open_vault_with_password, open_vault_with_recovery};
+use secretary_ffi_bridge::{read_block, FfiVaultError};
 use secretary_test_utils::{copy_dir_to_tempdir, core_test_data_dir, golden_vault_001_password};
 
 /// Path to the golden_vault_NNN folder under `core/tests/data/`.
@@ -41,6 +42,21 @@ const VAULT_001_PASSWORD_VALUE: &str = "hunter2";
 /// filename convention. Hard-coded here so the integration tests don't
 /// depend on a private bridge helper.
 const VAULT_001_BLOCK_FILENAME: &str = "11223344-5566-7788-99aa-bbccddeeff00.cbor.enc";
+
+/// #931: an open in this binary must not run the §10 check against the real
+/// default sync-state dir. If it had, the process would be fixed to that
+/// dir and a set to the same path would be accepted as a no-op.
+#[test]
+fn an_open_here_does_not_resolve_the_real_default_state_dir() {
+    let folder = fixture_folder("golden_vault_001");
+    open_vault_with_password(&folder, &golden_vault_001_password()).expect("open");
+    if let Some(real) = secretary_cli::state::default_state_dir() {
+        assert!(
+            secretary_ffi_bridge::set_platform_state_dir(&real).is_err(),
+            "the open resolved the real default state dir {real:?}"
+        );
+    }
+}
 
 #[test]
 fn read_block_returns_one_record_two_fields_for_golden_vault_001() {

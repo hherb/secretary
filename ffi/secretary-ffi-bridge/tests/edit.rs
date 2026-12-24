@@ -6,11 +6,15 @@
 //! `pub(crate)` access to `decrypt_block_plaintext` for native-plaintext
 //! assertions the foreign read surface can't express).
 
+#[allow(dead_code)]
+mod isolated_state;
+
+use isolated_state::open_vault_with_password;
 use secretary_core::crypto::secret::SecretString;
 use secretary_ffi_bridge::{
-    append_record, create_block, edit_record, open_vault_with_password, read_block,
-    resurrect_record, tombstone_record, BlockReadOutput, FieldInput, FieldInputValue,
-    OpenVaultManifest, Record, RecordContent, UnlockedIdentity,
+    append_record, create_block, edit_record, read_block, resurrect_record, tombstone_record,
+    BlockReadOutput, FieldInput, FieldInputValue, OpenVaultManifest, Record, RecordContent,
+    UnlockedIdentity,
 };
 use secretary_test_utils::{copy_dir_to_tempdir, core_test_data_dir, golden_vault_001_password};
 

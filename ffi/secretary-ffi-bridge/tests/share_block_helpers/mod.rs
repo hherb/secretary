@@ -14,9 +14,15 @@ use secretary_core::crypto::secret::SecretString;
 use secretary_core::crypto::sig::{MlDsa65Secret, ED25519_SIG_LEN, ML_DSA_65_SIG_LEN};
 use secretary_core::identity::card::{ContactCard, CARD_VERSION_V1};
 use secretary_core::unlock::bundle::{generate as generate_bundle, IdentityBundle};
+/// Nested here so a bin using these helpers shares ONE copy (#931).
+#[allow(dead_code)]
+#[path = "../isolated_state/mod.rs"]
+pub mod isolated_state;
+
+use isolated_state::open_vault_with_password;
 use secretary_ffi_bridge::{
-    open_vault_with_password, save_block, BlockInput, FieldInput, FieldInputValue,
-    OpenVaultManifest, RecordInput, UnlockedIdentity,
+    save_block, BlockInput, FieldInput, FieldInputValue, OpenVaultManifest, RecordInput,
+    UnlockedIdentity,
 };
 use secretary_test_utils::{copy_dir_to_tempdir, core_test_data_dir, golden_vault_001_password};
 
