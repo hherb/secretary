@@ -20,9 +20,9 @@ use secretary_core::sync::SyncError;
 /// | 15 | BlockCopyUnavailable — a block file the merge must read is unreadable; retry once it has arrived. |
 // Since C.2, `ExitCode` is library-public (`secretary_cli::exit::ExitCode`)
 // and the discriminant table is locked in by the per-variant unit tests
-// below. Variants not named directly in `main.rs` are reached through
-// the dispatch path (`run_one` outcome → exit code), and the
-// surface is part of the library API today, so no `#[allow(dead_code)]`
+// below. Variants not named in `main.rs` come from `from_sync_error` on
+// the dispatch path, except the reserved, unreachable `VetoPolicyRefused`;
+// the surface is part of the library API, so no `#[allow(dead_code)]`
 // is needed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(i32)]
