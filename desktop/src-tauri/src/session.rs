@@ -90,6 +90,12 @@ pub struct VaultSession {
     /// session mutex released, if any. `lock()` clears it, cancelling that
     /// attempt.
     unlock_in_flight: Option<u64>,
+    /// #962: whether `unlock_in_flight` belongs to a repair.
+    repair_in_flight: bool,
+    /// #962: ticket of a repair `lock()` cancelled. Its bridge call may still
+    /// be writing the vault folder, so unlike a cancelled unlock or preview
+    /// it keeps the slot reserved until its finish or abandon releases it.
+    cancelled_repair: Option<u64>,
     /// Source of [`UnlockTicket`] values; never reused within a process, so a
     /// ticket cancelled by `lock()` cannot match a later attempt's.
     next_unlock_ticket: u64,
@@ -112,6 +118,8 @@ impl VaultSession {
             device_data_dir,
             approvals: PathApprovals::default(),
             unlock_in_flight: None,
+            repair_in_flight: false,
+            cancelled_repair: None,
             next_unlock_ticket: 0,
         }
     }
@@ -261,16 +269,33 @@ impl VaultSession {
 
     /// #144, stage 1 of a two-stage unlock: reserve the unlock slot. Rejects
     /// with `AlreadyUnlocked` when a vault is unlocked OR another unlock is
-    /// already in flight, so overlapping unlocks are refused
+    /// already in flight (or a cancelled repair still holds the slot,
+    /// #962), so overlapping unlocks are refused
     /// deterministically. The caller then runs the open with the session
     /// mutex released and hands its result to [`Self::finish_unlock`] — or,
     /// on any exit that never reaches it, to [`Self::abandon_unlock`].
     pub fn begin_unlock(&mut self) -> Result<UnlockTicket, AppError> {
-        if self.inner.is_some() || self.unlock_in_flight.is_some() {
+        self.reserve_slot(false)
+    }
+
+    /// #962: [`Self::begin_unlock`] for a repair, which writes the vault
+    /// folder. A `lock()` still cancels it, but keeps the slot reserved
+    /// until the cancelled repair's finish or abandon, so no new unlock,
+    /// repair or preview starts while it may still be writing.
+    pub fn begin_repair(&mut self) -> Result<UnlockTicket, AppError> {
+        self.reserve_slot(true)
+    }
+
+    fn reserve_slot(&mut self, repair: bool) -> Result<UnlockTicket, AppError> {
+        if self.inner.is_some()
+            || self.unlock_in_flight.is_some()
+            || self.cancelled_repair.is_some()
+        {
             return Err(AppError::AlreadyUnlocked);
         }
         self.next_unlock_ticket += 1;
         self.unlock_in_flight = Some(self.next_unlock_ticket);
+        self.repair_in_flight = repair;
         Ok(UnlockTicket(self.next_unlock_ticket))
     }
 
@@ -315,15 +340,16 @@ impl VaultSession {
     }
 
     /// Shared head of the two `finish_*` stages: release the slot `ticket`
-    /// holds, or report `NotUnlocked` if `lock()` cancelled it, then surface
-    /// the open's error. A stale ticket drops `open`'s handles (the bridge
-    /// wipes them on drop).
+    /// holds, or report `NotUnlocked` if `lock()` cancelled it (releasing a
+    /// cancelled repair's hold, #962), then surface the open's error. A
+    /// stale ticket drops `open`'s handles (the bridge wipes them on drop).
     fn claim_slot(
         &mut self,
         ticket: UnlockTicket,
         open: Result<OpenVaultOutput, FfiVaultError>,
     ) -> Result<OpenVaultOutput, AppError> {
         if self.unlock_in_flight != Some(ticket.0) {
+            self.release_cancelled_repair(&ticket);
             return Err(AppError::NotUnlocked);
         }
         self.unlock_in_flight = None;
@@ -337,12 +363,20 @@ impl VaultSession {
         Ok(output)
     }
 
-    /// #144: release the slot `ticket` reserved, if it still holds it. A
-    /// no-op for a ticket already finished, or cancelled by `lock()`, so a
-    /// later attempt's reservation is never released by an earlier one.
+    /// #144: release the slot `ticket` reserved, if it still holds it —
+    /// including a cancelled repair's hold (#962). A no-op for a ticket
+    /// already finished, or a cancelled unlock or preview, so a later
+    /// attempt's reservation is never released by an earlier one.
     pub fn abandon_unlock(&mut self, ticket: &UnlockTicket) {
         if self.unlock_in_flight == Some(ticket.0) {
             self.unlock_in_flight = None;
+        }
+        self.release_cancelled_repair(ticket);
+    }
+
+    fn release_cancelled_repair(&mut self, ticket: &UnlockTicket) {
+        if self.cancelled_repair == Some(ticket.0) {
+            self.cancelled_repair = None;
         }
     }
 
@@ -444,11 +478,16 @@ impl VaultSession {
     /// Explicit lock — drops `inner`, triggering the `UnlockedSession` Drop
     /// chain (manifest.wipe → identity.wipe). Idempotent: locking an
     /// already-locked session is a no-op. Also cancels an in-flight unlock
-    /// (#144), whose [`Self::finish_unlock`] then reports `NotUnlocked`.
+    /// (#144), whose [`Self::finish_unlock`] then reports `NotUnlocked`. A
+    /// cancelled repair keeps the slot reserved until it returns (#962).
     pub fn lock(&mut self) {
         self.inner = None;
         self.approvals.clear();
+        if self.repair_in_flight {
+            self.cancelled_repair = self.unlock_in_flight;
+        }
         self.unlock_in_flight = None;
+        self.repair_in_flight = false;
     }
 
     /// Persist new settings to the vault. Validates bounds via
@@ -642,6 +681,72 @@ mod tests {
             session.begin_unlock(),
             Err(AppError::AlreadyUnlocked)
         ));
+    }
+
+    /// #962: a repair that `lock()` cancels may still be writing the vault
+    /// folder, so it keeps the slot reserved — no unlock or repair starts —
+    /// until its own finish releases it.
+    #[test]
+    fn lock_keeps_a_cancelled_repair_reserved_until_it_finishes() {
+        let dir = tempdir().unwrap();
+        let mut session = VaultSession::new(std::env::temp_dir());
+        let stale = session.begin_repair().unwrap();
+        session.lock();
+        for _ in 0..2 {
+            // A second lock() must not free it either.
+            assert!(matches!(
+                session.begin_unlock(),
+                Err(AppError::AlreadyUnlocked)
+            ));
+            assert!(matches!(
+                session.begin_repair(),
+                Err(AppError::AlreadyUnlocked)
+            ));
+            session.lock();
+        }
+        let err = session
+            .finish_repair(stale, dir.path(), [0u8; 16], failed_open())
+            .expect_err("stale ticket");
+        assert!(matches!(err, AppError::NotUnlocked), "got {err:?}");
+        session.begin_unlock().expect("finish freed the slot");
+    }
+
+    /// #962: the cancelled repair's reservation dropping (abandon) frees the
+    /// slot too, and an unrelated stale ticket does not.
+    #[test]
+    fn abandoning_a_cancelled_repair_frees_the_slot() {
+        let mut session = VaultSession::new(std::env::temp_dir());
+        let older = session.begin_unlock().unwrap();
+        session.lock();
+        let repair = session.begin_repair().unwrap();
+        session.lock();
+        session.abandon_unlock(&older);
+        assert!(matches!(
+            session.begin_unlock(),
+            Err(AppError::AlreadyUnlocked)
+        ));
+        session.abandon_unlock(&repair);
+        session.begin_unlock().expect("abandon freed the slot");
+    }
+
+    /// #962: a repair that finishes normally frees the slot, and a
+    /// `begin_repair` is refused while an unlock holds it.
+    #[test]
+    fn a_repair_reserves_the_slot_like_an_unlock() {
+        let dir = tempdir().unwrap();
+        let mut session = VaultSession::new(std::env::temp_dir());
+        let unlock = session.begin_unlock().unwrap();
+        assert!(matches!(
+            session.begin_repair(),
+            Err(AppError::AlreadyUnlocked)
+        ));
+        session.abandon_unlock(&unlock);
+        let repair = session.begin_repair().unwrap();
+        let err = session
+            .finish_repair(repair, dir.path(), [0u8; 16], failed_open())
+            .expect_err("failed repair");
+        assert!(matches!(err, AppError::WrongPassword), "got {err:?}");
+        session.begin_unlock().expect("finish freed the slot");
     }
 
     /// #277: `device_data_dir_clone()` returns the same directory the

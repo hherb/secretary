@@ -120,18 +120,22 @@ fn preview_approved_folder_passes_the_gate_and_reaches_validation() {
 /// identity bundle, so repair passes path validation and the
 /// `vault_uuid` read and reaches its bridge call.
 fn approved_stub_vault(state: &Mutex<VaultSession>) -> tempfile::TempDir {
-    use crate::path_auth::canonicalize_for_auth;
     use rand_core::{OsRng, RngCore};
     let temp = tempfile::tempdir().expect("tempdir");
     let mut uuid = [0u8; 16];
     OsRng.fill_bytes(&mut uuid);
     std::fs::write(temp.path().join("vault.toml"), valid_vault_toml(&uuid)).unwrap();
     std::fs::write(temp.path().join("identity.bundle.enc"), b"stub").unwrap();
+    approve_folder(state, temp.path());
+    temp
+}
+
+/// Approve `path` as a picked vault folder (#353); `lock()` clears it.
+fn approve_folder(state: &Mutex<VaultSession>, path: &std::path::Path) {
     state.lock().unwrap().approve_path(
         PathPurpose::VaultFolder,
-        canonicalize_for_auth(temp.path()).unwrap(),
+        crate::path_auth::canonicalize_for_auth(path).unwrap(),
     );
-    temp
 }
 
 /// #852: a repair started while an unlock's KDF is in flight is refused
@@ -212,6 +216,38 @@ fn a_repair_early_exit_releases_the_unlock_slot() {
             "got {err:?}"
         );
     }
+}
+
+/// #962: a `lock()` landing while the repair's bridge call runs cancels it,
+/// but the slot stays reserved — a preview or unlock started then is
+/// refused — until the cancelled repair returns.
+#[test]
+fn lock_mid_repair_keeps_the_slot_until_the_repair_returns() {
+    let data_dir = tempfile::tempdir().unwrap();
+    let state = Mutex::new(VaultSession::new(data_dir.path().to_path_buf()));
+    let vault = approved_stub_vault(&state);
+    let folder = vault.path().to_str().unwrap();
+    let err = repair_vault_core(&state, folder, vec![], |_, _, _| {
+        state.lock().unwrap().lock();
+        // lock() cleared the approvals; re-approve so only the slot refuses.
+        approve_folder(&state, vault.path());
+        let overlap = preview_repair_core(&state, folder, |_| {
+            panic!("a preview must not overlap a cancelled repair")
+        })
+        .expect_err("overlapping preview");
+        assert!(
+            matches!(overlap, AppError::AlreadyUnlocked),
+            "got {overlap:?}"
+        );
+        Err(FfiVaultError::WrongPasswordOrCorrupt)
+    })
+    .expect_err("cancelled repair");
+    assert!(matches!(err, AppError::NotUnlocked), "got {err:?}");
+    state
+        .lock()
+        .unwrap()
+        .begin_unlock()
+        .expect("the returned repair must free the slot");
 }
 
 /// #852: the preview's KDF runs with the session mutex released, a repair
