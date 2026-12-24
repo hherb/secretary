@@ -4,16 +4,18 @@ import Foundation
 /// A field's plaintext value to write. Text is keyboard plaintext; Bytes is raw
 /// bytes (the edit UI enters/edits these as hex). Mirrors the FFI
 /// `FieldInputValue` without naming it, keeping this package FFI-free.
-public enum FieldContentValue: Equatable {
+/// `Sendable` (as are the two types below) so a write can carry it off the main
+/// actor (#933).
+public enum FieldContentValue: Equatable, Sendable {
     case text(String)
     case bytes([UInt8])
 
-    public enum Kind: Equatable { case text, bytes }
+    public enum Kind: Equatable, Sendable { case text, bytes }
     public var kind: Kind { switch self { case .text: return .text; case .bytes: return .bytes } }
 }
 
 /// One field to write: a non-secret name + a value. Mirrors FFI `FieldInput`.
-public struct FieldContentInput: Equatable {
+public struct FieldContentInput: Equatable, Sendable {
     public let name: String
     public let value: FieldContentValue
     public init(name: String, value: FieldContentValue) {
@@ -26,7 +28,7 @@ public struct FieldContentInput: Equatable {
 /// `record_uuid`, `created_at_ms`, per-field clocks and forward-compat `unknown`
 /// maps are intentionally NOT here — the bridge edit primitives own those
 /// (mint-on-add / preserve-on-edit).
-public struct RecordContentInput: Equatable {
+public struct RecordContentInput: Equatable, Sendable {
     public let recordType: String
     public let tags: [String]
     public let fields: [FieldContentInput]

@@ -11,13 +11,15 @@ public enum RevealedValue: Equatable {
 /// materializes the plaintext ON DEMAND only — the real adapter wires it to the
 /// FFI `expose_text`/`expose_bytes`, so plaintext is never eagerly decrypted.
 /// Not `Equatable` (it holds a closure); assert on `name`/`kind`/`reveal()`.
+/// `reveal` is `@Sendable` because the browse VM runs it off the main actor
+/// (#933): the real closure reads the session's retained block handle.
 public struct FieldView {
-    public enum Kind: Equatable { case text, bytes }
+    public enum Kind: Equatable, Sendable { case text, bytes }
     public let name: String
     public let kind: Kind
-    public let reveal: () throws -> RevealedValue
+    public let reveal: @Sendable () throws -> RevealedValue
 
-    public init(name: String, kind: Kind, reveal: @escaping () throws -> RevealedValue) {
+    public init(name: String, kind: Kind, reveal: @escaping @Sendable () throws -> RevealedValue) {
         self.name = name
         self.kind = kind
         self.reveal = reveal

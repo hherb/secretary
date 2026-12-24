@@ -4,9 +4,9 @@ import SecretaryVaultAccessTesting
 
 final class FakesTests: XCTestCase {
     func testFakeSessionCountsReadsAndWipesAndDefersReveal() throws {
-        var revealCalls = 0
+        let revealCalls = CallCounter()
         let field = FieldView(name: "password", kind: .text) {
-            revealCalls += 1
+            revealCalls.increment()
             return .text("s3cret")
         }
         let rec = RecordView(uuid: Array(repeating: 1, count: 16),
@@ -20,10 +20,10 @@ final class FakesTests: XCTestCase {
         // Reveal closure must NOT have fired just by reading the block.
         let records = try session.readBlock(blockUuid: [9], includeDeleted: false)
         XCTAssertEqual(session.readCount, 1)
-        XCTAssertEqual(revealCalls, 0, "reveal must be on-demand only")
+        XCTAssertEqual(revealCalls.count, 0, "reveal must be on-demand only")
         // Firing reveal explicitly works and is counted by the closure.
         XCTAssertEqual(try records[0].fields[0].reveal(), .text("s3cret"))
-        XCTAssertEqual(revealCalls, 1)
+        XCTAssertEqual(revealCalls.count, 1)
 
         session.wipe()
         session.wipe()

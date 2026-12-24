@@ -66,7 +66,7 @@ struct TrashScreen: View {
                 }
             }
         }
-        .onAppear { viewModel.load() }
+        .onAppear { Task { await viewModel.load() } }
         .confirmationDialog("Delete forever?",
             isPresented: Binding(get: { pendingPurge != nil },
                                  set: { if !$0 { pendingPurge = nil } }),
@@ -129,7 +129,7 @@ private struct RetentionSheet: View {
                     Button("Close") { isPresented = false }
                 }
             }
-            .onAppear { viewModel.previewRetention() }
+            .onAppear { Task { await viewModel.previewRetention() } }
             .onDisappear { viewModel.clearPreview() }
         }
     }

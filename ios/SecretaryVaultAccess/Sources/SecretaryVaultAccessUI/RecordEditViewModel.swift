@@ -22,7 +22,7 @@ public struct EditableField: Identifiable, Equatable {
 /// VM re-reads); on failure it sets a typed `error` and writes nothing.
 @MainActor
 public final class RecordEditViewModel: ObservableObject {
-    public enum Mode: Equatable {
+    public enum Mode: Equatable, Sendable {
         case add
         case edit(recordUuid: [UInt8])
     }
@@ -122,12 +122,17 @@ public final class RecordEditViewModel: ObservableObject {
             self.error = .reauthFailed(foldDiagnostic(error))
             return
         }
+        // Off the main actor (#933): the session can wait on its lock behind a
+        // whole sync pass. `isWriting` keeps a second commit out meanwhile.
+        let session = self.session, blockUuid = self.blockUuid, mode = self.mode
         do {
-            switch mode {
-            case .add:
-                try session.appendRecord(blockUuid: blockUuid, content: content)
-            case .edit(let recordUuid):
-                try session.editRecord(blockUuid: blockUuid, recordUuid: recordUuid, content: content)
+            try await runOffMainActor {
+                switch mode {
+                case .add:
+                    try session.appendRecord(blockUuid: blockUuid, content: content)
+                case .edit(let recordUuid):
+                    try session.editRecord(blockUuid: blockUuid, recordUuid: recordUuid, content: content)
+                }
             }
             error = nil
             committed = true

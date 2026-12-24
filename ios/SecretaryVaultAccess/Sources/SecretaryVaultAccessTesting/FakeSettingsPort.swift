@@ -1,3 +1,4 @@
+import Foundation
 import SecretaryVaultAccess
 
 /// In-memory `SettingsPort` double with spies + failure injection, modeled on
@@ -13,6 +14,11 @@ public final class FakeSettingsPort: SettingsPort, @unchecked Sendable {
 
     public private(set) var readCount = 0
     public private(set) var writtenSettings: [VaultSettings] = []
+    /// Spy (#933): reads/writes that ran on the main thread (see `FakeTrashPort`).
+    public private(set) var mainThreadCalls = 0
+    /// Test seam (#933): runs at the start of every `readSettings`, on whatever
+    /// thread the call runs on, so a test can hold a read open.
+    public var onReadSettings: (@Sendable () -> Void)?
 
     public init(settings: VaultSettings = FakeSettingsPort.defaultSettings,
                 bounds: SettingsBounds = FakeSettingsPort.defaultBounds) {
@@ -21,12 +27,15 @@ public final class FakeSettingsPort: SettingsPort, @unchecked Sendable {
     }
 
     public func readSettings() throws -> VaultSettings {
+        if Thread.isMainThread { mainThreadCalls += 1 }
+        onReadSettings?()
         readCount += 1
         if let e = failNextRead { failNextRead = nil; throw e }
         return settings
     }
 
     public func writeSettings(_ settings: VaultSettings) throws {
+        if Thread.isMainThread { mainThreadCalls += 1 }
         if let e = failNextWrite { failNextWrite = nil; throw e }   // throw before recording: no write happened
         writtenSettings.append(settings)
         self.settings = settings

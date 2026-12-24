@@ -196,8 +196,11 @@ struct MacSettingsView: View {
                  + "Other devices are unaffected.")
         }
         .onAppear {
-            viewModel.load()
-            edits.seed(retentionDays: viewModel.retentionDays, graceMinutes: viewModel.graceMinutes)
+            // The read runs off the main actor (#933); seed the fields once it lands.
+            Task {
+                await viewModel.load()
+                edits.seed(retentionDays: viewModel.retentionDays, graceMinutes: viewModel.graceMinutes)
+            }
             // The fields have just been re-seeded from disk, so a refusal left over
             // from an earlier Save no longer describes anything on screen. Cleared
             // unconditionally rather than relying on this view's `@State` being

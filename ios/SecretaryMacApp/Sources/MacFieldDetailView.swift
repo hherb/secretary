@@ -49,7 +49,7 @@ struct MacFieldDetailView: View {
                     }
             } else {
                 Text("••••••").foregroundStyle(.secondary)
-                Button("Reveal") { viewModel.reveal(record: record, field: field) }
+                Button("Reveal") { Task { await viewModel.reveal(record: record, field: field) } }
             }
         }
     }

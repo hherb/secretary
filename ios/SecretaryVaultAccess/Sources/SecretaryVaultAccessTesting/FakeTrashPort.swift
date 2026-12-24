@@ -1,8 +1,12 @@
+import Foundation
 import SecretaryVaultAccess
 
 /// In-memory `TrashPort` double with spies + write-failure injection,
 /// modeled on `FakeVaultSession`.
 public final class FakeTrashPort: TrashPort, @unchecked Sendable {
+    /// Spy (#933): port calls that ran on the main thread. The real port is the
+    /// session, which can block behind a sync pass; a test asserts this stays 0.
+    public private(set) var mainThreadCalls = 0
     public var trashedBlocks: [TrashedBlockInfo]
     public var expiredEntries: [ExpiredEntryInfo]
     public var defaultWindowMs: UInt64
@@ -27,16 +31,30 @@ public final class FakeTrashPort: TrashPort, @unchecked Sendable {
         self.defaultWindowMs = defaultWindowMs
     }
 
+    private func noteThread() {
+        if Thread.isMainThread { mainThreadCalls += 1 }
+    }
+
     private func throwIfInjected() throws {
+        noteThread()
         if let e = failNextWrite { failNextWrite = nil; throw e }
     }
 
+    /// Test seam (#933): runs inside every `listTrashedBlocks` AFTER the list is
+    /// read, on whatever thread the call runs on, so a test can hold a read whose
+    /// result a later write makes stale.
+    public var onListTrashedBlocks: (@Sendable () -> Void)?
+
     public func listTrashedBlocks() throws -> [TrashedBlockInfo] {
+        noteThread()
         listCount += 1
-        return trashedBlocks
+        let snapshot = trashedBlocks
+        onListTrashedBlocks?()
+        return snapshot
     }
 
     public func expiredTrashEntries(windowMs: UInt64) -> [ExpiredEntryInfo] {
+        noteThread()
         previewCount += 1
         previewWindows.append(windowMs)
         return expiredEntries

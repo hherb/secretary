@@ -85,8 +85,11 @@ public final class DeviceSlotViewModel: ObservableObject {
             return
         }
 
+        // Off the main actor (#933): the revocation does file, Keychain and
+        // Secure-Enclave work, none of which belongs on the UI thread.
+        let port = self.port
         do {
-            try port.forgetThisDevice()
+            try await runOffMainActor { try port.forgetThisDevice() }
         } catch let e as VaultAccessError {
             error = e
             // Local teardown may have partly landed even though the revocation as a

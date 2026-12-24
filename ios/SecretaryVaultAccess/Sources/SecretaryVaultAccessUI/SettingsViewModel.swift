@@ -28,6 +28,9 @@ public final class SettingsViewModel: ObservableObject {
     private let port: SettingsPort
     private let gate: RetargetableReauthGate
     private let bounds: SettingsBounds
+    private var loadGeneration = 0
+    /// The last load issued; `save()` waits for it (see there).
+    private var pendingLoad: Task<Void, Never>?
 
     public init(port: SettingsPort, gate: RetargetableReauthGate) {
         self.port = port
@@ -45,16 +48,31 @@ public final class SettingsViewModel: ObservableObject {
     /// here — `save()` re-reads them fresh, so a save can never write back a stale
     /// placeholder (see `save()`). The persisted retention/grace are bridge-clamped
     /// to their valid ranges on read, so the conversions cannot overflow.
-    public func load() {
+    ///
+    /// The read runs off the main actor (#933), so loads can overlap: one that a
+    /// newer load, or a save's write, has superseded drops its result.
+    public func load() async {
+        loadGeneration &+= 1
+        let generation = loadGeneration
+        let task = Task { await self.read(generation: generation) }
+        pendingLoad = task
+        await task.value
+    }
+
+    private func read(generation: Int) async {
         error = nil
+        let port = self.port
         do {
-            let s = try port.readSettings()
+            let s = try await runOffMainActor { try port.readSettings() }
+            guard generation == loadGeneration else { return }
             retentionDays = clampRetentionDays(retentionDaysFromMs(s.retentionWindowMs), bounds: bounds)
             graceMinutes = clampGraceMinutes(graceMinutesFromMs(s.reauthGraceWindowMs), bounds: bounds)
         } catch let e as VaultAccessError {
+            guard generation == loadGeneration else { return }
             error = e
             resetControlsToDefault()
         } catch {
+            guard generation == loadGeneration else { return }
             self.error = .other(foldDiagnostic(error))
             resetControlsToDefault()
         }
@@ -101,10 +119,12 @@ public final class SettingsViewModel: ObservableObject {
     ///
     /// The two *edited* fields (retention / grace) are WYSIWYG from the bound
     /// controls — whatever value the screen shows is exactly what is written. The
-    /// Settings screen's `.onAppear` runs `load()` before any Save is reachable,
-    /// so the controls reflect the persisted values; this method does not
-    /// separately guard a save-before-load for them (there is no displayed value
-    /// to diverge from).
+    /// Settings screen's `.onAppear` starts `load()`, and because that read now
+    /// runs off the main actor a Save can be tapped before it lands (#933). So a
+    /// save first WAITS for the last load issued: saving earlier would write the
+    /// bounds defaults the controls start with over the persisted values. A value
+    /// set before that load landed is overwritten by it, so the save then writes
+    /// the persisted values back, a no-op rather than a silent change.
     ///
     /// `isWriting` is set before the gate await so a second save during the
     /// biometric prompt is rejected; `banner` and any prior `error` are cleared so
@@ -116,6 +136,8 @@ public final class SettingsViewModel: ObservableObject {
         banner = nil
         error = nil
         defer { isWriting = false }
+
+        await pendingLoad?.value
 
         // Gate the save against the CURRENT (pre-save) grace window.
         do {
@@ -130,9 +152,10 @@ public final class SettingsViewModel: ObservableObject {
 
         // Re-read the persisted settings for the two unedited fields; abort if it
         // fails (no write on a read error, so nothing is clobbered).
+        let port = self.port
         let current: VaultSettings
         do {
-            current = try port.readSettings()
+            current = try await runOffMainActor { try port.readSettings() }
         } catch let e as VaultAccessError {
             error = e
             return
@@ -149,7 +172,7 @@ public final class SettingsViewModel: ObservableObject {
 
         // Persist. On failure, do NOT retarget or banner.
         do {
-            try port.writeSettings(newSettings)
+            try await runOffMainActor { try port.writeSettings(newSettings) }
         } catch let e as VaultAccessError {
             error = e
             return
@@ -157,6 +180,9 @@ public final class SettingsViewModel: ObservableObject {
             self.error = .other(foldDiagnostic(error))
             return
         }
+        // A load issued during the save may have read the pre-save values; it
+        // must not put them back on screen now.
+        loadGeneration &+= 1
 
         // SUCCESS — retarget the live gate strictly after the save (so the
         // just-persisted save was evaluated against the pre-save window), but

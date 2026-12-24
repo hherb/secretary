@@ -391,7 +391,7 @@ struct VaultBrowseScreen: View {
                     }
                 Button("Hide") { viewModel.hide(recordUuidHex: record.uuidHex, fieldName: field.name) }
             } else {
-                Button("Reveal") { viewModel.reveal(record: record, field: field) }
+                Button("Reveal") { Task { await viewModel.reveal(record: record, field: field) } }
             }
         }
     }
