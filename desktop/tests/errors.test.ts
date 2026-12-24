@@ -48,6 +48,7 @@ describe('userMessageFor', () => {
     { code: 'vault_needs_repair', block_uuid_hex: 'ab' },
     { code: 'repair_rejected', block_uuid_hex: 'ab', detail: 'recipient set widened' },
     { code: 'rollback_detected' },
+    { code: 'repair_finishing' },
     { code: 'internal' }
   ];
 
@@ -112,6 +113,13 @@ describe('userMessageFor', () => {
       title: 'This vault looks older than expected',
       actionHint:
         'This device last saw a newer version of this vault. That can happen after restoring a backup, but it can also mean your storage provider is serving an old copy. Only continue if you restored this vault from a backup or are sure this copy is current.'
+    });
+  });
+
+  it('repair_finishing says a repair is finishing, not that the vault is unlocked (#989)', () => {
+    expect(userMessageFor({ code: 'repair_finishing' })).toEqual({
+      title: 'Busy finishing a repair',
+      actionHint: 'Try again in a moment.'
     });
   });
 });
@@ -315,6 +323,7 @@ describe('error code allowlists', () => {
       'vault_needs_repair',
       'repair_rejected',
       'rollback_detected',
+      'repair_finishing',
       'internal'
     ];
     expect([...APP_ERROR_CODES].sort()).toEqual([...sweepCodes].sort());
