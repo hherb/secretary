@@ -37,12 +37,15 @@ struct MacRecordEditView: View {
                 Section("Type") {
                     TextField("record type (e.g. login)", text: $viewModel.recordType)
                 }
+                // Until the edit prefill lands, typing would be overwritten by it (#980).
+                .disabled(!viewModel.hasLoaded)
                 Section("Tags") {
                     ForEach(viewModel.tags.indices, id: \.self) { i in
                         TextField("tag (clear to remove)", text: $viewModel.tags[i])
                     }
                     Button("Add tag") { viewModel.tags.append("") }
                 }
+                .disabled(!viewModel.hasLoaded)
                 Section("Fields") {
                     ForEach($viewModel.fields) { $field in
                         VStack(alignment: .leading, spacing: 6) {
@@ -71,6 +74,7 @@ struct MacRecordEditView: View {
                     }
                     Button("Add field") { viewModel.addField() }
                 }
+                .disabled(!viewModel.hasLoaded)
                 if let err = viewModel.error {
                     Section("Error") {
                         if err == .vaultChangedOnDisk {
@@ -90,7 +94,7 @@ struct MacRecordEditView: View {
                 Spacer()
                 Button("Save") { Task { await viewModel.commit() } }
                     .keyboardShortcut(.defaultAction)
-                    .disabled(viewModel.loadFailed || viewModel.committed || viewModel.isWriting)
+                    .disabled(!viewModel.hasLoaded || viewModel.loadFailed || viewModel.committed || viewModel.isWriting)
             }
             .padding()
         }

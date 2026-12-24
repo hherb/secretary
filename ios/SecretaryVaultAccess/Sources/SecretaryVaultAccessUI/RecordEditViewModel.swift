@@ -35,6 +35,11 @@ public final class RecordEditViewModel: ObservableObject {
     @Published public private(set) var isWriting = false
     // Set by load(record:) on a reveal failure; reset only by a successful load. A fresh VM (always built per-edit) starts clean.
     @Published public private(set) var loadFailed = false
+    /// False for an edit until its prefill has landed (its values or its error);
+    /// always true for an add, which has nothing to prefill. `commit()` refuses
+    /// while it is false and the edit screens disable Save, since the rows still
+    /// hold the empty starting fields, which would overwrite the record (#980).
+    @Published public private(set) var hasLoaded: Bool
 
     private let session: VaultSession
     private let blockUuid: [UInt8]
@@ -46,6 +51,7 @@ public final class RecordEditViewModel: ObservableObject {
         self.blockUuid = blockUuid
         self.mode = mode
         self.gate = gate
+        self.hasLoaded = mode == .add
     }
 
     /// Append a blank field row. Removal + kind changes are driven directly
@@ -54,12 +60,16 @@ public final class RecordEditViewModel: ObservableObject {
     public func addField() { fields.append(EditableField()) }
 
     /// Reveal each field of an existing record into the editable rows. Text →
-    /// plaintext; bytes → lowercase hex. Throws if a field cannot be revealed.
-    public func loadForEdit(record: RecordView) throws {
+    /// plaintext; bytes → lowercase hex. Throws if a field cannot be revealed,
+    /// leaving the form untouched. The reveals run off the main actor (#980):
+    /// each is an FFI call. Private: only `load(record:)` sets `hasLoaded`.
+    private func loadForEdit(record: RecordView) async throws {
+        let reveals = record.fields.map(\.reveal)
+        let values = try await runOffMainActor { try reveals.map { try $0() } }
         recordType = record.type
         tags = record.tags
-        fields = try record.fields.map { fv in
-            switch try fv.reveal() {
+        fields = zip(record.fields, values).map { fv, value in
+            switch value {
             case .text(let s):
                 return EditableField(name: fv.name, kind: .text, rawText: s)
             case .bytes(let b):
@@ -72,17 +82,22 @@ public final class RecordEditViewModel: ObservableObject {
     /// into `error` (instead of throwing) and setting `loadFailed`. While
     /// `loadFailed` is true, `commit()` refuses to write — a partially-revealed
     /// record must never be saved back, which would clobber the fields that
-    /// could not be read.
-    public func load(record: RecordView) {
-        do {
-            try loadForEdit(record: record)
-            loadFailed = false
-        } catch let e as VaultAccessError {
-            error = e
-            loadFailed = true
-        } catch {
-            self.error = .other(foldDiagnostic(error))
-            loadFailed = true
+    /// could not be read. `hasLoaded` is false until the returned task finishes.
+    @discardableResult
+    public func load(record: RecordView) -> Task<Void, Never> {
+        hasLoaded = false
+        return Task {
+            do {
+                try await loadForEdit(record: record)
+                loadFailed = false
+            } catch let e as VaultAccessError {
+                error = e
+                loadFailed = true
+            } catch {
+                self.error = .other(foldDiagnostic(error))
+                loadFailed = true
+            }
+            hasLoaded = true
         }
     }
 
@@ -90,11 +105,12 @@ public final class RecordEditViewModel: ObservableObject {
     /// `error` and writes nothing on any validation, gate, or FFI failure.
     ///
     /// Guards on `committed` (render-gap re-tap), `isWriting` (in-flight re-entry),
-    /// and `loadFailed` (refuse to overwrite a record we couldn't fully read).
-    /// The gate is awaited AFTER content validation so that a biometric prompt is
-    /// never shown for input the VM would reject anyway.
+    /// `hasLoaded` (refuse to write the empty starting rows over a record whose
+    /// prefill has not landed) and `loadFailed` (refuse to overwrite a record we
+    /// couldn't fully read). The gate is awaited AFTER content validation so that
+    /// a biometric prompt is never shown for input the VM would reject anyway.
     public func commit() async {
-        guard !committed, !isWriting, !loadFailed else { return }
+        guard !committed, !isWriting, hasLoaded, !loadFailed else { return }
         isWriting = true
         defer { isWriting = false }
         let content: RecordContentInput
