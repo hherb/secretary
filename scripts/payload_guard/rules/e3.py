@@ -1004,7 +1004,7 @@ def initializer_is_gated(
        `String` (#509). This arm cannot resolve which `String` it sees, so
        the binding that introduces such a local is itself a finding
        (`rules/e3_type_binding.py`, `WP17`): a `let`, `for`, `fn` or
-       closure parameter, or `match` arm pattern (#883, `WP19`-`WP31`).
+       closure parameter, or `match` arm pattern (#883, `WP19`-`WP35`).
        See that module's LIMITS for how the pattern spans are found.
     4. The exact same identifier as the field name — the `detail: detail`
        re-wrap. THIS ARM TRUSTS THE NAME, NOT THE VALUE'S PROVENANCE, and

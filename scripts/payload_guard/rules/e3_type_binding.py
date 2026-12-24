@@ -26,12 +26,13 @@ instead, wherever Rust binds a name:
   `:` or `;`;
 - a `for` pattern, up to its depth-0 `in`;
 - each `fn` parameter and closure `|..|` parameter, up to its depth-0 `:`;
-- a `match` arm pattern, from the arm's start back from its `=>`.
+- a `match` arm pattern, read forward through the match body, up to the
+  arm's guard (`if`) or `=>`; guards and arm bodies are skipped.
 
 Inside a span, a bare gated spelling (optionally `r#`) is a binding unless
-it is part of a path (`::` on either side) or the head of a constructor,
-struct or generic pattern (`(`, `{`, `<` or `!` after it), so
-`let Detail(inner) = d` stays clean.
+it is part of a path (`::` on either side), the head of a constructor,
+struct or generic pattern (`(`, `{`, `<` or `!` after it), or a turbofish
+argument (`None::<String>`), so `let Detail(inner) = d` stays clean.
 
 LIMITS. Spans are found by bracket counting over the discovery view, not
 by a parser, and each limit below is a binding that scans clean:
@@ -39,14 +40,15 @@ by a parser, and each limit below is a binding that scans clean:
 - A closure is recognised by the token before its opening `|` (`(`, `,`,
   `=`, `:`, `;`, `{`, `[`, `]`, `&`, `|`, `=>`, `move`, `return`,
   `async`), so a closure opened after any other token is not read.
-- A `match` arm's start is the depth-0 `,`, `;` or opening `{` before it,
-  or a `}` closing a block that is not a struct pattern. A `}` right before
-  the `=>` always belongs to the arm; any other `}` counts as a struct
-  pattern only after an upper-case name or a turbofish (`S::<u8> {`). So a
-  LOWER-CASE struct pattern (legal under `non_camel_case_types`) that is not
-  the arm's last token ends the span early, and the names in it and before
-  it are not read: `s { a: String } | t { .. } =>`, or
-  `s { a: String } if c =>`.
+- A `match` arm ends at its body's depth-0 `,`, or after a depth-0 block
+  not continued by `.`, `?` or `else`. A body that breaks that rule, such
+  as a depth-0 comma outside brackets (`|a, b| ..`, `as Map<K, V>`) or a
+  block followed by a binary operator, ends its arm early, and the next
+  span starts inside the body. That span still runs on to the next `=>`,
+  so the misread usually only widens it. The exception: when the misread
+  body text holds a depth-0 `if` and the next arm has no guard, the cut at
+  the arm's LAST depth-0 `if` lands in that body text, and the next arm's
+  pattern after it is not read.
 - A `for` whose item header holds an `impl` (after the last `;`, `{` or `}`)
   is read as `impl Trait for Type` and skipped. A loop `for` that followed
   an `impl` in the same statement would be skipped too; Rust has no such
@@ -84,6 +86,9 @@ _LET_RE = re.compile(r"\blet\b")
 _FOR_RE = re.compile(r"\bfor\b(?!\s*<)")
 _FN_RE = re.compile(r"\bfn\s+(?:r#)?[A-Za-z_]\w*\s*")
 _IN_RE = re.compile(r"in\b")
+_IF_RE = re.compile(r"if\b")
+_ELSE_RE = re.compile(r"else\b")
+_MATCH_RE = re.compile(r"\bmatch\b")
 _CLOSURE_KEYWORDS = ("move", "return", "async")
 _OPENERS = "([{"
 _CLOSERS = ")]}"
@@ -258,60 +263,84 @@ def _closure_param_spans(view: str) -> list[tuple[int, int]]:
     return spans
 
 
-def _matching_open_brace(view: str, close: int) -> int:
-    """The index of the `{` matching the `}` at `close`, or -1."""
+def _step(view: str, i: int, depth: int) -> tuple[int, int]:
+    """Advance past the token at `i`, tracking bracket depth. A turbofish
+    `::<..>` is one token, so its commas and `>` never end anything."""
+    if view.startswith("::<", i):
+        return _skip_generics(view, i + 2), depth
+    if view[i] in _OPENERS:
+        return i + 1, depth + 1
+    if view[i] in _CLOSERS:
+        return i + 1, depth - 1
+    return i + 1, depth
+
+
+def _starts_word(view: str, i: int, pattern: re.Pattern[str]) -> bool:
+    """Whether the keyword `pattern` matches at `i` as a whole word."""
+    before = view[i - 1 : i]
+    return bool(pattern.match(view, i)) and not (before.isalnum() or before == "_")
+
+
+def _skip_space_and_commas(view: str, i: int) -> int:
+    while i < len(view) and (view[i].isspace() or view[i] == ","):
+        i += 1
+    return i
+
+
+def _arm_body_end(view: str, i: int) -> int:
+    """The end of the arm body starting at `i`: after its depth-0 `,`, at the
+    match's closing `}`, or after a depth-0 block that is not continued by
+    `.`, `?` or `else` (a block-like body needs no comma)."""
     depth = 0
-    for k in range(close, -1, -1):
-        if view[k] == "}":
-            depth += 1
-        elif view[k] == "{":
-            depth -= 1
-            if depth == 0:
-                return k
-    return -1
-
-
-def _opens_struct_pattern(view: str, brace: int) -> bool:
-    """Whether the `{` at `brace` opens a struct pattern (`Type { .. }`)
-    rather than a block (`=> {`, `else {`, `if cond {`, `match x {`): an
-    upper-case type name or a turbofish (`S::<u8> {`) before it."""
-    head = view[:brace]
-    word = re.search(r"(\w+)\s*$", head)
-    if word and word.group(1)[0].isupper():
-        return True
-    return re.search(r"::<[^{}=]*>\s*$", head) is not None
+    while i < len(view):
+        c = view[i]
+        if depth == 0 and c == ",":
+            return i + 1
+        if depth == 0 and c in _CLOSERS:
+            return i
+        if depth == 1 and c == "}":
+            j = i + 1
+            while j < len(view) and view[j].isspace():
+                j += 1
+            if not (view.startswith((".", "?"), j) or _ELSE_RE.match(view, j)):
+                return i + 1
+        i, depth = _step(view, i, depth)
+    return i
 
 
 def _match_arm_spans(view: str) -> list[tuple[int, int]]:
+    """Each `match` arm's pattern, read FORWARD through the match body: from
+    the arm's start to its last depth-0 `if` (the guard, an expression) or
+    its `=>`. Arm bodies are skipped, not read."""
     spans = []
-    for m in re.finditer(r"=>", view):
-        depth, k = 0, m.start() - 1
-        while k >= 0 and view[k].isspace():
-            k -= 1
-        # A `}` right before `=>` closes THIS arm's struct pattern or guard
-        # block: an arm pattern is never empty, so it cannot end a prior arm.
-        last_token = k
-        while k >= 0:
-            c = view[k]
-            if c == "}":
-                brace = _matching_open_brace(view, k)
-                if brace < 0 or (
-                    depth == 0 and k != last_token and not _opens_struct_pattern(view, brace)
-                ):
-                    break
-                k = brace - 1
-                continue
-            if c in ")]":
-                depth += 1
-            elif c in "([":
-                if depth == 0:
-                    break
-                depth -= 1
-            elif depth == 0 and c in ",;{":
+    for m in _MATCH_RE.finditer(view):
+        i, depth = m.end(), 0
+        while i < len(view) and not (depth == 0 and view[i] == "{"):
+            if depth == 0 and view[i] in ")];":
                 break
-            k -= 1
-        spans.append((k + 1, m.start()))
+            i, depth = _step(view, i, depth)
+        if view[i : i + 1] != "{":
+            continue
+        i = _skip_space_and_commas(view, i + 1)
+        while i < len(view) and view[i] != "}":
+            start, guard, depth = i, None, 0
+            while i < len(view) and not (
+                depth == 0 and (view.startswith("=>", i) or view[i] in _CLOSERS)
+            ):
+                if depth == 0 and _starts_word(view, i, _IF_RE):
+                    guard = i
+                i, depth = _step(view, i, depth)
+            if not view.startswith("=>", i):
+                break
+            spans.append((start, guard if guard is not None else i))
+            i = _skip_space_and_commas(view, _arm_body_end(view, i + 2))
     return spans
+
+
+def _turbofish_ranges(view: str) -> list[tuple[int, int]]:
+    """Every `::<..>` group: generic ARGUMENTS, never a binding
+    (`None::<String>`, `Wrapper::<String>(x)`)."""
+    return [(m.start(), _skip_generics(view, m.start() + 2)) for m in re.finditer(r"::<", view)]
 
 
 def gated_type_bindings(view: str) -> list[tuple[int, str]]:
@@ -319,6 +348,7 @@ def gated_type_bindings(view: str) -> list[tuple[int, str]]:
     type. Run it on the discovery view, so a binding inside a comment or a
     string literal is not a match."""
     found: dict[int, str] = {}
+    turbofish = _turbofish_ranges(view)
     for span_finder in (
         _let_spans,
         _for_spans,
@@ -328,5 +358,6 @@ def gated_type_bindings(view: str) -> list[tuple[int, str]]:
     ):
         for start, end in span_finder(view):
             for m in _BOUND_NAME_RE.finditer(view, start, end):
-                found[m.start()] = m.group(1)
+                if not any(s <= m.start() < e for s, e in turbofish):
+                    found[m.start()] = m.group(1)
     return sorted(found.items())

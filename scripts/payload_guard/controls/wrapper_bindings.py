@@ -83,16 +83,14 @@ BINDING_POSITIVE_CONTROLS: list[tuple] = [
     ),
     (
         "WP27 #883 review: a `match` arm whose STRUCT PATTERN has a "
-        "lower-case name. The `}` right before `=>` belongs to the arm, so "
-        "the span reads past it; the first version stopped there and "
-        "scanned this clean",
+        "lower-case name, which a backward scan from `=>` took for the end "
+        "of a previous arm's block body and scanned clean",
         ''' #[allow(non_camel_case_types, non_snake_case)]
             fn f(x: s) -> E { match x { s { a: String } => E::V { detail: String } } } ''',
         _BINDING,
     ),
     (
-        "WP28 #883 review: a TURBOFISH struct pattern followed by a guard, "
-        "so its `}` is not the one right before `=>`",
+        "WP28 #883 review: a TURBOFISH struct pattern followed by a guard",
         ''' #[allow(non_snake_case)]
             fn f(x: S<u8>) -> E {
                 match x { S::<u8> { a: String } if true => E::V { detail: String } }
@@ -119,6 +117,43 @@ BINDING_POSITIVE_CONTROLS: list[tuple] = [
         ''' fn f() -> impl Fn(u8) -> Box<dyn Fn(String) -> E> {
                 #[allow(non_snake_case)]
                 |a| |String| E::V { detail: String }
+            } ''',
+        _BINDING,
+    ),
+    (
+        "WP32 #883 PR review: a guard holding a two-argument TURBOFISH. The "
+        "backward scan stopped at its comma and never read the pattern",
+        ''' #[allow(non_snake_case)]
+            fn f(x: Option<String>) -> E {
+                match x { Some(String) if g::<u8, u16>() => E::V { detail: String }, _ => h() }
+            } ''',
+        _BINDING,
+    ),
+    (
+        "WP33 #883 PR review: a guard with a BLOCK in its middle, which the "
+        "backward scan took for the end of a previous arm",
+        ''' #[allow(non_snake_case)]
+            fn f(x: Option<String>) -> E {
+                match x { Some(String) if { c() } && d => E::V { detail: String }, _ => h() }
+            } ''',
+        _BINDING,
+    ),
+    (
+        "WP34 #883 PR review: an arm after a block-like body with NO comma, "
+        "so the walk must end the previous arm at its block",
+        ''' #[allow(non_snake_case)]
+            fn f(x: Option<String>) -> E {
+                match x { None => if VERBOSE { h() } else { k() } Some(String) => E::V { detail: String } }
+            } ''',
+        _BINDING,
+    ),
+    (
+        "WP35 #883 PR review: a TURBOFISH comma in the previous arm's body. "
+        "Read as the body's end, it starts the next span inside the body, "
+        "where the body's own `if` is taken for the next arm's guard",
+        ''' #[allow(non_snake_case)]
+            fn f(x: Option<String>) -> E {
+                match x { None => g::<A, B>() + if c { 1 } else { 2 }, Some(String) => E::V { detail: String } }
             } ''',
         _BINDING,
     ),
@@ -166,5 +201,19 @@ BINDING_NEGATIVE_CONTROLS: list[tuple] = [
                 impl Tr<[u8; 4]> for B { fn f(s: String) -> u8 { 1 } }
             }
             fn g(v: Vec<u8>) { for x in v { drop(x); } } ''',
+    ),
+    (
+        "WN11 #883 PR review: TURBOFISH arguments in a pattern, a type "
+        "annotation inside an arm body that has no trailing comma, and a "
+        "type inside a GUARD are never bindings. The backward scan read "
+        "the first two; the guard is cut off the arm's span",
+        ''' fn f(x: Option<String>, y: W<String>, v: Vec<String>) -> u8 {
+                let Wrapper::<String>(w) = y;
+                match x {
+                    None::<String> => if VERBOSE { let s: String = w; 1 } else { 2 }
+                    Some(_) if v.iter().any(|s: &String| s.is_empty()) => 3,
+                    Some(_) => 4,
+                }
+            } ''',
     ),
 ]

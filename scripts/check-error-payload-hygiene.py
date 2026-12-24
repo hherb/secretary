@@ -1001,7 +1001,7 @@ Filing a new one means adding it here AND there.
 - #883  CLOSED IN CODE: the #509 binding check reads pattern spans, so
         a `fn` or closure parameter, a `match` / `for` binding and a name
         inside a `let` pattern named after a gated TYPE are E3 findings too
-        (controls WP19-WP31 and WN8-WN10, in
+        (controls WP19-WP35 and WN8-WN11, in
         `payload_guard/controls/wrapper_bindings.py`). The span finder's
         own limits are LIMITS shape (e).
 

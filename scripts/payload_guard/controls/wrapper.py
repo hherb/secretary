@@ -338,7 +338,7 @@ WRAPPER_POSITIVE_CONTROLS: list[tuple] = [
             } ''',
         {"rule": "E3", "field": "String"},
     ),
-    # WP19-WP31 (#883): the same shadow bound other than by a plain `let`.
+    # WP19-WP35 (#883): the same shadow bound other than by a plain `let`.
     *BINDING_POSITIVE_CONTROLS,
 ]
 
@@ -402,6 +402,6 @@ WRAPPER_NEGATIVE_CONTROLS: list[tuple] = [
                 s.len() + t.len() + inner.len()
             } ''',
     ),
-    # WN8-WN9 (#883): the type positions the pattern spans must not read.
+    # WN8-WN11 (#883): the type positions the pattern spans must not read.
     *BINDING_NEGATIVE_CONTROLS,
 ]
