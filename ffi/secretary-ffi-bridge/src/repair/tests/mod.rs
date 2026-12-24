@@ -218,8 +218,8 @@ fn stage_crashed_share(
 
 /// Mint a fresh, self-signed co-recipient contact card from a brand-new
 /// identity bundle generated with a distinct RNG seed. Mirrors
-/// `crash_recovery.rs::make_signed_card`. Uses a seed disjoint from the
-/// golden-vault mint seeds ([0xA0]/[0xA1]/[0xA2]) per
+/// `core/tests/fast_vault/mod.rs::make_signed_card`. Uses a seed disjoint
+/// from the golden-vault mint seeds ([0xA0]/[0xA1]/[0xA2]) per
 /// `project_secretary_golden_vault_mint_seed_collision` — a colliding seed
 /// would TOFU-collide with an existing golden-vault contact and trip
 /// `ContactAlreadyExists`.

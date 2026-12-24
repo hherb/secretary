@@ -264,7 +264,7 @@ pub fn identity_from_inputs(id: &InputsIdentity) -> IdentityBundle {
 }
 
 /// Build a self-signed [`ContactCard`] from a pinned [`IdentityBundle`].
-/// Mirrors `share_block.rs::make_signed_card` but consumes a pre-built bundle.
+/// Mirrors `fast_vault::make_signed_card` but consumes a pre-built bundle.
 pub fn signed_card_from(id: &IdentityBundle) -> ContactCard {
     let pq_sk = MlDsa65Secret::from_bytes(id.ml_dsa_65_sk.expose()).expect("ml-dsa-65 seed length");
     let mut card = ContactCard {
