@@ -158,10 +158,20 @@ fn unknown_value_round_trip() {
 
     let uv = UnknownValue::from_canonical_cbor(&bytes)
         .expect("from_canonical_cbor accepts canonical map");
-    let bytes_again = uv.to_canonical_cbor().expect("to_canonical_cbor");
+    // Typed binding (#900): the re-encoding of a forward-compat subtree is
+    // decrypted content, so it must leave in a wiping wrapper.
+    let bytes_again: SecretBytes = uv.to_canonical_cbor().expect("to_canonical_cbor");
     assert_eq!(
-        bytes, bytes_again,
+        bytes.as_slice(),
+        bytes_again.expose(),
         "UnknownValue round-trip is bit-identical for canonical input"
+    );
+    // The fill went into the pre-reserved buffer: a grown capacity would
+    // mean `into_writer` reallocated and freed an unwiped block.
+    assert_eq!(
+        bytes_again.capacity(),
+        crate::vault::canonical::cbor_size_bound(uv.as_value()),
+        "to_canonical_cbor must fill its reserved buffer without growing it"
     );
 }
 

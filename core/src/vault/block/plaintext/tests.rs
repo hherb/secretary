@@ -53,9 +53,8 @@ use crate::vault::canonical::encode_canonical_map;
 // `bytes.expose()` where `b5208d9b` had `bytes.as_slice()`. That is a
 // type-forced adaptation to keep this oracle compiling, not a drift in
 // what it checks — the byte-identity claim it exists to pin is
-// unchanged. `unknown_to_value_for_test`'s `bytes.as_slice()` is
-// untouched: `UnknownValue::to_canonical_cbor` still returns a bare
-// `Vec<u8>`.)
+// unchanged. `unknown_to_value_for_test` made the same adaptation when
+// `UnknownValue::to_canonical_cbor` began returning `SecretBytes` (#900).)
 
 /// A verbatim copy of the pre-#547-Task-5 `records_to_value`. See the
 /// note above.
@@ -74,7 +73,7 @@ fn records_to_value_for_test(records: &[Record]) -> Result<Value, BlockError> {
 /// note above.
 fn unknown_to_value_for_test(u: &UnknownValue) -> Result<Value, BlockError> {
     let bytes = u.to_canonical_cbor()?;
-    let val: Value = ciborium::de::from_reader(bytes.as_slice())
+    let val: Value = ciborium::de::from_reader(bytes.expose())
         .map_err(|e| BlockError::CborDecode(classify_de(&e)))?;
     Ok(val)
 }

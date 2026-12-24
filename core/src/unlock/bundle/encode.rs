@@ -28,12 +28,11 @@ impl IdentityBundle {
     /// the last gap in that specific sibling group — `record::encode`,
     /// `block::encode_plaintext` and `encode_manifest` made the same move
     /// under #558/#565, and this was the one still returning `Vec<u8>`.
-    /// It is NOT the last `core` encoder of decrypted plaintext to return a
-    /// bare `Vec<u8>`: `UnknownValue::to_canonical_cbor`
-    /// ([`crate::vault::record`]) also serialises decrypted content and has
-    /// no wrapper at any point — untouched by this change, and tracked
-    /// separately (the memory-hygiene memo's still-open "`UnknownValue` has
-    /// no `Zeroize` impl" gap).
+    /// It was NOT then the last `core` encoder of decrypted plaintext to
+    /// return a bare `Vec<u8>`: `UnknownValue::to_canonical_cbor`
+    /// ([`crate::vault::record`]) also serialises decrypted content, and
+    /// made the same move later (#900). The parsed `UnknownValue` itself
+    /// still has no `Zeroize` impl (the memory-hygiene memo's open gap).
     ///
     /// The guarantee is about the TYPE, not about an observable wipe: freed
     /// heap is not observable from safe Rust, so this signature makes no

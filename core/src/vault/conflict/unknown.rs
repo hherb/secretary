@@ -59,7 +59,8 @@ pub(crate) fn merge_unknown_map(
                     let r_bytes = rv
                         .to_canonical_cbor()
                         .expect("UnknownValue is float/tag-free; Vec<u8> writer is infallible; size bound covers it");
-                    if l_bytes >= r_bytes {
+                    // Both encodings are `SecretBytes` (#900), wiped on drop.
+                    if l_bytes.expose() >= r_bytes.expose() {
                         out.insert(key.clone(), lv.clone());
                     } else {
                         out.insert(key.clone(), rv.clone());
