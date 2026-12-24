@@ -273,7 +273,7 @@ fn is_shortest_form(argument: u64, additional: u8) -> bool {
 /// re-encodes in its input order and cannot be the divergence.
 ///
 /// Repeats in FOUR of the five are rejected earlier and separately, by
-/// `entries.rs`'s adjacent-equality scans (#594). `recipients` is §4.2's
+/// `entries.rs`'s repeated-value scans (#594). `recipients` is §4.2's
 /// explicit exception and has no such scan — a repeated `contact_uuid`
 /// denotes no additional grant and round-trips by design. Do not "tidy up"
 /// that asymmetry into a fifth scan: it would narrow a v1-frozen decoder,

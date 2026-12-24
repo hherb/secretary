@@ -114,7 +114,7 @@ pub(super) fn parse_blocks(v: &Value) -> Result<Vec<BlockEntry>, ManifestError> 
     for item in items {
         out.push(parse_block_entry(item)?);
     }
-    if has_repeat(out.iter().map(|b| b.block_uuid).collect()) {
+    if has_repeat(out.iter().map(|b| b.block_uuid)) {
         return Err(ManifestError::DuplicateBlockUuid);
     }
     Ok(out)
@@ -240,7 +240,7 @@ pub(super) fn parse_trash(v: &Value) -> Result<Vec<TrashEntry>, ManifestError> {
         .iter()
         .map(parse_trash_entry)
         .collect::<Result<_, _>>()?;
-    if has_repeat(out.iter().map(|t| t.block_uuid).collect()) {
+    if has_repeat(out.iter().map(|t| t.block_uuid)) {
         return Err(ManifestError::DuplicateTrashUuid);
     }
     Ok(out)

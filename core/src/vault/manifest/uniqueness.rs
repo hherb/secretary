@@ -37,30 +37,33 @@
 //! enforced all four rules and the writer enforced none, so
 //! `encode_manifest` could emit, and `sign_manifest` sign, a body
 //! `decode_manifest` refuses to open. Both directions now call
-//! [`has_repeat`], so deleting it reds both.
+//! [`first_repeat_index`], directly or through [`has_repeat`], so
+//! deleting it reds both.
+
+use std::collections::BTreeSet;
 
 use super::{Manifest, ManifestError};
 use crate::vault::block::VectorClockEntry;
 
-/// Whether `ids` holds the same value twice.
+/// The position, in the order given, of the first entry of `ids` whose
+/// value already appeared at an earlier position; `None` if all are
+/// distinct (#903).
 ///
-/// Sorts and scans adjacent pairs: `O(n log n)` and no `HashSet`
-/// allocation for what is typically a handful of entries. Adjacency is
-/// exhaustive *because* the input is sorted first — equal values cannot
-/// be separated by an unequal one.
-///
-/// Takes the `Vec` **by value**. Callers materialise the key list anyway
-/// (the ids are `Copy` 16-byte arrays projected out of larger entry
-/// structs), and consuming it means this function can sort in place
-/// without either cloning or mutating a caller's buffer.
-///
-/// `sort_unstable` rather than `sort`: the only question asked of the
-/// result is whether *some* adjacent pair is equal, and every ordering of
-/// equal elements answers it identically. There is no tie whose
-/// resolution is observable.
-pub(super) fn has_repeat<T: Ord>(mut ids: Vec<T>) -> bool {
-    ids.sort_unstable();
-    ids.windows(2).any(|w| w[0] == w[1])
+/// CALLER order, not sorted order, so the encode-side errors can name the
+/// entry as the caller built it — the convention #611 set for
+/// [`ManifestError::EncodeVectorClockDuplicateDevice`]'s `block_index`.
+/// An ordered set rather than a sort-and-scan because a sort discards the
+/// positions this function exists to report. `O(n log n)`, as before.
+pub(super) fn first_repeat_index<T: Ord>(ids: impl IntoIterator<Item = T>) -> Option<usize> {
+    let mut seen = BTreeSet::new();
+    ids.into_iter().position(|id| !seen.insert(id))
+}
+
+/// Whether `ids` holds the same value twice: [`first_repeat_index`] for
+/// callers whose variant carries no element position — the decoder's
+/// three scans and the encoder's two vector-clock checks.
+pub(super) fn has_repeat<T: Ord>(ids: impl IntoIterator<Item = T>) -> bool {
+    first_repeat_index(ids).is_some()
 }
 
 /// The `device_uuid` of every entry in one vector-clock array.
@@ -100,11 +103,11 @@ pub(super) fn check_no_repeated_array_values(m: &Manifest) -> Result<(), Manifes
     if has_repeat(device_uuids(&m.vector_clock)) {
         return Err(ManifestError::EncodeVectorClockDuplicateDevice { block_index: None });
     }
-    if has_repeat(m.blocks.iter().map(|b| b.block_uuid).collect()) {
-        return Err(ManifestError::EncodeDuplicateBlockUuid);
+    if let Some(index) = first_repeat_index(m.blocks.iter().map(|b| b.block_uuid)) {
+        return Err(ManifestError::EncodeDuplicateBlockUuid { index });
     }
-    if has_repeat(m.trash.iter().map(|t| t.block_uuid).collect()) {
-        return Err(ManifestError::EncodeDuplicateTrashUuid);
+    if let Some(index) = first_repeat_index(m.trash.iter().map(|t| t.block_uuid)) {
+        return Err(ManifestError::EncodeDuplicateTrashUuid { index });
     }
     // §4.2 constrains "**each** block's" summary, not merely the first: a
     // writer checking only `blocks[0]` is a divergence the corpus's

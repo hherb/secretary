@@ -108,7 +108,7 @@ fn encode_manifest_rejects_a_duplicate_block_uuid() {
 
     let err = expect_rejected(encode_manifest(&m), "duplicate block_uuid");
     assert!(
-        matches!(err, ManifestError::EncodeDuplicateBlockUuid),
+        matches!(err, ManifestError::EncodeDuplicateBlockUuid { index: 1 }),
         "expected EncodeDuplicateBlockUuid, got {err:?}"
     );
 }
@@ -121,7 +121,7 @@ fn encode_manifest_rejects_a_duplicate_trash_block_uuid() {
 
     let err = expect_rejected(encode_manifest(&m), "duplicate trash block_uuid");
     assert!(
-        matches!(err, ManifestError::EncodeDuplicateTrashUuid),
+        matches!(err, ManifestError::EncodeDuplicateTrashUuid { index: 1 }),
         "expected EncodeDuplicateTrashUuid, got {err:?}"
     );
 }

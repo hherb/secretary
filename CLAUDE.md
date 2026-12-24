@@ -1938,7 +1938,7 @@ round-trips, since it denotes no additional grant. The re-encode catches
 **none** of the four: sortedness and distinctness are independent — `[x, x]`
 **is** sorted — and a body carrying a repeat re-encodes to itself byte for
 byte, so the step-4 comparison never fires. They are enforced by explicit
-adjacent-equality scans in `manifest/decode/entries.rs`, the same standing-
+repeated-value scans in `manifest/decode/entries.rs`, the same standing-
 apart-from-the-re-encode arrangement `reject_floats_and_tags` has for rule 4.
 `conformance.py` implemented the sort disciplines, ended with the re-encode,
 and therefore **accepted all four repeat shapes** until #594 — the divergence
@@ -1965,13 +1965,17 @@ just made the writer half normative, so the encoder was formally
 non-conformant with `docs/`. Four things about the fix:
 
 - **`core/src/vault/manifest/uniqueness.rs` holds the rule once**, and BOTH
-  directions call it: `has_repeat` is the adjacent-scan-after-sort the
-  decoder had hand-copied three times, and `check_no_repeated_array_values`
-  is `encode_manifest`'s new first statement. The Python twin is
-  `conformance_lib/codec/array_uniqueness.py`'s `first_repeated_value`,
-  shared by `_check_sorted_and_distinct` and the new
-  `check_no_repeated_array_values`. Seven hand-copies of one sentence from a
-  frozen spec is how two directions drift, which is what #600 *was*.
+  directions call it: `has_repeat` is the repeat scan the decoder had
+  hand-copied three times, and `check_no_repeated_array_values` is
+  `encode_manifest`'s new first statement. Since #903 both are built on
+  `first_repeat_index`, which returns the CALLER-ORDER position of the
+  repeating entry so `EncodeDuplicateBlockUuid` / `EncodeDuplicateTrashUuid`
+  can carry it as `index` (an ordinal, never the uuid, #474); a sort cannot
+  report that position, so the scan uses an ordered seen-set instead. The
+  Python twin is `conformance_lib/codec/array_uniqueness.py`'s
+  `first_repeated_value`, shared by `_check_sorted_and_distinct` and the
+  new `check_no_repeated_array_values`. Seven hand-copies of one sentence
+  from a frozen spec is how two directions drift, which is what #600 *was*.
 - **Three NEW `ManifestError` variants**, not a reuse of the decoder's:
   `EncodeDuplicateBlockUuid` / `EncodeDuplicateTrashUuid` /
   `EncodeVectorClockDuplicateDevice`. Same ruling #586 took one slice earlier

@@ -178,21 +178,33 @@ pub enum ManifestError {
     /// `RecordError::CanonicalDuplicateKey` stands apart from
     /// `RecordError::DuplicateKey` for exactly this reason.
     ///
+    /// `index` names the repeat (#903): the position in `blocks`, as the
+    /// caller built it and before the encoder sorts, of the first entry
+    /// whose `block_uuid` an earlier entry already has — #611's caller-order
+    /// convention. An ordinal, never the uuid, so the payload stays
+    /// data-free by construction (#474).
+    ///
     /// [`Manifest`]: super::Manifest
     /// [`encode_manifest`]: super::encode_manifest
-    #[error("cannot encode: blocks array contains duplicate block_uuid")]
-    EncodeDuplicateBlockUuid,
+    #[error("cannot encode: blocks[{index}] repeats the block_uuid of an earlier entry")]
+    EncodeDuplicateBlockUuid {
+        /// Caller-order position in `blocks` of the repeating entry.
+        index: usize,
+    },
 
     /// The [`Manifest`] handed to [`encode_manifest`] carried two or more
     /// `trash` entries with the same `block_uuid` (#600). Writer-side twin
     /// of [`Self::DuplicateTrashUuid`]; see
     /// [`Self::EncodeDuplicateBlockUuid`] for why the two directions get
-    /// separate variants.
+    /// separate variants, and for what `index` means (here, in `trash`).
     ///
     /// [`Manifest`]: super::Manifest
     /// [`encode_manifest`]: super::encode_manifest
-    #[error("cannot encode: trash array contains duplicate block_uuid")]
-    EncodeDuplicateTrashUuid,
+    #[error("cannot encode: trash[{index}] repeats the block_uuid of an earlier entry")]
+    EncodeDuplicateTrashUuid {
+        /// Caller-order position in `trash` of the repeating entry.
+        index: usize,
+    },
 
     /// The [`Manifest`] handed to [`encode_manifest`] carried two or more
     /// entries with the same `device_uuid` in `vector_clock`, or in some
