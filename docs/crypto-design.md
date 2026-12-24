@@ -430,16 +430,31 @@ To verify:
 3. Both must return success. If either fails, the signature is invalid.
 ```
 
-**Ed25519 verification criteria.** Step 2 uses the RFC 8032-compatible ("permissive")
-Ed25519 verification equation `[8][S]B = [8]R + [8][k]A`, i.e. cofactored and *not*
-`verify_strict`. This is a deliberate, pinned choice so that a clean-room implementation
-accepts exactly the same signature set (mixed-order `A`/`R` and non-canonical encodings are
-accepted, per RFC 8032). It is safe here because the Ed25519 half is AND-ed with ML-DSA-65
-(malleating one half cannot produce a second valid *hybrid* signature that also passes
-ML-DSA), signatures live inside the signed envelope and are never used as identifiers or
-map keys (fingerprints and UUIDs are), and no protocol decision depends on signature-bit
-uniqueness. A future suite revision MAY tighten this to strict verification, but doing so is
-a suite-version change (it would reject some currently-valid signatures), not a silent one.
+**Ed25519 verification criteria.** Step 2's Ed25519 half is the *cofactorless* check, with no
+extra strictness (not `verify_strict`). With `A` the 32-byte public key, and `R` and `S` the
+first and last 32 bytes of the signature:
+
+1. Reject unless `S`, read as a little-endian integer, is less than the group order `L`.
+2. Decode `A` to a curve point, and reject if there is none. The decoding is permissive: a
+   y-coordinate of `p` or more is reduced mod `p`, and a set sign bit is accepted when `x = 0`.
+   Small-order and mixed-order points are not rejected.
+3. Compute `k = SHA-512(R || A || message) mod L`, over the bytes of `R` and `A` as received.
+4. Accept if and only if the canonical encoding of `[S]B - [k]A` equals the bytes of `R`.
+
+`R` is compared as bytes and never decoded, so a non-canonical `R` is always rejected. The
+cofactored equation `[8][S]B = [8]R + [8][k]A` is NOT equivalent: it accepts some signatures
+with a mixed-order `A` or `R` that step 4 rejects.
+
+This is a pinned choice so that a clean-room implementation accepts exactly the same signature
+set. It is safe here because the Ed25519 half is AND-ed with ML-DSA-65 (malleating one half
+cannot produce a second valid *hybrid* signature that also passes ML-DSA), signatures live
+inside the signed envelope and are never used as identifiers or map keys (fingerprints and
+UUIDs are), and no protocol decision depends on signature-bit uniqueness. Any change to this
+set, whether stricter or looser, is a suite-version change, not a silent one.
+
+*Correction (2026-12-24, #895):* this section previously specified the cofactored equation and
+said non-canonical encodings of `R` were accepted. No v1 implementation did either. The text
+now states what v1 has always checked; no implementation and no byte on disk changes.
 
 ML-DSA-65 signatures are variable-length (the ML-DSA spec allows rejection sampling, producing different signature lengths per attempt). The disk format records the actual length in a `sig_len_pq` field.
 
