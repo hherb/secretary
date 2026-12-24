@@ -194,7 +194,7 @@ def run_real_scan(
                 detail = f"variant {v.variant} declares `{v.field}: {v.field_type}` (not gated)"
             elif v.rule == "E3" and v.variant == GATED_TYPE_BINDING_VARIANT:
                 detail = (
-                    f"`let {v.field}` binds a local named after a gated type; "
+                    f"a pattern binds a local `{v.field}`, named after a gated type; "
                     "rule E3 reads a bare type name as a declaration, so the "
                     "local could launder any value into a gated field"
                 )

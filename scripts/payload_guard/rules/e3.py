@@ -1002,9 +1002,10 @@ def initializer_is_gated(
        position: `let String = leak(); E::V { detail: String }` scanned
        with zero findings on the wrapper roots, whose gated spelling is
        `String` (#509). This arm cannot resolve which `String` it sees, so
-       the `let` that introduces such a local is itself a finding
-       (`rules/e3_type_binding.py`, `WP17`). A parameter or pattern bind
-       of that name is not matched — see that module's LIMITS.
+       the binding that introduces such a local is itself a finding
+       (`rules/e3_type_binding.py`, `WP17`): a `let`, `for`, `fn` or
+       closure parameter, or `match` arm pattern (#883, `WP19`-`WP35`).
+       See that module's LIMITS for how the pattern spans are found.
     4. The exact same identifier as the field name — the `detail: detail`
        re-wrap. THIS ARM TRUSTS THE NAME, NOT THE VALUE'S PROVENANCE, and
        saying otherwise would be a false claim about a security control. An
@@ -1283,8 +1284,8 @@ def scan_bridge_construction_sites(
                 rule="E3",
             )
         )
-    # #509: a local named after a gated TYPE, which arm 3 cannot tell from a
-    # type position. Unconditional — no initializer can make it legitimate.
+    # #509/#883: a local named after a gated TYPE, which arm 3 cannot tell
+    # from a type position. Unconditional — no initializer makes it legitimate.
     for offset, type_name in gated_type_bindings(depth_view):
         if _inside(offset, excluded):
             continue
@@ -1292,7 +1293,7 @@ def scan_bridge_construction_sites(
             Finding(
                 path=path_label,
                 line=src.count("\n", 0, offset) + 1,
-                source_line=f"{enclosing_fn_name(src, offset)}::let {type_name}",
+                source_line=f"{enclosing_fn_name(src, offset)}::binds {type_name}",
                 variant=GATED_TYPE_BINDING_VARIANT,
                 field=type_name,
                 field_type=type_name,

@@ -35,6 +35,11 @@ numbering are out of step.
 
 from __future__ import annotations
 
+from payload_guard.controls.wrapper_bindings import (
+    BINDING_NEGATIVE_CONTROLS,
+    BINDING_POSITIVE_CONTROLS,
+)
+
 # A wrapper `detail.rs` stand-in that declares the #500 projection constructor.
 # `project`'s only parameter is a `Detail`, which sits in rule E3's
 # `SAFE_PARAM_TYPES` — so unlike `passthrough(&str)` (BP49) the constructor
@@ -333,6 +338,8 @@ WRAPPER_POSITIVE_CONTROLS: list[tuple] = [
             } ''',
         {"rule": "E3", "field": "String"},
     ),
+    # WP19-WP35 (#883): the same shadow bound other than by a plain `let`.
+    *BINDING_POSITIVE_CONTROLS,
 ]
 
 WRAPPER_NEGATIVE_CONTROLS: list[tuple] = [
@@ -395,4 +402,6 @@ WRAPPER_NEGATIVE_CONTROLS: list[tuple] = [
                 s.len() + t.len() + inner.len()
             } ''',
     ),
+    # WN8-WN11 (#883): the type positions the pattern spans must not read.
+    *BINDING_NEGATIVE_CONTROLS,
 ]

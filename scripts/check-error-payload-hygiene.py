@@ -361,22 +361,20 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
         requires the `let` keyword, which a reassignment is not. Neither
         regex was ever meant to cover this shape; it is unrelated to
         `GATED_ASSIGN_RE`'s own scope, not a bug in it.
-    (e) A LOCAL NAMED AFTER THE GATED TYPE, bound other than by `let`
-        (#509). Arm 3 accepts the bare token `String`/`Detail` as a
-        declaration's type position and cannot tell it from a value of
-        that name, so on a wrapper root `fn f(String: String) -> E {
-        E::V { detail: String } }` scans clean — as do a closure
-        parameter, a `match` / `for` binding, or the name inside any
-        pattern, parentheses included (`let (String) = ..`,
-        `if let Some(String) = ..`). The PLAIN `let String = ..` (with
-        `mut` / `ref`, the raw spelling `r#String`, and inside `if let` /
-        `while let`) is a finding since #509 (`rules/e3_type_binding.py`). The remaining
-        forms are shapes (a) and (c) with a type name in place of a field
-        name; unlike (c), a PARAMETER named `String` is visible as plain
-        text and could be matched the same way, it just is not yet
-        (#883). On
-        the bridge every form is `E0530` while `Detail` is in scope, since
-        a binding cannot shadow a tuple struct.
+    (e) A LOCAL NAMED AFTER THE GATED TYPE (#509, #883). Arm 3 accepts
+        the bare token `String`/`Detail` as a declaration's type position
+        and cannot tell it from a value of that name, so on a wrapper root
+        `fn f(String: String) -> E { E::V { detail: String } }` scanned
+        clean. The BINDING is now the finding wherever the guard can find
+        a pattern span (`rules/e3_type_binding.py`): a `let` pattern (so
+        `if let` / `while let`, parentheses and tuples included), a `for`
+        pattern, each `fn` and closure parameter, and a `match` arm
+        pattern. What remains is a binding the span finder does not
+        reach: a closure opened after a token it does not list, an arm
+        whose start it misreads, or a macro-generated pattern; that
+        module's LIMITS names each. On the bridge every form is `E0530`
+        while `Detail` is in scope, since a binding cannot shadow a tuple
+        struct.
   The design mandates the re-wrap form, and pattern bindings
   (`FfiVaultError::X { detail } =>`) take it legitimately, so arm 4 stays
   as an explicit, named ACCEPT. Closing (a), (b) or (d) needs pattern-
@@ -964,8 +962,7 @@ Filing a new one means adding it here AND there.
         gated TYPE spelling (`let String = ..`) is now itself an E3 finding
         (`payload_guard/rules/e3_type_binding.py`, controls WP17/WP18/WN7),
         so arm 3 can no longer read such a local as a type position. The
-        parameter and pattern-bind spellings remain open as #883; see
-        LIMITS shape (e).
+        parameter and pattern-bind spellings followed in #883.
 - #510  `Path.rglob` does not recurse SYMLINKED directories, so a symlinked
         source tree is invisible to EVERY rule here.
 - #511  CLOSED IN CODE by #515, on BOTH guards.
@@ -1001,10 +998,12 @@ Filing a new one means adding it here AND there.
 - #874  CLOSED IN CODE. `payload_guard/discovery.py` (1012 lines after
         #495) moved three groups out verbatim, to `scopes.py`,
         `alias_const.py` and `decoys.py`; it is under 500 lines now.
-- #883  A local named after a gated TYPE but bound other than by `let`
-        (a parameter, closure, `match` / `for` binding, or inside a
-        pattern) still launders on the wrapper roots — LIMITS shape (e),
-        the remainder of #509.
+- #883  CLOSED IN CODE: the #509 binding check reads pattern spans, so
+        a `fn` or closure parameter, a `match` / `for` binding and a name
+        inside a `let` pattern named after a gated TYPE are E3 findings too
+        (controls WP19-WP35 and WN8-WN11, in
+        `payload_guard/controls/wrapper_bindings.py`). The span finder's
+        own limits are LIMITS shape (e).
 
 CLOSED IN CODE by #515: #505, #507, #511 (above), plus the six review
 findings that produced this round — the `resolver = "2"` precondition is
