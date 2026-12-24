@@ -10,7 +10,8 @@
 //!   - `prop_ingest_order_and_naming_independent` (#828): for 1..=4
 //!     owner-signed siblings, some forged, exactly the genuine ones
 //!     authenticate, whichever name each sibling carries and so in
-//!     whatever order enumeration visits them.
+//!     whatever order enumeration visits them; the same holds for the
+//!     block divergence they carry (#956).
 
 #![forbid(unsafe_code)]
 
@@ -22,8 +23,9 @@ use secretary_core::sync::{sync_once, SyncOutcome, SyncState, VaultBundle};
 use secretary_core::unlock::open_with_password;
 use secretary_core::vault::block::VectorClockEntry;
 use sync_helpers::{
-    fresh_vault_two_concurrent_manifests, fresh_vault_with_clock, write_forged_manifest_at,
-    write_manifest_at, ManifestForgery,
+    block_file_path, fresh_vault_two_concurrent_manifests, fresh_vault_with_clock,
+    golden_vault_001_first_block_uuid, write_forged_manifest_at_with, write_manifest_at_with,
+    ManifestForgery, MANIFEST_FILENAME,
 };
 
 fn open_identity(folder: &std::path::Path) -> secretary_core::unlock::UnlockedIdentity {
@@ -211,6 +213,33 @@ fn copy_clocks(bundle: &VaultBundle) -> Vec<Vec<([u8; 16], u64)>> {
     clocks
 }
 
+/// The diverging blocks' uuids, each with its count of authenticated
+/// conflict-copy envelopes. Keys and counts only: `BlockEnvelope::source_path`
+/// is absolute, so two vaults' envelopes never compare equal.
+fn divergence_shape(bundle: &VaultBundle) -> Vec<([u8; 16], usize)> {
+    bundle
+        .diverging_blocks
+        .iter()
+        .map(|(uuid, d)| (*uuid, d.copy_envelopes.len()))
+        .collect()
+}
+
+/// `blocks/<uuid>.cbor.enc` plus whatever a manifest sibling name adds to
+/// `manifest.cbor.enc`: the block conflict copy the same sync tool would
+/// leave beside it.
+fn block_sibling_path(
+    folder: &std::path::Path,
+    block: &[u8; 16],
+    manifest_name: &str,
+) -> std::path::PathBuf {
+    let suffix = manifest_name
+        .strip_prefix(MANIFEST_FILENAME)
+        .expect("sibling names extend the manifest filename");
+    let canonical = block_file_path(folder, block);
+    let name = canonical.file_name().unwrap().to_str().unwrap();
+    canonical.with_file_name(format!("{name}{suffix}"))
+}
+
 proptest! {
     // Each case signs up to four siblings (one cheap-KDF open each) and
     // runs `sync_once` twice; 16 cases keeps it at the other properties'
@@ -224,8 +253,10 @@ proptest! {
     /// genuine ones authenticate, and that does not depend on naming: the
     /// same envelopes re-filed under rotated names (so with two or more,
     /// enumeration visits them in another order) ingest to the same copy
-    /// multiset. `diverging_blocks` is not compared: the siblings differ
-    /// from canonical only in the manifest clock, so it is empty here.
+    /// multiset. Every sibling also gives the vault's first block a clock
+    /// concurrent with canonical's, and each genuine one leaves a block
+    /// conflict copy (#956): that block diverges iff some sibling is
+    /// genuine, with one copy envelope per genuine sibling, in both vaults.
     #[test]
     fn prop_ingest_order_and_naming_independent(
         specs in proptest::collection::vec(sibling_spec(), 1..=4),
@@ -233,6 +264,7 @@ proptest! {
     ) {
         let canonical_clock = vec![VectorClockEntry { device_uuid: [0xAA; 16], counter: 1 }];
         let (folder_a, _tmp_a) = fresh_vault_with_clock(canonical_clock);
+        let block = golden_vault_001_first_block_uuid(&folder_a);
         // Snapshot before any sibling exists: B differs from A only in
         // the sibling files copied into it below.
         let tmp_b = secretary_test_utils::copy_dir_to_tempdir(&folder_a);
@@ -251,22 +283,45 @@ proptest! {
                 counter: spec.counter,
             }];
             let nonce = random_bytes::<24>();
+            // Concurrent with canonical's summary (another device), so the
+            // block diverges if this sibling authenticates.
+            let block_clock = clock.clone();
+            let bump = move |m: &mut secretary_core::vault::Manifest| {
+                m.blocks
+                    .iter_mut()
+                    .find(|b| b.block_uuid == block)
+                    .expect("first block listed")
+                    .vector_clock_summary = block_clock;
+            };
             match spec.forgery {
                 None => {
                     genuine.push(vec![(clock[0].device_uuid, clock[0].counter)]);
-                    write_manifest_at(&folder_a, &names[i], clock, &nonce);
+                    write_manifest_at_with(&folder_a, &names[i], clock, &nonce, bump);
                 }
-                Some(true) => write_forged_manifest_at(
+                Some(true) => write_forged_manifest_at_with(
                     &folder_a, &names[i], clock, &nonce,
                     ManifestForgery::VaultUuid(random_bytes::<16>()),
+                    bump,
                 ),
-                Some(false) => write_forged_manifest_at(
+                Some(false) => write_forged_manifest_at_with(
                     &folder_a, &names[i], clock, &nonce,
                     ManifestForgery::AuthorFingerprint(random_bytes::<16>()),
+                    bump,
                 ),
             }
         }
         genuine.sort();
+
+        // Each genuine sibling's block conflict copy: the owner-signed
+        // canonical block bytes, which its manifest's unchanged fingerprint
+        // binds. Written after the manifests, whose writer opens the vault.
+        let canonical_block = std::fs::read(block_file_path(&folder_a, &block)).unwrap();
+        for (spec, name) in specs.iter().zip(&names) {
+            if spec.forgery.is_none() {
+                std::fs::write(block_sibling_path(&folder_a, &block, name), &canonical_block)
+                    .unwrap();
+            }
+        }
 
         // Sibling i takes the name sibling (i + shift) % n had in A. A
         // shift in 1..n moves every sibling once there are two or more.
@@ -275,15 +330,31 @@ proptest! {
         for i in 0..n {
             let j = (i + shift) % n;
             std::fs::copy(folder_a.join(&names[i]), folder_b.join(&names[j])).unwrap();
+            if specs[i].forgery.is_none() {
+                std::fs::copy(
+                    block_sibling_path(&folder_a, &block, &names[i]),
+                    block_sibling_path(folder_b, &block, &names[j]),
+                )
+                .unwrap();
+            }
         }
 
         let identity = open_identity(&folder_a);
         let bundle_a = concurrent_bundle(&folder_a, &identity);
         let bundle_b = concurrent_bundle(folder_b, &identity);
 
+        let divergence = if genuine.is_empty() {
+            vec![]
+        } else {
+            vec![(block, genuine.len())]
+        };
         prop_assert_eq!(copy_clocks(&bundle_a), genuine.clone(),
             "exactly the genuine siblings authenticate");
         prop_assert_eq!(copy_clocks(&bundle_b), genuine,
             "renaming the siblings changes which ones authenticate");
+        prop_assert_eq!(divergence_shape(&bundle_a), divergence.clone(),
+            "the block diverges iff a genuine sibling authenticates");
+        prop_assert_eq!(divergence_shape(&bundle_b), divergence,
+            "renaming the siblings changes the block divergence");
     }
 }
