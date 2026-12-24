@@ -3004,19 +3004,19 @@ degraded a control to "something fired".
 against the tracker rather than trusted: **#494** (the out-of-root
 `cli/src/daemon/vault.rs` `io::Error` mint), **#498** — its cheaper half
 landed in #500, its **structural half stays open** and must not be written
-as closed —
-**#501** (ffi-py's pytest suite never runs in CI), **#502**
-(`desktop/src-tauri` builds its own `AppError { detail: String }` outside
-every scan root), **#510** (`Path.rglob` does not recurse symlinked
-directories — invisible to EVERY rule), **#512** (a renaming import
-defeats the `Detail` newtype's E2 credit — the guarantee is per declaration,
-not per root; covers the `GatedDetail` trait twin as one root cause),
-**#517** (`E6` and the derived `SHADOWABLE_PARAM_IDENTS` set carry E4's
-alias/macro blind spots, and unlike `GatedDetail` there is no `Sealed`
-equivalent for a tuple-struct constructor — same root cause as #512), and
-**#883** (a local named after a gated TYPE but bound by a parameter,
-closure, `match` / `for` arm or inside a pattern still launders on the
-wrapper roots — the rest of #509). **#874** is closed **in code**:
+as closed — **#502** (`desktop/src-tauri` builds its own
+`AppError { detail: String }` outside every scan root), **#510**
+(`Path.rglob` does not recurse symlinked directories — invisible to EVERY
+rule), **#512** (a renaming import defeats the `Detail` newtype's E2 credit
+— the guarantee is per declaration, not per root; covers the `GatedDetail`
+trait twin as one root cause), **#517** (`E6` and the derived
+`SHADOWABLE_PARAM_IDENTS` set carry E4's alias/macro blind spots, and
+unlike `GatedDetail` there is no `Sealed` equivalent for a tuple-struct
+constructor — same root cause as #512), and **#883** (a local named after a
+gated TYPE but bound by a parameter, closure, `match` / `for` arm or inside
+a pattern still launders on the wrapper roots — the rest of #509).
+**#501** is closed **in code** by #879: `test.yml` runs ffi-py's pytest
+suite, and `ci wiring` pins that step. **#874** is closed **in code**:
 `payload_guard/discovery.py` (1012 lines after #495) moved its span
 machinery, alias/const discovery and `Detail` decoy discovery out verbatim
 to `scopes.py`, `alias_const.py` and `decoys.py`.
