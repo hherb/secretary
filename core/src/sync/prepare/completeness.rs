@@ -169,6 +169,8 @@ pub(super) fn ensure_uncovered_copies_are_readable(
 
 #[cfg(test)]
 mod tests {
+    mod capture;
+
     use super::*;
     use crate::sync::prepare::parent_block_clock_tests::{block_entry, empty_manifest, snapshot};
     use crate::vault::Manifest;
@@ -372,74 +374,6 @@ mod tests {
         ));
         let decided = [(BLOCK, TrashCollision::LiveWins)].into_iter().collect();
         assert!(ensure_trash_collisions_are_decided(&decided, &BTreeMap::new()).is_ok());
-    }
-
-    /// Every `first_unusable` field the warn events inside `f` carry.
-    fn captured_first_unusable(f: impl FnOnce()) -> Vec<String> {
-        use std::sync::{Arc, Mutex};
-        use tracing::field::{Field, Visit};
-        use tracing::span::{Attributes, Id, Record};
-
-        struct Capture(Arc<Mutex<Vec<String>>>);
-        struct Fields<'a>(&'a mut Vec<String>);
-        impl Visit for Fields<'_> {
-            fn record_debug(&mut self, field: &Field, value: &dyn std::fmt::Debug) {
-                if field.name() == "first_unusable" {
-                    self.0.push(format!("{value:?}"));
-                }
-            }
-        }
-        impl tracing::Subscriber for Capture {
-            fn enabled(&self, _: &tracing::Metadata<'_>) -> bool {
-                true
-            }
-            fn new_span(&self, _: &Attributes<'_>) -> Id {
-                Id::from_u64(1)
-            }
-            fn record(&self, _: &Id, _: &Record<'_>) {}
-            fn record_follows_from(&self, _: &Id, _: &Id) {}
-            fn event(&self, event: &tracing::Event<'_>) {
-                event.record(&mut Fields(&mut self.0.lock().unwrap()));
-            }
-            fn enter(&self, _: &Id) {}
-            fn exit(&self, _: &Id) {}
-        }
-
-        let seen = Arc::new(Mutex::new(Vec::new()));
-        tracing::subscriber::with_default(Capture(Arc::clone(&seen)), f);
-        let got = seen.lock().unwrap().clone();
-        got
-    }
-
-    /// The refusal's warn line names the refused block's own recorded file,
-    /// not another block's (#792).
-    #[test]
-    fn a_refusal_logs_the_refused_blocks_unusable_file() {
-        let file = |name: &str| UnusableFile {
-            path: PathBuf::from(name),
-            cause: crate::sync::bundle::UnusableCause::BadSignature,
-        };
-        let unusable = [([0x01; 16], file("/other")), (BLOCK, file("/mine"))]
-            .into_iter()
-            .collect();
-        let collisions = [(BLOCK, TrashCollision::TrashedVersionUnavailable)]
-            .into_iter()
-            .collect();
-        let copies = [copy_holding(b"copy", vec![vc(COPY_DEVICE, 1)])];
-        let logged = captured_first_unusable(|| {
-            assert!(ensure_trash_collisions_are_decided(&collisions, &unusable).is_err());
-            let got = ensure_uncovered_copies_are_readable(
-                &BLOCK,
-                &[vc(CANONICAL_DEVICE, 2)],
-                None,
-                &copies,
-                &[],
-                &unusable,
-            );
-            assert!(got.is_err());
-        });
-        let want = "/mine: signature does not verify".to_owned();
-        assert_eq!(logged, vec![want.clone(), want]);
     }
 
     /// The warn line names the unusable file and why, not a fixed list of
