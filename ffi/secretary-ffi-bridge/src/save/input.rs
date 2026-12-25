@@ -4,7 +4,7 @@
 //! These are the foreign-facing shapes that the bridge accepts on save.
 //! `BlockInput::into_block_plaintext` (crate-internal) converts one into a core
 //! [`BlockPlaintext`], carrying forward from the block's current copy
-//! whatever the caller cannot see (#766).
+//! whatever the caller cannot see (#766, #768).
 //!
 //! # Zeroize discipline
 //!
@@ -119,10 +119,13 @@ impl BlockInput {
     /// An update also keeps every prior TOMBSTONED record the caller did
     /// not send, unchanged and after the records it did send (#768).
     /// `read_block(.., include_deleted = false)` hides those, so a caller
-    /// that leaves one out has usually never seen it; and core's block
-    /// merge keeps a record held by one side only, so dropping the
-    /// tombstone lets a peer's older live copy bring the record back. A
-    /// prior LIVE record the caller leaves out is still removed.
+    /// that leaves one out has usually never seen it; and core's
+    /// concurrent block merge keeps a record held by one side only, so
+    /// dropping the tombstone lets a peer's older live copy bring the
+    /// record back. "Unchanged" includes its field values: a tombstone
+    /// written by `tombstone_record` keeps them so the record can be
+    /// restored, and the carry clones them. A prior LIVE record the caller
+    /// leaves out is still removed.
     pub(crate) fn into_block_plaintext(
         self,
         prior: Option<&BlockPlaintext>,
@@ -144,7 +147,8 @@ impl BlockInput {
             })
             .collect();
         // #768: a tombstone the caller did not send is carried forward, or
-        // the deletion is lost to a peer's live copy at the next merge.
+        // the deletion is lost to a peer's live copy at the next concurrent
+        // merge.
         if let Some(p) = prior {
             let unseen: Vec<Record> = p
                 .records

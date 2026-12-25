@@ -304,7 +304,12 @@ pub fn read_block(
 ///
 /// Saving over an existing block removes a live record left out of `input`,
 /// and keeps a deleted (tombstoned) one left out, so a caller that read with
-/// `include_deleted = false` does not undo a deletion (#768).
+/// `include_deleted = false` does not undo a deletion (#768). A deleted
+/// record whose `record_uuid` IS sent is restored: there is no way to send
+/// it as deleted, so do not send back a record read with
+/// `include_deleted = true` that should stay deleted. A live record left out
+/// is removed without a tombstone, so a concurrent sync with a device that
+/// still holds it brings it back (#1012).
 ///
 /// # Errors
 ///
