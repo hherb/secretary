@@ -29,7 +29,9 @@ Tracker now, 110 open issues:
 |---|---|
 | `e90d7575` | #768: a `save_block` update carries forward the tombstones it was not sent. |
 | `0239d722` | ROADMAP and README entries, and this handoff. |
-| the commit after it | The PR #1013 review round: a stronger test fixture and corrected docs. See "Review round" below. |
+| `626230da` | PR #1013 review: a stronger test fixture. See "Review round" below. |
+| `0390c5e6` | PR #1013 review: corrected bridge and wrapper doc comments. |
+| `72e7a449` and the commit after it | PR #1013 review: corrected handoff, ROADMAP and README. |
 
 **#768.** `read_block(.., include_deleted = false)` hides tombstoned
 records. A whole-block `save_block` update removed every record missing
@@ -86,7 +88,8 @@ count assert, and no mutation pins the insert test, which only guards the
 - `save::tests::an_update_carries_forward_what_the_caller_cannot_see` now
   also asserts the record count, so a restored tombstone is not duplicated.
 
-**Gates** (by exit code, all 0; re-run in full on the review commit):
+**Gates** (by exit code, all 0; re-run in full on the review commits'
+tree, before they were committed):
 
 - `cargo test --release --locked --workspace --no-fail-fast`: 2547 passed,
   0 failed, 27 ignored (2544 on `main`, 2546 before the review round).
@@ -115,7 +118,7 @@ secretary-ffi-bridge --lib save::`:
 
 **Review round (PR #1013).** Three review agents (code, tests, comments)
 found no bug in the carry-forward. What they did find, all fixed in the
-review commit:
+review commits:
 
 - The seed fixture held one tombstone with no fields, so four mutations of
   the carry passed the suite (a test-review agent ran them in a scratch
