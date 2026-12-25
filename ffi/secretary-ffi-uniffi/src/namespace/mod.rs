@@ -302,6 +302,10 @@ pub fn read_block(
 /// wrappers preserve zeroize-on-drop) and forwards to
 /// [`secretary_ffi_bridge::save_block`].
 ///
+/// Saving over an existing block removes a live record left out of `input`,
+/// and keeps a deleted (tombstoned) one left out, so a caller that read with
+/// `include_deleted = false` does not undo a deletion (#768).
+///
 /// # Errors
 ///
 /// - [`VaultError::InvalidArgument`] — wrong-length `device_uuid`,

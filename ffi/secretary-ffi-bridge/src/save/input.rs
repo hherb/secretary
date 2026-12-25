@@ -28,7 +28,7 @@ use std::collections::BTreeMap;
 
 use secretary_core::crypto::secret::{SecretBytes, SecretString};
 use secretary_core::vault::block::BlockPlaintext;
-use secretary_core::vault::record::RecordFieldValue;
+use secretary_core::vault::record::{Record, RecordFieldValue};
 
 use crate::edit::{rebuild_record, RecordContent, BLOCK_VERSION_V1, SCHEMA_VERSION_V1};
 
@@ -115,13 +115,21 @@ impl BlockInput {
     /// the edit primitives use. Without this, a v1 client saving over a
     /// block a later client wrote downgraded it and dropped its unknowns,
     /// and the save's clock tick let the next sync propagate that (#766).
+    ///
+    /// An update also keeps every prior TOMBSTONED record the caller did
+    /// not send, unchanged and after the records it did send (#768).
+    /// `read_block(.., include_deleted = false)` hides those, so a caller
+    /// that leaves one out has usually never seen it; and core's block
+    /// merge keeps a record held by one side only, so dropping the
+    /// tombstone lets a peer's older live copy bring the record back. A
+    /// prior LIVE record the caller leaves out is still removed.
     pub(crate) fn into_block_plaintext(
         self,
         prior: Option<&BlockPlaintext>,
         now_ms: u64,
         device_uuid: [u8; 16],
     ) -> BlockPlaintext {
-        let records = self
+        let mut records: Vec<Record> = self
             .records
             .into_iter()
             .map(|r| {
@@ -135,6 +143,17 @@ impl BlockInput {
                 rebuild_record(prior_record, r.record_uuid, content, device_uuid, now_ms)
             })
             .collect();
+        // #768: a tombstone the caller did not send is carried forward, or
+        // the deletion is lost to a peer's live copy at the next merge.
+        if let Some(p) = prior {
+            let unseen: Vec<Record> = p
+                .records
+                .iter()
+                .filter(|x| x.tombstone && !records.iter().any(|r| r.record_uuid == x.record_uuid))
+                .cloned()
+                .collect();
+            records.extend(unseen);
+        }
         BlockPlaintext {
             block_version: prior.map_or(BLOCK_VERSION_V1, |p| p.block_version),
             block_uuid: self.block_uuid,

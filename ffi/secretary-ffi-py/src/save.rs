@@ -182,6 +182,10 @@ impl BlockInput {
 /// - `now_ms` — wall-clock millisecond timestamp; written to `created_at_ms`
 ///   for new records and `last_mod_ms` for both new and updated records.
 ///
+/// Saving over an existing block removes a live record left out of `input`,
+/// and keeps a deleted (tombstoned) one left out, so a caller that read with
+/// `include_deleted=False` does not undo a deletion (#768).
+///
 /// # Errors
 ///
 /// - `ValueError` — `device_uuid` length ≠ 16. (Length-check on

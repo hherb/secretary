@@ -6,7 +6,8 @@
 use std::collections::BTreeMap;
 
 use secretary_core::crypto::secret::SecretString;
-use secretary_core::vault::block::BlockPlaintext;
+use secretary_core::vault::block::{BlockPlaintext, VectorClockEntry};
+use secretary_core::vault::conflict::merge_block;
 use secretary_core::vault::record::{Record, RecordField, RecordFieldValue, UnknownValue};
 
 use super::{save_block, BlockInput, FieldInput, FieldInputValue, RecordInput};
@@ -27,6 +28,10 @@ const BLOCK: [u8; 16] = [0x61; 16];
 const LIVE: [u8; 16] = [0x62; 16];
 const DEAD: [u8; 16] = [0x63; 16];
 const NEW: [u8; 16] = [0x64; 16];
+/// A second device that still holds DEAD as a live record.
+const PEER_DEVICE: [u8; 16] = [0x0A; 16];
+/// When the peer last wrote DEAD: before it was deleted here.
+const PEER_MS: u64 = 1_100;
 
 /// A single CBOR int (0x01) is a valid canonical-CBOR unknown value.
 fn unknown_map(key: &str) -> BTreeMap<String, UnknownValue> {
@@ -148,6 +153,12 @@ fn an_update_carries_forward_what_the_caller_cannot_see() {
             .expect("record present")
     };
 
+    assert_eq!(
+        after.records.len(),
+        3,
+        "a tombstone the caller sent back is rebuilt, not also carried forward"
+    );
+
     // Block level.
     assert_eq!(
         (after.block_version, after.schema_version),
@@ -250,15 +261,18 @@ fn an_update_over_an_unreadable_block_is_refused() {
     );
 }
 
-/// A record the caller leaves out of an update is removed (the documented
-/// whole-block semantics), while the records it does send keep their state.
+/// A LIVE record the caller leaves out of an update is removed (the
+/// documented whole-block semantics). A TOMBSTONED one is carried forward
+/// untouched (#768): `read_block(.., include_deleted = false)` never showed
+/// it, so leaving it out cannot mean "erase this deletion".
 #[test]
-fn an_update_removes_a_record_left_out_of_the_input() {
+fn an_update_removes_an_omitted_live_record_and_keeps_an_omitted_tombstone() {
     let (_tmp, opened) = open_writable_golden_001();
+    let seed = seed_plaintext();
     crate::edit::save_plaintext(
         &opened.identity,
         &opened.manifest,
-        seed_plaintext(),
+        seed.clone(),
         ORIG_DEVICE,
         SEED_MS,
     )
@@ -267,7 +281,7 @@ fn an_update_removes_a_record_left_out_of_the_input() {
     let input = BlockInput {
         block_uuid: BLOCK,
         block_name: "Later".to_string(),
-        records: vec![record_input(LIVE, vec![text_input("keep", "same")])],
+        records: vec![record_input(NEW, vec![text_input("fresh", "x")])],
     };
     save_block(
         &opened.identity,
@@ -281,8 +295,95 @@ fn an_update_removes_a_record_left_out_of_the_input() {
     let after =
         decrypt_block_plaintext(&opened.identity, &opened.manifest, &BLOCK).expect("decrypt");
     let uuids: Vec<[u8; 16]> = after.records.iter().map(|r| r.record_uuid).collect();
-    assert_eq!(uuids, [LIVE], "the omitted record is removed");
-    assert_eq!(after.records[0].created_at_ms, SEED_MS);
+    assert_eq!(
+        uuids,
+        [NEW, DEAD],
+        "the omitted live record is removed, the omitted tombstone is kept"
+    );
+    let seed_dead = seed.records.iter().find(|r| r.record_uuid == DEAD);
+    assert_eq!(
+        after.records.get(1),
+        seed_dead,
+        "a carried tombstone is the prior copy unchanged: death clock, unknown and all"
+    );
+}
+
+/// What #768 lost: a peer still holding the deleted record as a live copy
+/// brought it back on the next concurrent sync, because core's block merge
+/// keeps a record that exists on one side only. With the tombstone carried
+/// forward, the merge sees both copies and the deletion wins.
+#[test]
+fn a_carried_tombstone_keeps_the_record_deleted_against_a_peers_live_copy() {
+    let seed = seed_plaintext();
+    let saved = BlockInput {
+        block_uuid: BLOCK,
+        block_name: "Later".to_string(),
+        records: vec![record_input(LIVE, vec![text_input("keep", "same")])],
+    }
+    .into_block_plaintext(Some(&seed), SAVE_MS, SAVE_DEVICE);
+
+    // The peer's copy predates the deletion: DEAD is still live there.
+    let mut peer = seed;
+    let peer_dead = peer
+        .records
+        .iter_mut()
+        .find(|r| r.record_uuid == DEAD)
+        .expect("seed holds DEAD");
+    peer_dead.tombstone = false;
+    peer_dead.tombstoned_at_ms = 0;
+    peer_dead.last_mod_ms = PEER_MS;
+    peer_dead.fields.insert(
+        "secret".to_string(),
+        RecordField {
+            value: RecordFieldValue::Text(SecretString::from("old")),
+            last_mod: PEER_MS,
+            device_uuid: PEER_DEVICE,
+            unknown: BTreeMap::new(),
+        },
+    );
+
+    let clock = |device_uuid| {
+        [VectorClockEntry {
+            device_uuid,
+            counter: 1,
+        }]
+    };
+    // Both merge orders: the deletion must win whichever side is local.
+    for (local, local_device, remote, remote_device) in [
+        (&saved, SAVE_DEVICE, &peer, PEER_DEVICE),
+        (&peer, PEER_DEVICE, &saved, SAVE_DEVICE),
+    ] {
+        let merged = merge_block(
+            local,
+            &clock(local_device),
+            remote,
+            &clock(remote_device),
+            SAVE_DEVICE,
+        )
+        .expect("concurrent merge")
+        .merged;
+        let dead = merged
+            .records
+            .iter()
+            .find(|r| r.record_uuid == DEAD)
+            .expect("DEAD is still in the merged block");
+        assert!(dead.tombstone, "the deletion survives the merge");
+        assert_eq!(dead.tombstoned_at_ms, TOMBSTONED_MS);
+        assert!(dead.fields.is_empty(), "the peer's stale field is dropped");
+    }
+}
+
+/// A new block has no prior copy, so there is nothing to carry forward.
+#[test]
+fn an_insert_writes_only_the_records_it_is_sent() {
+    let plaintext = BlockInput {
+        block_uuid: BLOCK,
+        block_name: "New".to_string(),
+        records: vec![record_input(NEW, vec![])],
+    }
+    .into_block_plaintext(None, SAVE_MS, SAVE_DEVICE);
+    let uuids: Vec<[u8; 16]> = plaintext.records.iter().map(|r| r.record_uuid).collect();
+    assert_eq!(uuids, [NEW]);
 }
 
 /// A block the manifest lists but whose file is gone is not an insert: the
