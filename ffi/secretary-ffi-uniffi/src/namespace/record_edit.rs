@@ -8,8 +8,9 @@
 //! maps `FfiVaultError` via the existing `From` impl on [`VaultError`].
 //!
 //! The bridge primitives own all CRDT semantics (preserve per-field clocks
-//! on unchanged fields, freeze `tombstoned_at_ms`, carry forward `unknown`
-//! maps); this layer adds none of its own.
+//! on unchanged fields, freeze `tombstoned_at_ms`, re-clock the fields a
+//! resurrect brings back, carry forward `unknown` maps); this layer adds
+//! none of its own.
 
 use super::uuid_from_vec;
 use crate::errors::VaultError;
@@ -150,8 +151,10 @@ pub fn tombstone_record(
     .map_err(VaultError::from)
 }
 
-/// Resurrect one tombstoned record (clear tombstone, bump `last_mod_ms`
-/// to `now_ms`, preserve `tombstoned_at_ms`). (record-edit slice)
+/// Resurrect one tombstoned record (clear tombstone, preserve
+/// `tombstoned_at_ms`, bump `last_mod_ms` and re-clock the fields that
+/// death clock covers to `now_ms`, or to one past the death clock when
+/// `now_ms` is not already after it, #769). (record-edit slice)
 ///
 /// # Errors
 ///

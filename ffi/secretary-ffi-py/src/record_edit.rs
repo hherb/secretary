@@ -151,13 +151,14 @@ pub(crate) fn tombstone_record(
 }
 
 /// Resurrect one tombstoned record (clear tombstone, bump last_mod_ms,
-/// preserve `tombstoned_at_ms`). Raises `VaultRecordNotFound` if no
-/// TOMBSTONED record with this UUID; `VaultBlockNotFound` for an unknown
-/// block; `VaultCorruptVault` on a wiped handle; `VaultFolderInvalid` on
-/// an IO failure during the atomic write; `VaultSaveCryptoFailure` on a
-/// crypto/encoding failure. Assumes `now_ms` is monotonic (≥ the
-/// preserved `tombstoned_at_ms`); a stale clock would momentarily produce
-/// `tombstoned_at_ms > last_mod_ms`, which core defensively clamps on merge.
+/// preserve `tombstoned_at_ms`, re-clock the fields that death clock
+/// covers so the next merge keeps them, #769). Raises `VaultRecordNotFound`
+/// if no TOMBSTONED record with this UUID; `VaultBlockNotFound` for an
+/// unknown block; `VaultCorruptVault` on a wiped handle; `VaultFolderInvalid`
+/// on an IO failure during the atomic write; `VaultSaveCryptoFailure` on a
+/// crypto/encoding failure. The restore is clocked at `now_ms`, or one past
+/// the preserved `tombstoned_at_ms` when `now_ms` is not already after it
+/// (the deleting device's clock can run ahead of this one).
 #[pyfunction]
 #[allow(clippy::needless_pass_by_value)]
 pub(crate) fn resurrect_record(
