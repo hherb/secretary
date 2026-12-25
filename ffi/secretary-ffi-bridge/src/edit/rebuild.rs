@@ -10,6 +10,16 @@ use secretary_core::vault::record::{Record, RecordField};
 
 use super::RecordContent;
 
+/// Whether core's merge keeps a field last written at `last_mod` in a live
+/// record whose death clock is `death_clock`: the staleness filter of
+/// crypto-design §11.3 (`conflict/record/rules.rs`). A death clock of 0 means
+/// the record was never tombstoned. Shared so the two bridge paths that must
+/// not write a dead field ([`rebuild_record`] and `resurrect_record`) cannot
+/// drift onto two readings of the rule.
+pub(super) fn alive_under(last_mod: u64, death_clock: u64) -> bool {
+    death_clock == 0 || last_mod > death_clock
+}
+
 /// Build the record `record_uuid` from `content`, carrying forward from
 /// `prior` (the record's current copy, if it has one) everything the caller
 /// cannot see or did not change.
@@ -48,7 +58,7 @@ pub(crate) fn rebuild_record(
         // dead (`conflict/record/rules.rs`'s staleness filter), so it is
         // never kept.
         let (last_mod, field_device_uuid, unknown) = match prior_field {
-            Some(p) if p.value == value && (death == 0 || p.last_mod > death) => {
+            Some(p) if p.value == value && alive_under(p.last_mod, death) => {
                 (p.last_mod, p.device_uuid, p.unknown.clone())
             }
             Some(p) => (now_ms, device_uuid, p.unknown.clone()),

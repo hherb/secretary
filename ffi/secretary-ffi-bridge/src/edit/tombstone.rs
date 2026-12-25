@@ -12,14 +12,19 @@
 //! merge layer's associativity hinge; these primitives maintain it:
 //! `tombstone_record` sets all three of `tombstone` / `tombstoned_at_ms` /
 //! `last_mod_ms` to `now_ms`; `resurrect_record` is a live edit at a newer
-//! clock that clears `tombstone`, bumps `last_mod_ms`, and PRESERVES the
-//! original `tombstoned_at_ms`.
+//! clock that clears `tombstone`, bumps `last_mod_ms`, PRESERVES the
+//! original `tombstoned_at_ms`, and re-clocks the fields that death clock
+//! covers, which the merge would otherwise drop (#769).
 
 use crate::error::detail;
 use crate::error::FfiVaultError;
 use crate::identity::UnlockedIdentity;
+use secretary_core::vault::record::Record;
+
 use crate::record::orchestration::decrypt_block_plaintext;
 use crate::vault::OpenVaultManifest;
+
+use super::rebuild::alive_under;
 
 /// Soft-delete one live record: set its tombstone flag and death clock.
 ///
@@ -64,11 +69,16 @@ pub fn tombstone_record(
 /// (`tombstone == true`). Sets `tombstone = false`, bumps
 /// `last_mod_ms = now_ms`, and PRESERVES the original `tombstoned_at_ms`
 /// (so a concurrent peer's later delete still wins under core's merge).
-/// Fields and all `unknown` maps survive untouched.
+/// Field values and all `unknown` maps survive untouched. Every field last
+/// written at or before the death clock is re-clocked to `now_ms` and
+/// attributed to `device_uuid` (`reclock_dead_fields`): the undelete
+/// is this device's write of those fields, and without it the next merge
+/// would empty the record (#769).
 ///
-/// Assumes `now_ms` is monotonic (≥ the preserved `tombstoned_at_ms`), as
+/// Assumes `now_ms` is monotonic (> the preserved `tombstoned_at_ms`), as
 /// elsewhere in the bridge; a stale clock would momentarily produce
-/// `tombstoned_at_ms > last_mod_ms` (core defensively clamps on merge).
+/// `tombstoned_at_ms > last_mod_ms` (core defensively clamps on merge) and
+/// leave the re-clocked fields dead to the merge.
 ///
 /// # Errors
 ///
@@ -95,8 +105,28 @@ pub fn resurrect_record(
     record.tombstone = false;
     record.last_mod_ms = now_ms;
     // tombstoned_at_ms intentionally PRESERVED.
+    reclock_dead_fields(record, device_uuid, now_ms);
 
     super::save_plaintext(identity, manifest, plaintext, device_uuid, now_ms)
+}
+
+/// Re-clock every field core's merge would treat as dead under `record`'s
+/// death clock (crypto-design §11.3's staleness filter) to `now_ms`, written
+/// by `device_uuid`. A tombstone keeps the record's fields so it stays
+/// resurrectable, but leaves their clocks at or before the death clock;
+/// clearing the flag alone gives a record that reads back whole locally and
+/// loses every such field on its first merge, even with itself. A field
+/// already alive (re-clocked by an earlier undelete that a peer's later
+/// delete did not cover) keeps its clock, so this write cannot clobber a
+/// concurrent edit of it. Values and field-level `unknown` are untouched.
+fn reclock_dead_fields(record: &mut Record, device_uuid: [u8; 16], now_ms: u64) {
+    let death_clock = record.tombstoned_at_ms;
+    for field in record.fields.values_mut() {
+        if !alive_under(field.last_mod, death_clock) {
+            field.last_mod = now_ms;
+            field.device_uuid = device_uuid;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -107,12 +137,77 @@ mod tests {
 
     use secretary_core::crypto::secret::SecretString;
     use secretary_core::vault::block::BlockPlaintext;
-    use secretary_core::vault::record::{Record, RecordField, RecordFieldValue, UnknownValue};
+    use secretary_core::vault::conflict::merge_record;
+    use secretary_core::vault::record::{RecordField, RecordFieldValue, UnknownValue};
 
     use super::super::{BLOCK_VERSION_V1, SCHEMA_VERSION_V1};
     use crate::test_support::open_writable_golden_001;
 
     const DEVICE_UUID: [u8; 16] = [0x07; 16];
+    /// A second device, so a re-clocked field's attribution is observable.
+    const RESURRECTING_DEVICE_UUID: [u8; 16] = [0x09; 16];
+
+    /// #769: only the fields the merge would drop are re-clocked. One written
+    /// before the death clock and one written AT it (the filter is `<=`) move
+    /// to the resurrecting write; one already alive keeps its clock and
+    /// author, so the undelete cannot win a field-level race it has no part
+    /// in. The merge then keeps all three.
+    #[test]
+    fn reclock_dead_fields_moves_exactly_the_fields_a_merge_would_drop() {
+        const DEATH_MS: u64 = 2_000;
+        const ALIVE_MS: u64 = 2_500;
+        const NOW_MS: u64 = 3_000;
+        let field = |last_mod: u64| RecordField {
+            value: RecordFieldValue::Text(SecretString::from("v")),
+            last_mod,
+            device_uuid: DEVICE_UUID,
+            unknown: BTreeMap::from([(
+                "x_fld".to_string(),
+                UnknownValue::from_canonical_cbor(&[0x01]).expect("canonical cbor unknown"),
+            )]),
+        };
+        let mut record = Record {
+            record_uuid: [0x54; 16],
+            record_type: "login".to_string(),
+            fields: BTreeMap::from([
+                ("stale".to_string(), field(1_000)),
+                ("edge".to_string(), field(DEATH_MS)),
+                ("alive".to_string(), field(ALIVE_MS)),
+            ]),
+            tags: vec![],
+            created_at_ms: 1_000,
+            last_mod_ms: NOW_MS,
+            tombstone: false,
+            tombstoned_at_ms: DEATH_MS,
+            unknown: BTreeMap::new(),
+        };
+
+        reclock_dead_fields(&mut record, RESURRECTING_DEVICE_UUID, NOW_MS);
+
+        for name in ["stale", "edge"] {
+            let f = &record.fields[name];
+            assert_eq!(
+                (f.last_mod, f.device_uuid),
+                (NOW_MS, RESURRECTING_DEVICE_UUID),
+                "{name}"
+            );
+        }
+        let alive = &record.fields["alive"];
+        assert_eq!((alive.last_mod, alive.device_uuid), (ALIVE_MS, DEVICE_UUID));
+        assert!(record
+            .fields
+            .values()
+            .all(|f| f.unknown.contains_key("x_fld")));
+        assert_eq!(
+            merge_record(&record, &record)
+                .merged
+                .fields
+                .keys()
+                .collect::<Vec<_>>(),
+            ["alive", "edge", "stale"],
+            "a merge must keep every field of the resurrected record"
+        );
+    }
 
     /// The correctness keystone for the D.1.5 soft-delete slice: a
     /// tombstone followed by a resurrect must preserve forward-compat
@@ -236,7 +331,7 @@ mod tests {
             &opened.manifest,
             block_uuid,
             record_uuid,
-            DEVICE_UUID,
+            RESURRECTING_DEVICE_UUID,
             3_000,
         )
         .expect("resurrect_record");
@@ -277,5 +372,16 @@ mod tests {
             RecordFieldValue::Text(s) => assert_eq!(*s, SecretString::from("alice")),
             other => panic!("expected Text, got {other:?}"),
         }
+        // #769: the field was last written before the death clock, so core's
+        // merge would drop it unless the resurrect re-clocks it.
+        assert_eq!(
+            (user.last_mod, user.device_uuid),
+            (3_000, RESURRECTING_DEVICE_UUID),
+            "a field dead under the death clock is re-clocked by the resurrect"
+        );
+        assert!(
+            merge_record(rec, rec).merged.fields.contains_key("user"),
+            "a resurrected record must keep its fields through a merge"
+        );
     }
 }
