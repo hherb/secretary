@@ -11,7 +11,7 @@ had not run since it went dry on 2026-12-24, and `main` was clean.
 
 Its item 1 is done: #768 carries a "closed in code" comment.
 
-Tracker now, 110 open issues (111 with #1014, filed this session):
+Tracker now, 110 open issues (114 with #1014 and #1016-#1018, filed since):
 
 | Label | Count |
 |---|---|
@@ -19,7 +19,7 @@ Tracker now, 110 open issues (111 with #1014, filed this session):
 | `loop:blocked` | 11 |
 | `loop:needs-human` | 88 |
 | `loop:epic` | 6 |
-| no `loop:*` label | 5 (#1007-#1011), plus #1014 |
+| no `loop:*` label | 5 (#1007-#1011), plus #1014 (#1016-#1018 are labelled) |
 
 ## (1) What shipped
 
@@ -52,8 +52,9 @@ What changed:
   is not rendered.
 - Both checks run before the bridge is called, so nothing is written.
 - The bridge's own `save_block` does not check. It has no
-  `InvalidArgument`, and its only direct caller is `write_settings` (one
-  record). Its doc and `BlockInput.records` state the rule.
+  `InvalidArgument`, and its only caller besides the two wrappers is
+  `write_settings` (one record). Its doc and `BlockInput.records` state the
+  rule.
 - Docs: the UDL (`save_block` and `RecordInput`), and the `# Errors`
   section of each wrapper.
 - No spec, wire or FFI-signature change. `docs/vault-format.md` still has
@@ -97,7 +98,7 @@ against a stub returning `None`):
 
 | Mutation | Gate | Reds |
 |---|---|---|
-| the helper reports the constant ordinal 1 | `cargo test -p secretary-ffi-bridge --lib save::uniqueness` | `a_repeat_is_reported_at_the_later_position` |
+| the helper reports the constant ordinal 1 | `cargo test -p secretary-ffi-bridge --lib save::uniqueness` | `a_repeat_is_reported_at_the_later_position` (the row named one; `the_first_of_several_repeats_is_reported` also reds, and so does the proptest whenever it plants elsewhere) |
 | the uniffi wrapper does not check | `cargo test -p secretary-ffi-uniffi --lib save_block_repeated_record_uuid` | `save_block_repeated_record_uuid_returns_invalid_argument` |
 | the pyo3 wrapper does not check | `uv run ... pytest -k repeated_record_uuid` | `test_save_block_repeated_record_uuid_raises_value_error` |
 
@@ -105,11 +106,33 @@ The third gate installs a mutated build into ffi-py's venv. I rebuilt it
 from the restored tree afterwards (`--reinstall-package`, 10 `save_block`
 tests green).
 
-**Review.** I re-read the diff myself. No review agents ran on this PR.
+**Review.** Four review agents (code, tests, comments, error handling) ran
+on PR #1015 and found no defect in the new code. Fixed from their findings:
+
+- The uniffi test now also asserts that `manifest.cbor.enc` is unchanged.
+  Before, a check moved to after the bridge call would have passed it.
+- The uniffi `RecordInput` and `BlockInput` docs and the pyo3 `BlockInput`
+  doc state the rule the UDL already stated for `RecordInput`. The binding
+  `save_block` docs now say that a repeat can come from the vault: a block
+  that already holds one reads back with both copies, and saving both is
+  refused.
+- README, ROADMAP and this file no longer read as if #770 made a repeat
+  impossible through the bindings. It did not; see #1016 in (3).
+
+Filed from the review: #1016 (`append_record` and `move_record` accept a
+uuid the block already holds), #1017 (Android's error banner says "Couldn't
+read the vault" for a refused write), #1018 (stale payload-guard census
+figures in `CLAUDE.md` and the guard). #833 has a comment: the same symptom
+is reachable inside one block.
+
+The gates above were re-run after these fixes, all exit 0: 2554 Rust tests,
+142 pytest, 38/38 on both conformance runners, plus `check-ci-wiring.py`.
+A mutation that writes first and refuses afterwards (uniffi wrapper) is
+`RED_AS_EXPECTED` on the strengthened test.
 
 **Filed:** #1014 (`ffi/secretary-ffi-py/tests/test_smoke.py` is
 1236 lines). `ffi/secretary-ffi-uniffi/src/namespace/mod.rs`
-is now 1152 lines; #737 already tracks it.
+is now 1162 lines; #737 already tracks it.
 
 ## (2) What is next
 
@@ -119,7 +142,8 @@ is now 1152 lines; #737 already tracks it.
    Recommendation: refuse. This needs a new `FfiVaultError` variant, which
    is a workspace-wide exhaustive-match change (uniffi, pyo3, the Swift and
    Kotlin `ConformanceErrors` harnesses); run both conformance scripts and
-   build `:kit` and `:app`. Acceptance: a bridge test saves over a uuid
+   build `:kit` and `:app`. **#1016** needs a new variant too, so the two
+   could share a PR. Acceptance: a bridge test saves over a uuid
    that is only in `manifest.trash` and gets the new error, with the block
    file and manifest unchanged; one test per binding sees the projected
    error.
@@ -155,8 +179,10 @@ is now 1152 lines; #737 already tracks it.
 
 - **The #770 decision (wrapper rejection, no spec edit) was mine.** See (1).
 - **The rule is a binding-level rule, not a format rule.** A block with a
-  repeated `record_uuid` still decodes, and a client that does not go
-  through these wrappers can still write one. Stating it in vault-format
+  repeated `record_uuid` still decodes, and a client can still write one:
+  through `append_record` or `move_record` in these same bindings (#1016,
+  not reachable from the shipped apps, which mint a fresh uuid), or by not
+  using the bindings at all. Stating it in vault-format
   §6 would bind other writers, and making core's decoder reject it would
   narrow a v1-frozen reader. Neither is done.
 - **The bridge's `save_block` trusts its caller on this.** A new direct

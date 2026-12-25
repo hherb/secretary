@@ -145,7 +145,8 @@ pub struct BlockInput {
     /// User-visible block name (plaintext within the encrypted manifest).
     #[pyo3(get, set)]
     pub block_name: String,
-    /// Records to save in this block.
+    /// Records to save in this block, no two with the same `record_uuid`
+    /// (checked by `save_block`, not by this constructor).
     pub records: Vec<RecordInput>,
 }
 
@@ -199,7 +200,9 @@ impl BlockInput {
 ///   `block_uuid` / `record_uuid` already ran inside the input
 ///   constructors, so the only remaining wrong-length case is here.) Also
 ///   two records in `input` with the same `record_uuid` (#770). Nothing is
-///   written.
+///   written. The repeat may come from the vault, not the caller: a block
+///   that already holds one reads back with both copies, and one of them
+///   must be left out to save it.
 /// - `VaultCorruptVault` — either handle has been wiped, or (on an update)
 ///   the existing block cannot be read and verified.
 /// - `VaultFolderInvalid` — IO failure reading the existing block or during

@@ -50,7 +50,8 @@ pub struct FieldInput {
 
 /// One record being saved. (B.4c)
 ///
-/// `record_uuid` must be exactly 16 bytes; wrong-length input surfaces as
+/// `record_uuid` must be exactly 16 bytes and must not repeat within one
+/// [`BlockInput`] (#770); either fault surfaces as
 /// [`crate::VaultError::InvalidArgument`] from
 /// [`crate::namespace::save_block`]. Duplicate field names inside `fields`
 /// collapse to last-write-wins (the bridge builds each record by name into
@@ -76,7 +77,7 @@ pub struct BlockInput {
     pub block_uuid: Vec<u8>,
     /// User-visible block name (plaintext within the encrypted manifest).
     pub block_name: String,
-    /// Records to save in this block.
+    /// Records to save in this block, no two with the same `record_uuid`.
     pub records: Vec<RecordInput>,
 }
 

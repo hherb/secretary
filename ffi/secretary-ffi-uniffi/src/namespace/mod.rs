@@ -315,7 +315,10 @@ pub fn read_block(
 ///
 /// - [`VaultError::InvalidArgument`] — wrong-length `device_uuid`,
 ///   `input.block_uuid`, or any `RecordInput.record_uuid`; or two records in
-///   `input` with the same `record_uuid` (#770). Nothing is written.
+///   `input` with the same `record_uuid` (#770). Nothing is written. The
+///   repeat may come from the vault, not the caller: a block that already
+///   holds one reads back with both copies, and one of them must be left out
+///   to save it.
 /// - [`VaultError::CorruptVault`] — either handle has been wiped, or (on an
 ///   update) the existing block cannot be read and verified.
 /// - [`VaultError::FolderInvalid`] — IO failure reading the existing block
@@ -1037,12 +1040,19 @@ mod tests {
             block_name: "repeat".to_string(),
             records: vec![record(1), record(2), record(1)],
         };
+        let manifest_path = tmp.path().join("manifest.cbor.enc");
+        let before = std::fs::read(&manifest_path).unwrap();
         match save_block(out.identity, out.manifest, input, vec![0x07; 16], 1_000) {
             Err(VaultError::InvalidArgument { detail }) => {
                 assert_eq!(detail, "input.records[2] repeats an earlier record_uuid");
             }
             other => panic!("expected InvalidArgument for a repeated record_uuid, got {other:?}"),
         }
+        assert_eq!(
+            std::fs::read(&manifest_path).unwrap(),
+            before,
+            "a refused save must not write the manifest"
+        );
     }
 
     #[test]
