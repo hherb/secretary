@@ -180,7 +180,18 @@ impl BlockInput {
 /// - `device_uuid` — 16-byte device identifier used for per-record /
 ///   per-field provenance metadata.
 /// - `now_ms` — wall-clock millisecond timestamp; written to `created_at_ms`
-///   for new records and `last_mod_ms` for both new and updated records.
+///   for new records and `last_mod_ms` for both new and updated records. A
+///   restored record is stamped one past its deletion time instead, when
+///   `now_ms` is not already later (#769).
+///
+/// Saving over an existing block removes a live record left out of `input`,
+/// and keeps a deleted (tombstoned) one left out, so a caller that read with
+/// `include_deleted=False` does not undo a deletion (#768). A deleted record
+/// whose `record_uuid` IS sent is restored: there is no way to send it as
+/// deleted, so do not send back a record read with `include_deleted=True`
+/// that should stay deleted. A live record left out is removed without a
+/// tombstone, so a concurrent sync with a device that still holds it brings
+/// it back (#1012).
 ///
 /// # Errors
 ///

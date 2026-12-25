@@ -34,9 +34,13 @@ use crate::vault::OpenVaultManifest;
 /// the block's `block_version`, `schema_version` and `unknown`, and, per
 /// record matched by `record_uuid`, everything the edit primitives keep (its
 /// `created_at_ms`, death clock, `unknown` maps, and the clock of every
-/// live field whose value did not change). A record left out of `input` is
-/// removed, as before, INCLUDING a tombstoned one a caller never saw because
-/// it read with `include_deleted = false` (#766).
+/// live field whose value did not change). A live record left out of `input`
+/// is removed, with no tombstone written (#1012). A tombstoned one left out
+/// is kept as it is, field values included (#768): a caller that read with
+/// `include_deleted = false` never saw it, and dropping it would let a
+/// peer's older live copy bring the deleted record back at the next
+/// concurrent merge. Sending a tombstoned record's `record_uuid` restores
+/// it; `RecordInput` cannot say "still deleted".
 ///
 /// On `Ok(())`: the block file is written to
 /// `<vault>/blocks/<uuid>.cbor.enc` and the manifest is re-signed and
@@ -90,11 +94,14 @@ pub fn save_block(
             })?;
 
     // Step 3: build BlockPlaintext from BlockInput. An update carries
-    // forward the existing block's versions and `unknown` maps and each
-    // record's hidden state (#766), so decrypt the current copy first; a
-    // block not yet in the manifest is an insert. The conversion moves the
+    // forward the existing block's versions and `unknown` maps, each
+    // record's hidden state (#766) and the tombstoned records it was not
+    // sent (#768), so decrypt the current copy first; a block not yet in
+    // the manifest is an insert. The conversion moves the caller's
     // SecretString / SecretBytes wrappers into core::RecordFieldValue (no
     // plaintext reallocation; zeroize-on-drop preserved through the move).
+    // A carried tombstone's field values are cloned from the prior copy,
+    // into the same zeroize-on-drop wrappers.
     let prior = match decrypt_block_plaintext(identity, manifest, &input.block_uuid) {
         Ok(p) => Some(p),
         Err(FfiVaultError::BlockNotFound { .. }) => None,

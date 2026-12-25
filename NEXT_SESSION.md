@@ -1,1 +1,1 @@
-docs/handoffs/2026-12-25-resurrect-reclock-shipped.md
+docs/handoffs/2026-12-25-save-block-keeps-tombstones-shipped.md
