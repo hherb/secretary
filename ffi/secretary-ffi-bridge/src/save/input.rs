@@ -100,7 +100,10 @@ pub struct BlockInput {
     pub block_uuid: [u8; 16],
     /// User-visible block label (plaintext within the encrypted manifest).
     pub block_name: String,
-    /// Records to save in this block.
+    /// Records to save in this block. No two may share a `record_uuid`
+    /// (#770): both would be written, and the next merge would keep one.
+    /// Not checked here. The binding wrappers refuse a repeat through
+    /// [`first_repeated_record_uuid`](super::first_repeated_record_uuid).
     pub records: Vec<RecordInput>,
 }
 

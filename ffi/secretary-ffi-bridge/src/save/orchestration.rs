@@ -42,6 +42,11 @@ use crate::vault::OpenVaultManifest;
 /// concurrent merge. Sending a tombstoned record's `record_uuid` restores
 /// it; `RecordInput` cannot say "still deleted".
 ///
+/// `input.records` must not hold two records with one `record_uuid` (#770).
+/// This function does not check it (the bridge has no `InvalidArgument`);
+/// the uniffi and pyo3 wrappers refuse such an input before calling it,
+/// through [`first_repeated_record_uuid`](super::first_repeated_record_uuid).
+///
 /// On `Ok(())`: the block file is written to
 /// `<vault>/blocks/<uuid>.cbor.enc` and the manifest is re-signed and
 /// atomically replaced. The bridge-held [`OpenVaultManifest`] is updated
