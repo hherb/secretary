@@ -28,7 +28,8 @@ Tracker now, 110 open issues:
 | SHA | What |
 |---|---|
 | `e90d7575` | #768: a `save_block` update carries forward the tombstones it was not sent. |
-| next commit | ROADMAP and README entries, and this handoff. |
+| `0239d722` | ROADMAP and README entries, and this handoff. |
+| the commit after it | The PR #1013 review round: a stronger test fixture and corrected docs. See "Review round" below. |
 
 **#768.** `read_block(.., include_deleted = false)` hides tombstoned
 records. A whole-block `save_block` update removed every record missing
@@ -52,7 +53,14 @@ What changed:
   records the caller sent.
 - A live record left out is still removed. Sending a tombstoned record's
   `record_uuid` still restores it, once (it is rebuilt, not also carried).
-- There is no longer any way to drop a tombstone through `save_block`.
+- A single `save_block` call can no longer remove a tombstoned record. Two
+  still can: one that sends its `record_uuid` (which restores it), then one
+  that leaves the now-live record out (#1012).
+- A carried tombstone keeps its field values. `tombstone_record` does not
+  clear them (the record stays restorable), so before this change a
+  whole-block save that left a tombstone out also dropped the deleted
+  record's secrets from the block, and now it keeps them, as every edit
+  path already did.
 - Docs: the bridge `save_block` doc, and one paragraph each in the uniffi
   wrapper, the UDL and the pyo3 wrapper.
 - No spec, wire or FFI-signature change.
@@ -61,8 +69,11 @@ Reach: no app calls whole-block `save_block` on a user block. The only
 production caller is `write_settings` (one live record). So this closes the
 hole for a foreign or future caller of the uniffi / pyo3 function.
 
-Tests (TDD: both new tests failed first; the merge test failed with the
-peer's live copy winning):
+Tests (TDD: the rewritten removal test and the merge test failed first, the
+merge test with the peer's live copy winning. The insert test and the
+record-count assert pass on the old code; the third mutation below pins the
+count assert, and no mutation pins the insert test, which only guards the
+`None` path):
 
 - `save::tests::an_update_removes_an_omitted_live_record_and_keeps_an_omitted_tombstone`:
   through the real save on disk. Replaces
@@ -75,10 +86,10 @@ peer's live copy winning):
 - `save::tests::an_update_carries_forward_what_the_caller_cannot_see` now
   also asserts the record count, so a restored tombstone is not duplicated.
 
-**Gates** (by exit code, all 0):
+**Gates** (by exit code, all 0; re-run in full on the review commit):
 
-- `cargo test --release --locked --workspace --no-fail-fast`: 2546 passed,
-  0 failed, 27 ignored (2544 before).
+- `cargo test --release --locked --workspace --no-fail-fast`: 2547 passed,
+  0 failed, 27 ignored (2544 on `main`, 2546 before the review round).
 - `cargo build --release --locked --workspace`;
   `cargo clippy --release --locked --workspace --tests -- -D warnings`;
   `cargo fmt --all --check`; both workspace rustdoc gates.
@@ -88,8 +99,8 @@ peer's live copy winning):
 - The Swift and Kotlin conformance runners (38/38 each), because the UDL
   doc comment for `save_block` changed.
 - Not run: `conformance.py`, the differential replay, the ffi-py pytest
-  suite (its change is one doc comment), `:kit` / `:app` Gradle builds (no
-  signature change), and no on-device pass.
+  suite (its change is doc comments only), `:kit` / `:app` Gradle builds
+  (no signature change), and no on-device pass.
 
 **Mutations** (`scripts/mutate.py`, spec in the session scratchpad;
 `--self-test` 22/22 first; exit 0, tree restored). All three
@@ -101,6 +112,42 @@ secretary-ffi-bridge --lib save::`:
 | the carry-forward is dropped (`drop(unseen)`) | `an_update_removes_an_omitted_live_record_...`, `a_carried_tombstone_keeps_the_record_deleted_...` |
 | live records are carried too (no `x.tombstone &&`) | `an_update_removes_an_omitted_live_record_...` |
 | a tombstone the caller sent is carried as well | `an_update_carries_forward_what_the_caller_cannot_see` |
+
+**Review round (PR #1013).** Three review agents (code, tests, comments)
+found no bug in the carry-forward. What they did find, all fixed in the
+review commit:
+
+- The seed fixture held one tombstone with no fields, so four mutations of
+  the carry passed the suite (a test-review agent ran them in a scratch
+  worktree). The seed's tombstone now holds a field value, the shape
+  `tombstone_record` writes. The omit test adds a second tombstone and a
+  restored record (live, with a leftover death clock), and
+  `save::tests::an_update_that_sends_no_records_still_carries_the_tombstones`
+  is new.
+- Re-run through `scripts/mutate.py` (`--self-test` 22/22 first; exit 0,
+  tree restored), same gate as above, all `RED_AS_EXPECTED` and live by
+  artifact:
+
+  | Mutation | Reds |
+  |---|---|
+  | only the first omitted tombstone is carried | `an_update_removes_an_omitted_live_record_...` |
+  | carried tombstones in reverse of the prior order | `an_update_removes_an_omitted_live_record_...` |
+  | a restored (live) record with a death clock is carried too | `an_update_removes_an_omitted_live_record_...` |
+  | a carried tombstone loses its field values | `an_update_removes_an_omitted_live_record_...` |
+  | nothing is carried when the caller sends no records | `an_update_that_sends_no_records_...` |
+
+- This handoff, the ROADMAP row and the PR body said a tombstone has no
+  fields and that `save_block` can no longer drop one. Both were wrong;
+  see (3).
+- The three wrapper docs now say that a deleted record whose `record_uuid`
+  is sent back is restored (`RecordInput` has no "deleted" flag), and that
+  an omitted live record is removed with no tombstone (#1012). The pyo3
+  `now_ms` doc now covers the #769 restore clock.
+- "At the next merge" became "at the next concurrent merge" in two bridge
+  comments: an equal or dominating merge takes one side whole.
+- Not done: no binding-level test (pytest, Swift or Kotlin) saves over a
+  block holding a tombstone. The wrappers forward `BlockInput` unchanged,
+  so the review rated this low, and I left it.
 
 **Filed:** #1012, the live half of the same hole. A live record left out of
 an update is removed with no tombstone, so a peer's copy brings it back.
@@ -125,10 +172,12 @@ Needs a ruling (tombstone it, document it, or refuse).
    beside this PR's in `into_block_plaintext`. Acceptance for that ruling:
    an update that omits a live record leaves it tombstoned at the write
    clock, and a merge against a peer's live copy keeps it deleted.
-5. **#753 / #754: the open-time §10 check skips a corrupt or mismatched
+5. **#753: the open-time §10 check skips a corrupt or mismatched
    sync-state file silently.** Needs your ruling on the fail direction (the
    repair path already fails closed, #384). Security-relevant: rollback
-   detection is off at open while the file stays bad.
+   detection is off at open while the file stays bad. **#754** is its
+   neighbour: with crash residue plus a stale sync baseline, open says
+   repair, repair says corrupt and reset says repair.
 6. **Manual GUI pass** (needs you at the devices; carried over unchanged):
    - Trash a block on A while B edits another block, and open B's app
      before syncing. The vault opens, the trashed block shows a read error
@@ -149,13 +198,16 @@ Needs a ruling (tombstone it, document it, or refuse).
 ## (3) Open decisions and risks
 
 - **The #768 decision (carry forward, not document) was mine.** See (1).
-- A tombstone can no longer be removed from a block through `save_block`.
-  No other bridge path removes a record (checked by grep; `move_record`
-  tombstones its source), so a block's tombstones only grow. That was
-  already true for every app path.
-- A carried tombstone is cloned from the prior plaintext. A well-formed
-  tombstone has no fields; a malformed one that still holds field values
-  is cloned with them (into zeroize-typed fields).
+- One `save_block` call can no longer remove a tombstoned record, and no
+  other bridge path removes a record at all (checked by grep; `move_record`
+  tombstones its source). So a deleted record stays in its block until it
+  is restored. That was already true for every app path.
+- **A carried tombstone normally holds secret field values.** A tombstone
+  written by `tombstone_record` keeps its fields so the record can be
+  restored (vault-format allows either); only a merge empties them. The
+  carry clones them from the prior plaintext, into zeroize-typed fields.
+  The first version of this handoff said a well-formed tombstone has no
+  fields, which was wrong (PR review).
 - #1012 is open: the same save still removes an omitted live record in a
   way a concurrent sync undoes.
 - Carried over from the previous baton, unchanged: a restore or edit can
@@ -168,6 +220,9 @@ Needs a ruling (tombstone it, document it, or refuse).
   `.claude/worktrees/`. (`.worktrees/spec-895` and `.worktrees/techdebt-loop`
   are gone from `git worktree list`.)
 - `crypto/kem.rs` is 518 lines, the only `core/src` file past 500.
+- `ffi/secretary-ffi-bridge/src/save/tests.rs` is 469 lines after the
+  review round. The #770 and #771 tests will take it past 500; split it
+  then.
 - Carried over: CodeQL alerts from file moves may re-report at new paths;
   `spec_test_name_freshness.py` is not a gate (#642 / #607).
 
