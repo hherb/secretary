@@ -7,7 +7,7 @@ worktree), base `cc18edc4` (`main`, the #998 merge).
 
 The previous baton (`2026-12-12-decode-tests-split-shipped.md`) was two
 weeks stale. Its items 1-3 (#686, #630, #813) are merged and closed. The
-techdebt loop landed about 200 PRs after it and went dry on 2026-12-24
+techdebt loop landed about 130 PRs after it and went dry on 2026-12-24
 (`~/.secretary-loop/run-20261224-102531`: 26 merged, 1 skipped, 0 failed).
 
 Tracker at session start, 106 open issues, all triaged:
@@ -21,14 +21,17 @@ Tracker at session start, 106 open issues, all triaged:
 
 So nothing is left that the loop can take without a decision. This session
 took one `needs-human` issue from the old baton's carried-over list (#769)
-whose decision an earlier owner ruling already covers.
+whose decision an earlier review already took for the sibling path (PR
+#767, for #766).
 
 ## (1) What shipped
 
 | SHA | What |
 |---|---|
 | `82402261` | #769: `resurrect_record` re-clocks the fields the death clock covers. |
-| next commit | ROADMAP and README entries, and this handoff. |
+| `7d94f4dc` | ROADMAP and README entries, and this handoff. |
+| `97f32a8a` | The PR #1006 review's fixes: live writes are clocked past the death clock. See "Review round" below. |
+| next commit | ROADMAP, README and this handoff brought up to the review round. |
 
 **#769.** `ffi/secretary-ffi-bridge/src/edit/tombstone.rs::resurrect_record`
 cleared `tombstone` and bumped `last_mod_ms`, and left every field's
@@ -39,53 +42,110 @@ them on its first merge (`merge_record(r, r)` is enough).
 
 The issue asked for a decision: re-clock the kept fields, or drop them.
 **I took re-clock, and it is yours to overrule at review.** Reasons: it is
-the ruling #767 made for the same shape in `rebuild_record`; the function's
+the call PR #767's review made for the same shape in `rebuild_record`
+(#766; not an owner ruling); the function's
 own doc and its test (`..._keeps_fields`) say the fields come back; and
 §11.3 calls a live edit after a tombstone "a deliberate undelete". Dropping
 them would make Restore produce an empty record.
 
 What changed:
 
-- `edit/rebuild.rs`: the staleness rule is now one `pub(super) fn
-  alive_under(last_mod, death_clock)`, used by `rebuild_record` (which had
-  it inline) and by the new code, so the two cannot drift.
-- `edit/tombstone.rs`: a pure `reclock_dead_fields(record, device_uuid,
-  now_ms)`, called by `resurrect_record`. A field at or before the death
-  clock gets `last_mod = now_ms` and the restoring device's uuid. A field
-  already alive keeps its clock and author, so a restore cannot win a
-  field-level race it has no part in. Values and `unknown` are untouched.
-- No spec, wire or FFI-signature change. Desktop, iOS and Android all
-  restore through this one bridge function.
+- `edit/rebuild.rs` holds three pure helpers that `rebuild_record` and
+  `resurrect_record` share, so the two cannot drift: `alive_under(last_mod,
+  death_clock)` (the staleness rule, which `rebuild_record` had inline),
+  `death_clock_of(record)` and `live_write_clock(now_ms, death_clock)`.
+- `edit/tombstone.rs`: a pure `resurrect(record, device_uuid, now_ms)`,
+  called by `resurrect_record`. A field at or before the death clock gets
+  the write clock and the restoring device's uuid. A field already alive
+  keeps its clock and author; a well-formed tombstone has none, so in
+  practice every field is re-clocked. Values and `unknown` are untouched.
+- No spec, wire or FFI-signature change. Desktop, iOS, macOS and Android
+  all restore through this one bridge function.
+
+**Review round (PR #1006).** Four reviewers; one important finding, which
+three of them reached independently:
+
+- **A restore from a clock at or behind the death clock still lost the
+  fields.** The death clock is the *deleting* device's wall clock, so the
+  restoring device's can read at or behind it with no clock going
+  backwards (the first version of this handoff called it "a device whose
+  wall clock went backwards", which understated it). Stamped raw, the
+  restored fields were still dead to the merge, and a peer holding the
+  tombstone won the merge and undid the restore. The first commit also
+  made one sub-case worse, by moving a field's clock backwards.
+- Fix: a live write to a record with a death clock is clocked at
+  `max(now_ms, death_clock + 1)` (`live_write_clock`). That is §11.3's own
+  definition of a resurrection (`T_r > tombstoned_at_ms`). `resurrect` uses
+  it for `last_mod_ms` and the re-clocked fields, and `rebuild_record` for
+  `last_mod_ms` and every field it clocks, or the next edit from the same
+  slow clock would write dead fields again. `save_plaintext` still gets the
+  raw `now_ms`, so block and manifest stamps are unchanged.
+- `death_clock_of` reads a tombstoned record's death clock as the later of
+  `tombstoned_at_ms` and `last_mod_ms`, which is what core's merge reads
+  (`clamp_death_clock`). They are equal in every tombstone the bridge
+  writes; decode does not check it.
+- Doc fixes: the pyo3 and uniffi wrapper docs and the UDL summary now
+  mention the re-clock, the "already alive" wording says when it can
+  happen, and the ROADMAP says the restore wins last-write-wins.
+- Filed, not fixed here: #1007 (the spec does not state the writer rule),
+  #1008 (sync `KeepLocal` can be undone on the deleting device), #1009
+  (records an earlier build already restored), #1010 (iOS, macOS and
+  Android restore an emptied tombstone with no warning), #1011 (edit and
+  delete still stamp the raw wall clock).
 
 Tests (TDD: the round-trip assertion failed first, with the field at
-`(1000, device 07)` where `(3000, device 09)` was wanted):
+`(1000, device 07)` where `(3000, device 09)` was wanted; the five
+review-round tests failed first against stubs of the two new helpers):
 
-- `edit::tombstone::tests::reclock_dead_fields_moves_exactly_the_fields_a_merge_would_drop`:
+- `edit::tombstone::tests::resurrect_reclocks_exactly_the_fields_a_merge_would_drop`:
   fields before, at and after the death clock; then a self-merge keeps all
   three.
+- `...::a_restore_from_a_clock_at_or_behind_the_death_clock_still_survives_a_merge`:
+  restore at and behind the death clock, merged in both orders against the
+  peer's tombstone (the restore wins, fields kept) and a later delete (the
+  delete wins).
+- `...::a_restore_clears_the_death_clock_core_reads_off_a_malformed_tombstone`.
 - `edit::tombstone::tests::tombstone_then_resurrect_preserves_unknown_and_death_clock`
   now restores from a second device and asserts the field's clock and
   author, and that a merge keeps the field.
+- `edit::rebuild::tests`: `a_save_from_a_clock_at_or_behind_the_death_clock_is_clocked_past_it`,
+  `the_clock_rules_at_their_edges`,
+  `a_tombstoned_records_death_clock_is_the_later_of_its_two_clocks`.
 
-**Gates** (by exit code, all 0):
+**Gates** (by exit code, all 0; re-run after the review round):
 
-- `cargo test --release --workspace --no-fail-fast`: 2539 passed, 0
-  failed, 27 ignored.
-- `cargo clippy --release --workspace --tests -- -D warnings`;
+- `cargo test --release --locked --workspace --no-fail-fast`: 2544 passed,
+  0 failed, 27 ignored (2539 before the review round's five tests).
+- `cargo build --release --locked --workspace`;
+  `cargo clippy --release --locked --workspace --tests -- -D warnings`;
   `cargo fmt --all --check`; both workspace rustdoc gates.
-- `check-error-payload-hygiene.py` and `check-secret-slot-hygiene.sh` (OK).
-- Not run: the Swift and Kotlin conformance runners, `conformance.py`, the
-  differential replay (no FFI signature, codec or spec change), and no
-  on-device restore.
+- `check-error-payload-hygiene.py` and `check-secret-slot-hygiene.sh`
+  (`--self-test` first), `check-test-support-placement.py`,
+  `check-lean-binding.sh`.
+- The Swift and Kotlin conformance runners (38/38 each), because the UDL
+  doc comment for `resurrect_record` changed.
+- Not run: `conformance.py`, the differential replay, the ffi-py pytest
+  suite (its change is one doc comment), and no on-device restore.
 
-**Mutations** (`scripts/mutate.py`, spec in the session scratchpad, exit
-0, tree restored). All three `RED_AS_EXPECTED`, live by artifact:
+**Mutations** (`scripts/mutate.py`, spec in the session scratchpad;
+`--self-test` 22/22 first; exit 0, tree restored). Re-run after the review
+round against the final code. All eleven `RED_AS_EXPECTED`, live by
+artifact, gate `cargo test --release --locked -p secretary-ffi-bridge --lib
+edit::`:
 
-| Mutation | Gate | Reds |
-|---|---|---|
-| drop the `reclock_dead_fields` call | `--lib edit::tombstone` | the round-trip test |
-| `last_mod > death_clock` -> `>=` | `--lib edit::` | the unit test, and `rebuild`'s `a_field_dead_under_the_death_clock_is_re_clocked_even_if_unchanged` |
-| drop `field.device_uuid = device_uuid` | `--lib edit::tombstone` | the unit test and the round-trip test |
+| Mutation | Reds |
+|---|---|
+| `resurrect_record` does not call `resurrect` | the round-trip test |
+| `last_mod > death_clock` -> `>=` | `resurrect_reclocks_exactly_...`, `rebuild`'s `a_field_dead_under_the_death_clock_is_re_clocked_even_if_unchanged`, `the_clock_rules_at_their_edges` |
+| drop `field.device_uuid = device_uuid` | `resurrect_reclocks_exactly_...` and the round-trip test |
+| `live_write_clock` returns raw `now_ms` | `a_restore_from_a_clock_at_or_behind_...`, `a_save_from_a_clock_at_or_behind_...`, `the_clock_rules_at_their_edges` |
+| `live_write_clock` clocks AT the death clock (no `+ 1`) | the same three |
+| `death_clock_of` reads `tombstoned_at_ms` raw | `a_restore_clears_the_death_clock_core_reads_off_a_malformed_tombstone`, `a_tombstoned_records_death_clock_is_the_later_of_its_two_clocks` |
+| `resurrect`: `last_mod_ms` stamped raw | `a_restore_from_a_clock_at_or_behind_...` |
+| `resurrect`: fields stamped raw | `a_restore_from_a_clock_at_or_behind_...` |
+| `rebuild_record`: `last_mod_ms` stamped raw | `a_save_from_a_clock_at_or_behind_...` |
+| `rebuild_record`: a changed field stamped raw | `a_save_from_a_clock_at_or_behind_...` |
+| `rebuild_record`: an added field stamped raw | `a_save_from_a_clock_at_or_behind_...` |
 
 **Tracker corrections.** Two `needs-human` issues were already fixed on
 `main` before the loop labelled them; both now carry a "closed in code"
@@ -127,7 +187,10 @@ comment and can be closed:
    - Restore a block and edit it. The old `trash/` file stays.
    - New: delete a record, restore it, sync against a second device. The
      fields are still there on both. (#769.)
-7. **The rest of `loop:needs-human`** (86 after this PR and the two
+7. **The five issues the PR #1006 review filed** (#1007-#1011, listed in
+   (1)). None is triaged into a `loop:*` label yet. #1007 and #1011 need a
+   ruling; #1008 and #1010 are implementable as written.
+8. **The rest of `loop:needs-human`** (86 after this PR and the two
    closures). The ones that are spec rulings: #833, #797, #668, #693, #580,
    #1000. `gh issue list --label loop:needs-human` has the full list; each
    carries a one-line triage comment saying what it waits on.
@@ -135,11 +198,15 @@ comment and can be closed:
 ## (3) Open decisions and risks
 
 - **The #769 decision (re-clock, not drop) was mine.** See (1).
-- A restore with a clock at or behind the death clock (`now_ms <=
-  tombstoned_at_ms`, a device whose wall clock went backwards) leaves the
-  re-clocked fields dead to the merge. That is the bridge's existing
-  monotonic-clock assumption, now stated in `resurrect_record`'s doc; not
-  new, not fixed.
+- A restore or an edit can now carry a clock ahead of this device's wall
+  clock: one past the death clock, when the deleting device's clock ran
+  ahead. A later delete by a correct-clock peer stamped at or below that
+  loses to the restore. Nothing clears a death clock of `u64::MAX`.
+- Edit and delete still stamp the raw wall clock, so one that follows a
+  faster-clock peer's write can lose last-write-wins (#1011). The spec
+  states neither writer rule (#1007); both need your ruling.
+- Records restored by a build before this fix are still on disk with dead
+  fields and lose them at the next merge unless edited first (#1009).
 - A restore now bumps the clocks of the fields it brings back, so it wins
   last-write-wins against a peer's edit of those fields made before the
   restore. That is the intended meaning of an undelete. A peer's *delete*
