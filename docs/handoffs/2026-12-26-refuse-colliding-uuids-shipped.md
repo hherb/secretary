@@ -27,7 +27,7 @@ Tracker now: 115 open issues.
 | SHA | What |
 |---|---|
 | `f3d54443` | #771 and #1016. ROADMAP and README entries. |
-| the commit after it | This handoff. |
+| the commits after it | This handoff, and `random_nonce` in place of a zeroed nonce buffer in `crash_recovery.rs`: moving that buffer raised a CodeQL alert (#364 in code scanning). |
 
 **#771.** Saving a new block under a uuid that was only in `manifest.trash`
 wrote a signed manifest with the uuid in both `blocks` and `trash`.

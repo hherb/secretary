@@ -21,6 +21,7 @@ use rand_chacha::{rand_core::SeedableRng, ChaCha20Rng};
 use rand_core::RngCore;
 use secretary_test_utils::copy_dir_recursive;
 
+use secretary_core::crypto::aead::random_nonce;
 use secretary_core::crypto::secret::SecretBytes;
 use secretary_core::crypto::sig::MlDsa65Secret;
 use secretary_core::identity::card::ContactCard;
@@ -197,8 +198,7 @@ fn resign_and_write(
         last_mod_ms: now_ms,
     };
     let pq_sk = MlDsa65Secret::from_bytes(open.identity.ml_dsa_65_sk.expose()).unwrap();
-    let mut nonce = [0u8; 24];
-    rng.fill_bytes(&mut nonce);
+    let nonce = random_nonce(rng);
     let mf = sign_manifest(
         header,
         manifest,
