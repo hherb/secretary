@@ -314,7 +314,11 @@ pub fn read_block(
 /// # Errors
 ///
 /// - [`VaultError::InvalidArgument`] — wrong-length `device_uuid`,
-///   `input.block_uuid`, or any `RecordInput.record_uuid`.
+///   `input.block_uuid`, or any `RecordInput.record_uuid`; or two records in
+///   `input` with the same `record_uuid` (#770). Nothing is written. The
+///   repeat may come from the vault, not the caller: a block that already
+///   holds one reads back with both copies, and one of them must be left out
+///   to save it.
 /// - [`VaultError::CorruptVault`] — either handle has been wiped, or (on an
 ///   update) the existing block cannot be read and verified.
 /// - [`VaultError::FolderInvalid`] — IO failure reading the existing block
@@ -336,6 +340,13 @@ pub fn save_block(
         .into_iter()
         .map(convert_record_input)
         .collect::<Result<Vec<_>, _>>()?;
+    if let Some(index) =
+        secretary_ffi_bridge::first_repeated_record_uuid(records.iter().map(|r| r.record_uuid))
+    {
+        return Err(VaultError::InvalidArgument {
+            detail: crate::detail::repeated_record_uuid(index),
+        });
+    }
 
     let bridge_input = secretary_ffi_bridge::BlockInput {
         block_uuid,
@@ -1002,6 +1013,46 @@ mod tests {
             Err(other) => panic!("expected InvalidArgument for wrong-length, got {other:?}"),
             Ok(_) => panic!("expected Err for wrong-length block_uuid"),
         }
+    }
+
+    #[test]
+    fn save_block_repeated_record_uuid_returns_invalid_argument() {
+        // #770: two records with one uuid would both be written, and the
+        // next merge would keep one of them. Rejected here, before the
+        // bridge is called. A copy, so a regression that lets the save
+        // through cannot write into the tracked fixture.
+        let src = secretary_test_utils::core_test_data_dir().join("golden_vault_001");
+        let tmp = secretary_test_utils::copy_dir_to_tempdir(&src);
+        let folder_bytes = tmp.path().to_str().unwrap().as_bytes().to_vec();
+        let out = open_vault_with_password(
+            folder_bytes,
+            &secretary_test_utils::golden_vault_001_password(),
+        )
+        .unwrap();
+        let record = |uuid_byte: u8| crate::RecordInput {
+            record_uuid: vec![uuid_byte; 16],
+            record_type: String::new(),
+            tags: Vec::new(),
+            fields: Vec::new(),
+        };
+        let input = crate::BlockInput {
+            block_uuid: vec![0xAB; 16],
+            block_name: "repeat".to_string(),
+            records: vec![record(1), record(2), record(1)],
+        };
+        let manifest_path = tmp.path().join("manifest.cbor.enc");
+        let before = std::fs::read(&manifest_path).unwrap();
+        match save_block(out.identity, out.manifest, input, vec![0x07; 16], 1_000) {
+            Err(VaultError::InvalidArgument { detail }) => {
+                assert_eq!(detail, "input.records[2] repeats an earlier record_uuid");
+            }
+            other => panic!("expected InvalidArgument for a repeated record_uuid, got {other:?}"),
+        }
+        assert_eq!(
+            std::fs::read(&manifest_path).unwrap(),
+            before,
+            "a refused save must not write the manifest"
+        );
     }
 
     #[test]

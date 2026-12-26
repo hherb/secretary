@@ -919,6 +919,31 @@ def test_save_block_wrong_length_device_uuid_raises_value_error(tmp_path: Path) 
             assert "16 bytes" in str(exc_info.value)
 
 
+def test_save_block_repeated_record_uuid_raises_value_error(tmp_path: Path) -> None:
+    """Two records with one `record_uuid` are refused before anything is
+    written (#770): both would be saved, and the next merge would keep one."""
+    out, _dst = _fresh_writable_vault(tmp_path)
+    with out as vault:
+        with vault.identity as identity, vault.manifest as manifest:
+            pre_count = manifest.block_count()
+            other_record_uuid = bytes([0xCE] * 16)
+            records = [
+                secretary_ffi_py.RecordInput(SAVE_BLOCK_NEW_RECORD_UUID, []),
+                secretary_ffi_py.RecordInput(other_record_uuid, []),
+                secretary_ffi_py.RecordInput(SAVE_BLOCK_NEW_RECORD_UUID, []),
+            ]
+            with pytest.raises(ValueError) as exc_info:
+                secretary_ffi_py.save_block(
+                    identity,
+                    manifest,
+                    secretary_ffi_py.BlockInput(SAVE_BLOCK_NEW_BLOCK_UUID, "x", records),
+                    SAVE_BLOCK_DEVICE_UUID,
+                    SAVE_BLOCK_NOW_MS_BASE,
+                )
+            assert str(exc_info.value) == "input.records[2] repeats an earlier record_uuid"
+            assert manifest.block_count() == pre_count
+
+
 def test_vault_save_crypto_failure_is_distinct_exception_class() -> None:
     """Smoke: VaultSaveCryptoFailure is importable, distinct from
     VaultCorruptVault, and is a subclass of Exception."""

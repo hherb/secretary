@@ -6,9 +6,11 @@
 
 pub mod input;
 pub mod orchestration;
+pub mod uniqueness;
 
 pub use input::{BlockInput, FieldInput, FieldInputValue, RecordInput};
 pub use orchestration::save_block;
+pub use uniqueness::first_repeated_record_uuid;
 
 #[cfg(test)]
 mod tests;

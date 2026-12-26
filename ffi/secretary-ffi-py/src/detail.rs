@@ -76,6 +76,14 @@ pub(crate) fn range(context: &'static str, min: u64, max: u64) -> String {
     format!("{context}: [{min}, {max}]")
 }
 
+/// `input.records[<index>] repeats an earlier record_uuid`: `save_block`
+/// was sent two records with one `record_uuid` (#770). The INDEX is the
+/// position of the later copy in the caller's own list; the uuid is not
+/// rendered.
+pub(crate) fn repeated_record_uuid(index: usize) -> String {
+    format!("input.records[{index}] repeats an earlier record_uuid")
+}
+
 /// `expected=<a>, got=<b>` — both arguments are `&Detail` (#504):
 /// `FfiVaultError::NotAuthor`'s two fingerprint hexes. A `Detail` is
 /// constructible only inside the bridge's own `error/detail.rs`, so
@@ -152,6 +160,14 @@ mod tests {
         assert_eq!(
             indexed_arg_len("added_recipients", 2, 16, 5),
             "added_recipients[2] must be 16 bytes, got 5"
+        );
+    }
+
+    #[test]
+    fn repeated_record_uuid_renders_the_index() {
+        assert_eq!(
+            repeated_record_uuid(2),
+            "input.records[2] repeats an earlier record_uuid"
         );
     }
 

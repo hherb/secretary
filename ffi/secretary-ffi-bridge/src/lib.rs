@@ -173,7 +173,9 @@ pub use retention::{
     auto_purge_expired, expired_trash_entries, ExpiredEntry, RetentionPurgeReport,
 };
 pub use revoke::revoke_block;
-pub use save::{save_block, BlockInput, FieldInput, FieldInputValue, RecordInput};
+pub use save::{
+    first_repeated_record_uuid, save_block, BlockInput, FieldInput, FieldInputValue, RecordInput,
+};
 /// The v1 default retention window (90 days, ms). Re-exported unchanged
 /// from `secretary-core` — the single source of the value for both
 /// binding crates. `docs/vault-format.md` §7 step 5.

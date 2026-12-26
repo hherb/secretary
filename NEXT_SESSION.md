@@ -1,1 +1,1 @@
-docs/handoffs/2026-12-25-save-block-keeps-tombstones-shipped.md
+docs/handoffs/2026-12-25-save-block-rejects-repeated-record-uuid-shipped.md
