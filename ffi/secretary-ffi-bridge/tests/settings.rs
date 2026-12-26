@@ -10,9 +10,9 @@ mod share_block_helpers;
 use secretary_core::crypto::secret::{SecretBytes, SecretString};
 use secretary_ffi_bridge::settings::{read_settings, write_settings, Settings};
 use secretary_ffi_bridge::{
-    deterministic_uuid_16, save_block, BlockInput, FieldInput, FieldInputValue, RecordInput,
-    SettingsWarning, MS_PER_DAY, REAUTH_WINDOW_DEFAULT_MS, SETTINGS_BLOCK_NAME,
-    SETTINGS_FIELD_AUTO_LOCK_TIMEOUT_MS, SETTINGS_RECORD_TYPE,
+    deterministic_uuid_16, purge_block, save_block, trash_block, BlockInput, FieldInput,
+    FieldInputValue, RecordInput, SettingsWarning, MS_PER_DAY, REAUTH_WINDOW_DEFAULT_MS,
+    SETTINGS_BLOCK_NAME, SETTINGS_FIELD_AUTO_LOCK_TIMEOUT_MS, SETTINGS_RECORD_TYPE,
 };
 
 use share_block_helpers::{fresh_writable_vault, DEVICE_UUID, NOW_MS_BASE};
@@ -199,4 +199,52 @@ fn read_non_integer_field_falls_back_to_defaults_with_warning() {
             .any(|w| matches!(w, SettingsWarning::Corrupt { .. })),
         "expected a Corrupt warning, got {warnings:?}"
     );
+}
+
+/// #771: no block can be inserted under a trashed uuid, and the settings block
+/// has a fixed one. A write brings a trashed settings block back, so the uuid
+/// the clients hide stays in use. A purged one cannot come back, so the write
+/// moves on to the next predictable uuid, the same on every device.
+#[test]
+fn write_after_the_settings_block_was_trashed_reuses_or_succeeds_it() {
+    for purges in [0, 1, 2] {
+        let (_tmp, identity, manifest) = fresh_writable_vault();
+        let blocks_without_settings = manifest.block_count();
+        let write = |timeout_ms, now_ms| {
+            let settings = Settings {
+                auto_lock_timeout_ms: timeout_ms,
+                ..Settings::default()
+            };
+            write_settings(&identity, &manifest, &settings, DEVICE_UUID, now_ms)
+        };
+        let mut now_ms = NOW_MS_BASE;
+        for purged_so_far in 0..purges {
+            let uuid = settings_block_uuid(purged_so_far);
+            write(700_000, now_ms).expect("write before purge");
+            trash_block(&identity, &manifest, uuid, DEVICE_UUID, now_ms + 1).expect("trash");
+            purge_block(&identity, &manifest, uuid, DEVICE_UUID, now_ms + 2).expect("purge");
+            now_ms += 3;
+        }
+        let uuid = settings_block_uuid(purges);
+        write(700_000, now_ms).expect("write before trash");
+        trash_block(&identity, &manifest, uuid, DEVICE_UUID, now_ms + 1).expect("trash");
+
+        for (timeout_ms, now_ms) in [(800_000, now_ms + 2), (900_000, now_ms + 3)] {
+            write(timeout_ms, now_ms).expect("write after trash");
+            let (got, warnings) = read_settings(&identity, &manifest).expect("read");
+            assert_eq!(got.auto_lock_timeout_ms, timeout_ms);
+            assert!(warnings.is_empty());
+        }
+        assert_eq!(manifest.block_count(), blocks_without_settings + 1);
+        assert!(manifest.find_block(&uuid).is_some(), "{purges} purges");
+    }
+}
+
+/// The settings block's uuid after `purged` earlier ones were purged. Frozen:
+/// two devices that both write after a purge must land on one block.
+fn settings_block_uuid(purged: u32) -> [u8; 16] {
+    match purged {
+        0 => deterministic_uuid_16(SETTINGS_BLOCK_NAME),
+        n => deterministic_uuid_16(&format!("{SETTINGS_BLOCK_NAME}/{n}")),
+    }
 }

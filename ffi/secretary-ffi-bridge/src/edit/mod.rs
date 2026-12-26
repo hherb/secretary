@@ -23,6 +23,8 @@ pub use rename::rename_block;
 mod move_record;
 pub use move_record::move_record;
 
+mod uuid_collision;
+
 mod rebuild;
 pub(crate) use rebuild::rebuild_record;
 
@@ -47,14 +49,15 @@ pub(crate) const SCHEMA_VERSION_V1: u32 = 1;
 
 /// Create a brand-new (empty) block. Insert path: the caller is expected to
 /// pass a fresh `block_uuid` (a 128-bit random UUID minted by the command
-/// layer) not already present in the manifest. This is NOT enforced here —
-/// `core::save_block` is insert-or-update by `block_uuid`, so a (astronomically
-/// improbable, 2⁻¹²⁸) collision would update the colliding block in place
-/// rather than erroring. The caller owns UUID generation; uniqueness rests on
-/// the CSPRNG, exactly as for record UUIDs.
+/// layer) not already present in the manifest. For a live block this is NOT
+/// enforced here — `core::save_block` is insert-or-update by `block_uuid`, so
+/// a (astronomically improbable, 2⁻¹²⁸) collision would update the colliding
+/// block in place rather than erroring. A trashed or purged block's uuid is
+/// refused (#771).
 ///
 /// # Errors
 ///
+/// [`FfiVaultError::BlockUuidInTrash`] (nothing is written),
 /// [`FfiVaultError::CorruptVault`] (wiped handle), or the save-tail error
 /// surface ([`FfiVaultError::FolderInvalid`] / [`FfiVaultError::SaveCryptoFailure`]).
 pub fn create_block(
@@ -79,14 +82,13 @@ pub fn create_block(
 /// Append a new record to an existing block, preserving all sibling records
 /// — and every `unknown` map at block / record / field level — natively.
 ///
-/// Record-UUID uniqueness is NOT enforced here (mirroring `create_block`'s
-/// block-UUID contract): the caller is expected to pass a fresh CSPRNG
-/// `record_uuid`. Passing one already present in the block pushes a second
-/// record with the same UUID rather than erroring — uniqueness rests on the
-/// caller's UUID generation, exactly as for blocks.
+/// The caller passes a fresh CSPRNG `record_uuid`. One the block already
+/// holds, live or tombstoned, is refused (#1016); to bring a tombstoned
+/// record back, use [`resurrect_record`].
 ///
 /// # Errors
 ///
+/// [`FfiVaultError::RecordUuidAlreadyInBlock`] (nothing is written),
 /// [`FfiVaultError::BlockNotFound`] (block UUID not in the manifest),
 /// [`FfiVaultError::CorruptVault`] (decrypt failure / wiped handle), or the
 /// save-tail error surface.
@@ -100,6 +102,7 @@ pub fn append_record(
     now_ms: u64,
 ) -> Result<(), FfiVaultError> {
     let mut plaintext = decrypt_block_plaintext(identity, manifest, &block_uuid)?;
+    uuid_collision::ensure_record_uuid_unused(&plaintext, &record_uuid)?;
     let record = rebuild_record(None, record_uuid, content, device_uuid, now_ms);
     plaintext.records.push(record);
     save_plaintext(identity, manifest, plaintext, device_uuid, now_ms)

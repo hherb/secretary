@@ -46,6 +46,10 @@ use crate::vault::{BlockEntry, BlockHeader, BlockPlaintext, RecipientPublicKeys,
 /// The block's `created_at_ms` is preserved across updates from the
 /// existing manifest entry; for a brand-new block, `now_ms` is used.
 ///
+/// A new block may not take a uuid that `manifest.trash` holds, purged or
+/// not: that returns [`VaultError::BlockUuidInTrash`] before any write
+/// (#771).
+///
 /// `now_ms` stamps:
 /// - The new `BlockEntry.last_mod_ms`,
 /// - The new `BlockEntry.created_at_ms` (only on first save),
@@ -81,7 +85,16 @@ pub fn save_block(
             open.manifest.blocks[i].created_at_ms,
             open.manifest.blocks[i].vector_clock_summary.clone(),
         ),
-        None => (now_ms, Vec::new()),
+        None => {
+            // #771: `blocks` and `trash` must stay disjoint (crypto-design §11.6).
+            let trash = &open.manifest.trash;
+            if trash.iter().any(|t| t.block_uuid == plaintext.block_uuid) {
+                return Err(VaultError::BlockUuidInTrash {
+                    block_uuid: plaintext.block_uuid,
+                });
+            }
+            (now_ms, Vec::new())
+        }
     };
 
     // Step 1: tick the block-level vector clock for this device.

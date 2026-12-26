@@ -4,7 +4,7 @@
 //   - Assert 32: trash + restore round-trip preserves the block payload
 //   - Assert 33: trash_block(unknown_uuid) → VaultException.BlockNotFound
 //   - Assert 34: restore_block on never-trashed UUID → BlockNotInTrash
-//   - Assert 35: restore_block on live UUID (trashed → re-saved) →
+//   - Assert 35: restore_block on live UUID (trashed → restored) →
 //     BlockUuidAlreadyLive
 
 import uniffi.secretary.BlockInput
@@ -111,7 +111,7 @@ fun runTrashRestoreAsserts(env: SmokeEnv) {
         b5Tmp?.let { cleanupTempVault(it) }
     }
 
-    // Assert 35: restore_block on live UUID (trashed → re-saved) →
+    // Assert 35: restore_block on live UUID (trashed → restored) →
     // VaultException.BlockUuidAlreadyLive.
     b5Tmp = null
     try {
@@ -125,11 +125,7 @@ fun runTrashRestoreAsserts(env: SmokeEnv) {
                     B5_DEVICE_UUID, 1_000UL,
                 )
                 trashBlock(id, mf, B5_BLOCK_UUID, B5_DEVICE_UUID, 2_000UL)
-                saveBlock(
-                    id, mf,
-                    BlockInput(B5_BLOCK_UUID, "v2", emptyList()),
-                    B5_DEVICE_UUID, 3_000UL,
-                )
+                restoreBlock(id, mf, B5_BLOCK_UUID, B5_DEVICE_UUID, 3_000UL)
                 try {
                     restoreBlock(id, mf, B5_BLOCK_UUID, B5_DEVICE_UUID, 4_000UL)
                     check(false, "restore_block live-collision should have thrown BlockUuidAlreadyLive")

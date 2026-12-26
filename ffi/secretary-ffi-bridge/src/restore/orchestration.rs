@@ -161,6 +161,8 @@ pub(crate) fn map_core_vault_error_restore(e: VaultError) -> FfiVaultError {
         | VaultError::RecipientAlreadyPresent
         | VaultError::RecipientNotPresent
         | VaultError::CannotRevokeOwner
+        // #771: save_block-only.
+        | VaultError::BlockUuidInTrash { .. }
         // Unreachable from restore_block (open_vault always precedes
         // and would have surfaced this earlier), but listed for
         // exhaustiveness per issue #40. The generic `From<VaultError>`

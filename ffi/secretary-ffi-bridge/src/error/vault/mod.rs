@@ -143,6 +143,27 @@ pub enum FfiVaultError {
         uuid_hex: Detail,
     },
 
+    /// `append_record` / `move_record`: the target block already holds a
+    /// record with this uuid, live or tombstoned (#1016). A second copy would
+    /// be merged into the first at the next conflict-copy merge, losing one
+    /// record's content. Nothing was written. Constructed directly inside the
+    /// bridge, like [`Self::RecordNotFound`].
+    #[error("the block already holds a record with this uuid: {uuid_hex}")]
+    RecordUuidAlreadyInBlock {
+        /// 32-char lowercase hex of the refused 16-byte record UUID.
+        uuid_hex: Detail,
+    },
+
+    /// `save_block` / `create_block`: the uuid of a new block belongs to a
+    /// trashed or purged one (#771). Nothing was written. Restore that block,
+    /// or save under a new uuid (the only way out for a purged one).
+    /// Counterpart to [`secretary_core::vault::VaultError::BlockUuidInTrash`].
+    #[error("block is in the trash; restore it, or save under a new uuid: {uuid_hex}")]
+    BlockUuidInTrash {
+        /// 32-char lowercase hex of the refused 16-byte block UUID.
+        uuid_hex: Detail,
+    },
+
     /// Save-time crypto failure on already-validated inputs. Distinguished
     /// from `CorruptVault` (which means on-disk bytes failed verification)
     /// because save failures here originate from in-memory state that

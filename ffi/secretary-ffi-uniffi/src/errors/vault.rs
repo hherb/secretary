@@ -41,6 +41,15 @@ pub enum VaultError {
     /// `FfiVaultError::RecordNotFound` (D.1.4 `edit_record`).
     #[error("record not found in block: {uuid_hex}")]
     RecordNotFound { uuid_hex: String },
+    /// `append_record` / `move_record`: the target block already holds this
+    /// uuid, live or tombstoned. Mirrors
+    /// `FfiVaultError::RecordUuidAlreadyInBlock` (#1016).
+    #[error("the block already holds a record with this uuid: {uuid_hex}")]
+    RecordUuidAlreadyInBlock { uuid_hex: String },
+    /// `save_block` / `create_block`: a new block's uuid belongs to a trashed
+    /// or purged one. Mirrors `FfiVaultError::BlockUuidInTrash` (#771).
+    #[error("block is in the trash; restore it, or save under a new uuid: {uuid_hex}")]
+    BlockUuidInTrash { uuid_hex: String },
     #[error("invalid argument: {detail}")]
     InvalidArgument { detail: String },
     #[error("save-time crypto failure: {detail}")]
@@ -190,6 +199,14 @@ impl From<FfiVaultError> for VaultError {
                 uuid_hex: detail::project(uuid_hex),
             },
             FfiVaultError::RecordNotFound { uuid_hex } => VaultError::RecordNotFound {
+                uuid_hex: detail::project(uuid_hex),
+            },
+            FfiVaultError::RecordUuidAlreadyInBlock { uuid_hex } => {
+                VaultError::RecordUuidAlreadyInBlock {
+                    uuid_hex: detail::project(uuid_hex),
+                }
+            }
+            FfiVaultError::BlockUuidInTrash { uuid_hex } => VaultError::BlockUuidInTrash {
                 uuid_hex: detail::project(uuid_hex),
             },
             FfiVaultError::SaveCryptoFailure { detail } => VaultError::SaveCryptoFailure {

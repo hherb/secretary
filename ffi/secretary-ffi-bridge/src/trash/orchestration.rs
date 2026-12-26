@@ -136,6 +136,7 @@ pub(crate) fn map_core_vault_error_trash(e: VaultError) -> FfiVaultError {
         | VaultError::CannotRevokeOwner
         | VaultError::MissingRecipientCard { .. }
         | VaultError::BlockUuidAlreadyLive { .. }
+        | VaultError::BlockUuidInTrash { .. }
         | VaultError::BlockNotInTrash { .. }
         | VaultError::RestoreVerificationFailed { .. }
         // #205: restore-only; unreachable from trash_block, listed for

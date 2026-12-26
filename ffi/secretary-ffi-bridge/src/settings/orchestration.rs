@@ -11,6 +11,7 @@ use super::schema::{deterministic_uuid_16, Settings, SETTINGS_BLOCK_NAME, SETTIN
 use crate::error::detail;
 use crate::error::FfiVaultError;
 use crate::identity::UnlockedIdentity;
+use crate::restore::restore_block;
 use crate::save::{save_block, BlockInput, FieldInput, FieldInputValue, RecordInput};
 use crate::vault::OpenVaultManifest;
 use crate::{read_block, BlockReadOutput};
@@ -23,6 +24,42 @@ fn find_settings_block_uuid(manifest: &OpenVaultManifest) -> Option<[u8; 16]> {
         .into_iter()
         .find(|bs| bs.block_name == SETTINGS_BLOCK_NAME)
         .map(|bs| bs.block_uuid)
+}
+
+/// The settings block's uuid after `purged` earlier ones were purged.
+/// Deterministic, so two devices that both write after a purge land on one
+/// block. Format-frozen, like [`SETTINGS_BLOCK_NAME`].
+fn settings_block_uuid(purged: u32) -> [u8; 16] {
+    match purged {
+        0 => deterministic_uuid_16(SETTINGS_BLOCK_NAME),
+        n => deterministic_uuid_16(&format!("{SETTINGS_BLOCK_NAME}/{n}")),
+    }
+}
+
+/// The uuid to save under when no live block has the settings name. No block
+/// can be inserted under a trashed uuid (#771), so a trashed settings block is
+/// restored first. A purged one cannot be, so its successor uuid is used; the
+/// clients hide only the first uuid, so they list a successor.
+fn claim_settings_block_uuid(
+    identity: &UnlockedIdentity,
+    manifest: &OpenVaultManifest,
+    device_uuid: [u8; 16],
+    now_ms: u64,
+) -> Result<[u8; 16], FfiVaultError> {
+    // A wiped handle reads as an empty trash; `save_block` then reports it.
+    let trash = manifest.manifest_body().map_or(Vec::new(), |m| m.trash);
+    let mut purged = 0;
+    loop {
+        let uuid = settings_block_uuid(purged);
+        match trash.iter().find(|t| t.block_uuid == uuid) {
+            None => return Ok(uuid),
+            Some(entry) if entry.purged_at_ms.is_none() => {
+                restore_block(identity, manifest, uuid, device_uuid, now_ms)?;
+                return Ok(uuid);
+            }
+            Some(_) => purged += 1,
+        }
+    }
 }
 
 /// Read the settings record from an unlocked vault. Returns
@@ -108,7 +145,8 @@ pub fn read_settings(
 }
 
 /// Persist the settings record. Creates the settings block on first write
-/// (lazy creation; `deterministic_uuid_16(SETTINGS_BLOCK_NAME)` fallback),
+/// (lazy creation) under a deterministic uuid, restoring it from the trash if
+/// it is there and moving to a successor uuid if it was purged (#771), and
 /// replaces it in-place on subsequent writes (same `block_uuid`). Serializes
 /// **all four** fields, so a partial update never drops a field.
 ///
@@ -117,7 +155,8 @@ pub fn read_settings(
 /// next load and is not a security surface.
 ///
 /// # Errors
-/// Propagates `save_block`'s errors (`CorruptVault` on a wiped handle or an
+/// Propagates [`restore_block`]'s errors when the settings block is in the
+/// trash, and `save_block`'s (`CorruptVault` on a wiped handle or an
 /// existing settings block that cannot be read and verified, `FolderInvalid`
 /// on I/O, `SaveCryptoFailure` on crypto/encoding).
 pub fn write_settings(
@@ -127,8 +166,10 @@ pub fn write_settings(
     device_uuid: [u8; 16],
     now_ms: u64,
 ) -> Result<(), FfiVaultError> {
-    let block_uuid = find_settings_block_uuid(manifest)
-        .unwrap_or_else(|| deterministic_uuid_16(SETTINGS_BLOCK_NAME));
+    let block_uuid = match find_settings_block_uuid(manifest) {
+        Some(uuid) => uuid,
+        None => claim_settings_block_uuid(identity, manifest, device_uuid, now_ms)?,
+    };
     let record_uuid = deterministic_uuid_16(SETTINGS_RECORD_TYPE);
 
     let fields: Vec<FieldInput> = serialize_settings(settings)

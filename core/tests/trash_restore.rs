@@ -577,14 +577,12 @@ fn restore_block_rejects_live_uuid_collision() {
     let plaintext = make_simple_plaintext(block_uuid, "collision");
     let recipients = vec![open.owner_card.clone()];
 
-    // Save → trash → re-save: now the block is live AND a trash file
-    // exists (planted by the trash_block call before re-save). To
-    // simulate the collision: trash, re-create the block on disk while
-    // keeping the trash file around.
+    // Save → trash → restore: now the block is live AND a trash file
+    // exists, since restore keeps the file it restored from (#783).
     save_block(
         folder,
         &mut open,
-        plaintext.clone(),
+        plaintext,
         &recipients,
         device_uuid,
         1_000,
@@ -592,16 +590,7 @@ fn restore_block_rejects_live_uuid_collision() {
     )
     .unwrap();
     trash_block(folder, &mut open, block_uuid, device_uuid, 2_000, &mut rng).unwrap();
-    save_block(
-        folder,
-        &mut open,
-        plaintext,
-        &recipients,
-        device_uuid,
-        3_000,
-        &mut rng,
-    )
-    .unwrap();
+    restore_block(folder, &mut open, block_uuid, device_uuid, 3_000, &mut rng).unwrap();
 
     let blocks_count_before = open.manifest.blocks.len();
     let result = restore_block(folder, &mut open, block_uuid, device_uuid, 4_000, &mut rng);

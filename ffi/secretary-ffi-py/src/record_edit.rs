@@ -61,7 +61,9 @@ fn to_bridge_content(c: &RecordContent) -> BridgeRecordContent {
 
 /// Append a new record to an existing block. `block_uuid` / `record_uuid`
 /// / `device_uuid` must each be 16 bytes (else `ValueError`). Raises
-/// `VaultBlockNotFound` for an unknown block; `VaultCorruptVault` on a
+/// `VaultBlockNotFound` for an unknown block;
+/// `VaultRecordUuidAlreadyInBlock` if the block already holds
+/// `record_uuid`, live or tombstoned (#1016); `VaultCorruptVault` on a
 /// wiped handle; `VaultFolderInvalid` on an IO failure during the atomic
 /// write; `VaultSaveCryptoFailure` on a crypto/encoding failure.
 #[pyfunction]

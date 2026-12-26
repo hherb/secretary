@@ -117,6 +117,12 @@ impl From<secretary_core::vault::VaultError> for FfiVaultError {
                 detail: detail::uuid_hex(&block_uuid),
             },
 
+            // save precondition (#771): the uuid of a new block is in the
+            // trash. Typed so the caller can restore it or mint another.
+            VE::BlockUuidInTrash { block_uuid } => FfiVaultError::BlockUuidInTrash {
+                uuid_hex: detail::uuid_hex(&block_uuid),
+            },
+
             // trash/restore precondition: caller asked to restore a UUID
             // that isn't in the trash. Typed surface so foreign callers
             // can distinguish "already restored" from "data corruption".
