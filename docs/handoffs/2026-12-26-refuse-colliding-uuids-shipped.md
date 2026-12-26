@@ -59,7 +59,8 @@ been refused. Now:
   `n` being the number of purged settings blocks. The name scheme is
   format-frozen from this release on. The clients list such a block (#1019).
 
-Tests (each new refusal test failed first with `got Ok(())`):
+Tests (the core and bridge refusal tests failed first with `got Ok(())`; the
+uniffi and pytest ones were written after the variants existed):
 
 - `core/tests/save_over_trashed.rs` (new, 4), bridge
   `edit::uuid_collision::tests` (5), bridge `trash_block.rs` (1) and
