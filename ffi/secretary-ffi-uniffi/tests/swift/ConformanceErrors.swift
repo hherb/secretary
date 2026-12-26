@@ -28,6 +28,8 @@ func vaultErrorName(_ e: VaultError) -> String {
     case .BlockPurged: return "BlockPurged"
     case .InvalidArgument: return "InvalidArgument"
     case .RecordNotFound: return "RecordNotFound"
+    case .RecordUuidAlreadyInBlock: return "RecordUuidAlreadyInBlock"
+    case .BlockUuidInTrash: return "BlockUuidInTrash"
     case .ContactAlreadyExists: return "ContactAlreadyExists"
     case .ContactNotFound: return "ContactNotFound"
     case .CannotDeleteOwnerContact: return "CannotDeleteOwnerContact"

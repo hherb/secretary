@@ -356,6 +356,16 @@ pub enum VaultError {
     #[error("block {block_uuid:02x?} has been purged and cannot be restored")]
     BlockPurged { block_uuid: [u8; 16] },
 
+    /// `save_block` precondition: `block_uuid` is not live, but a
+    /// `TrashEntry` (purged or not) names it. A signed manifest requires
+    /// `blocks` and `trash` to be disjoint (`docs/crypto-design.md` §11.6),
+    /// and a re-inserted block starts a fresh vector clock that the trashed
+    /// version can cover, so a later conflict-copy merge could trash it again
+    /// (#771). Restore the block, or save under a new uuid. Refused before
+    /// any write.
+    #[error("block {block_uuid:02x?} is in the trash; restore it, or save under a new uuid")]
+    BlockUuidInTrash { block_uuid: [u8; 16] },
+
     /// `restore_block` step 3: the trashed block file failed §6.1 hybrid
     /// signature verification or AEAD decrypt. An attacker with write
     /// access to `trash/` planted a corrupt or forged file. The

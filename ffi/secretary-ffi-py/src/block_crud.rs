@@ -22,12 +22,12 @@ use crate::vault::OpenVaultManifest;
 
 /// Create a new, empty block in an open vault. `block_uuid` / `device_uuid`
 /// must each be 16 bytes (else `ValueError`). The caller is expected to
-/// supply a fresh CSPRNG-minted UUID; uniqueness is not enforced at the
-/// bridge level (a 2⁻¹²⁸ collision would update the colliding block in place
-/// rather than error). Empty `block_name` is allowed. Raises
-/// `VaultCorruptVault` on a wiped handle; `VaultFolderInvalid` on an IO
-/// failure during the atomic write; `VaultSaveCryptoFailure` on a
-/// crypto/encoding failure.
+/// supply a fresh CSPRNG-minted UUID: a 2⁻¹²⁸ collision with a live block
+/// would update that block in place rather than error. Empty `block_name` is
+/// allowed. Raises `VaultBlockUuidInTrash` if `block_uuid` belongs to a
+/// trashed or purged block (#771); `VaultCorruptVault` on a wiped handle;
+/// `VaultFolderInvalid` on an IO failure during the atomic write;
+/// `VaultSaveCryptoFailure` on a crypto/encoding failure.
 #[pyfunction]
 #[allow(clippy::needless_pass_by_value)]
 pub(crate) fn create_block(
@@ -93,8 +93,9 @@ pub(crate) fn rename_block(
 /// `unknown` maps are preserved; only `record_uuid` and record-level
 /// `last_mod_ms` are fresh. Raises `VaultBlockNotFound` if either block is
 /// unknown; `VaultRecordNotFound` if no LIVE record with `source_record_uuid`
-/// in the source block; `VaultCorruptVault` on a decrypt failure / wiped
-/// handle; `VaultFolderInvalid` / `VaultSaveCryptoFailure` on the save tail.
+/// in the source block; `VaultRecordUuidAlreadyInBlock` if the target
+/// already holds `new_record_uuid`, live or tombstoned (#1016);
+/// `VaultCorruptVault` on a decrypt failure / wiped handle; `VaultFolderInvalid` / `VaultSaveCryptoFailure` on the save tail.
 #[pyfunction]
 #[allow(clippy::needless_pass_by_value, clippy::too_many_arguments)]
 pub(crate) fn move_record(

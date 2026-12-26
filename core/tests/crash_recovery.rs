@@ -28,7 +28,8 @@ use secretary_core::identity::fingerprint::fingerprint;
 use secretary_core::vault::device_slot::add_device_slot;
 use secretary_core::vault::{
     encode_manifest_file, format_uuid_hyphenated, open_vault, restore_block, save_block,
-    share_block, sign_manifest, trash_block, ManifestHeader, RepairPolicy, Unlocker, VaultError,
+    share_block, sign_manifest, trash_block, Manifest, ManifestHeader, OpenVault, RepairPolicy,
+    Unlocker, VaultError,
 };
 
 // ---------------------------------------------------------------------------
@@ -181,11 +182,44 @@ fn sweep_skips_orphan_with_wrong_fingerprint() {
     );
 }
 
-/// #350 sweep negative gate: a TrashEntry whose UUID is live again
-/// (trash → re-save same uuid) must not steal the live file, even if
-/// an attacker crafts fingerprint agreement. We simulate by re-saving
-/// the same uuid after a residue: live entry exists, so the sweep must
-/// skip regardless of the orphan/live file's hash.
+/// Re-sign `manifest` with the owner identity `open` holds and write it, for
+/// states the public API refuses to build.
+fn resign_and_write(
+    folder: &std::path::Path,
+    open: &OpenVault,
+    manifest: &Manifest,
+    now_ms: u64,
+    rng: &mut ChaCha20Rng,
+) {
+    let header = ManifestHeader {
+        vault_uuid: open.manifest_file.header.vault_uuid,
+        created_at_ms: open.manifest_file.header.created_at_ms,
+        last_mod_ms: now_ms,
+    };
+    let pq_sk = MlDsa65Secret::from_bytes(open.identity.ml_dsa_65_sk.expose()).unwrap();
+    let mut nonce = [0u8; 24];
+    rng.fill_bytes(&mut nonce);
+    let mf = sign_manifest(
+        header,
+        manifest,
+        &open.identity_block_key,
+        &nonce,
+        open.manifest_file.author_fingerprint,
+        &open.identity.ed25519_sk,
+        &pq_sk,
+    )
+    .unwrap();
+    fs::write(
+        folder.join("manifest.cbor.enc"),
+        encode_manifest_file(&mf).unwrap(),
+    )
+    .unwrap();
+}
+
+/// #350 sweep negative gate: a TrashEntry whose UUID is live must not
+/// steal the live file. `save_block` refuses to build that state (#771),
+/// so the manifest is re-signed by hand. The file in `blocks/` matches the
+/// TrashEntry's fingerprint, so only the live gate protects it.
 #[test]
 fn sweep_skips_live_uuid() {
     let (dir, _mnemonic, pw) = make_fast_vault(53, "Owner");
@@ -193,33 +227,29 @@ fn sweep_skips_live_uuid() {
     let mut rng = ChaCha20Rng::from_seed([0x53; 32]);
     let mut open = open_vault(folder, Unlocker::Password(&pw), None).unwrap();
     let (device_uuid, block_uuid) = ([0xd8; 16], [0xb8; 16]);
-    let plaintext = make_simple_plaintext(block_uuid, "gen-1");
     let recipients = vec![open.owner_card.clone()];
     save_block(
         folder,
         &mut open,
-        plaintext,
+        make_simple_plaintext(block_uuid, "live"),
         &recipients,
         device_uuid,
         1_000,
         &mut rng,
     )
     .unwrap();
+    let live_entry = open.manifest.blocks[0].clone();
     let (blocks_path, trash_path) =
         make_trash_residue(folder, &mut open, block_uuid, device_uuid, 2_000, &mut rng);
-    // Re-save the same uuid: clobbers the orphan with new live content;
-    // manifest now has BOTH a live entry and the TrashEntry.
-    let plaintext2 = make_simple_plaintext(block_uuid, "gen-2");
-    save_block(
-        folder,
-        &mut open,
-        plaintext2,
-        &recipients,
-        device_uuid,
-        3_000,
-        &mut rng,
-    )
-    .unwrap();
+
+    let mut manifest = open.manifest.clone();
+    assert_eq!(
+        manifest.trash[0].fingerprint,
+        Some(live_entry.fingerprint),
+        "fixture sanity: the live file must match the trash commitment"
+    );
+    manifest.blocks.push(live_entry);
+    resign_and_write(folder, &open, &manifest, 3_000, &mut rng);
     drop(open);
 
     let reopened = open_vault(folder, Unlocker::Password(&pw), None).unwrap();
@@ -262,29 +292,7 @@ fn sweep_skips_legacy_entry_without_fingerprint() {
     for t in &mut manifest.trash {
         t.fingerprint = None;
     }
-    let header = ManifestHeader {
-        vault_uuid: open.manifest_file.header.vault_uuid,
-        created_at_ms: open.manifest_file.header.created_at_ms,
-        last_mod_ms: 2_500,
-    };
-    let pq_sk = MlDsa65Secret::from_bytes(open.identity.ml_dsa_65_sk.expose()).unwrap();
-    let mut nonce = [0u8; 24];
-    rng.fill_bytes(&mut nonce);
-    let mf = sign_manifest(
-        header,
-        &manifest,
-        &open.identity_block_key,
-        &nonce,
-        open.manifest_file.author_fingerprint,
-        &open.identity.ed25519_sk,
-        &pq_sk,
-    )
-    .unwrap();
-    fs::write(
-        folder.join("manifest.cbor.enc"),
-        encode_manifest_file(&mf).unwrap(),
-    )
-    .unwrap();
+    resign_and_write(folder, &open, &manifest, 2_500, &mut rng);
     drop(open);
 
     let _reopened = open_vault(folder, Unlocker::Password(&pw), None).unwrap();

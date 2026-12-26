@@ -380,13 +380,14 @@ fn open_vault_sweep_keeps_purged_file_when_uuid_is_live() {
     save_block(
         folder,
         &mut open,
-        make_simple_plaintext(block_uuid, "gen-1"),
+        make_simple_plaintext(block_uuid, "live"),
         &recipients,
         device_uuid,
         1_000,
         &mut rng,
     )
     .unwrap();
+    let live_entry = open.manifest.blocks[0].clone();
     trash_block(folder, &mut open, block_uuid, device_uuid, 2_000, &mut rng).unwrap();
 
     let uuid_hex = format_uuid_hyphenated(&block_uuid);
@@ -395,29 +396,13 @@ fn open_vault_sweep_keeps_purged_file_when_uuid_is_live() {
         .join(format!("{uuid_hex}.cbor.enc.2000"));
     assert!(trash_path.is_file(), "fixture sanity");
 
-    // Same uuid re-saved (restore-equivalent): manifest now has both a live
-    // BlockEntry and the (stale) TrashEntry, mirroring
-    // `crash_recovery.rs::sweep_skips_live_uuid`.
-    save_block(
-        folder,
-        &mut open,
-        make_simple_plaintext(block_uuid, "gen-2"),
-        &recipients,
-        device_uuid,
-        3_000,
-        &mut rng,
-    )
-    .unwrap();
-    assert!(open
-        .manifest
-        .blocks
-        .iter()
-        .any(|b| b.block_uuid == block_uuid));
-
-    // Hand-mark the stale TrashEntry purged: models a manifest merge where
-    // a peer's purge and this device's restore both landed. The gate must
-    // never delete a live block's trash residue, regardless of the purge
-    // flag.
+    // Put the live BlockEntry and its file back beside the TrashEntry, and
+    // mark that entry purged: models a manifest merge where a peer's purge and
+    // this device's restore both landed. `save_block` refuses to build this
+    // state (#771), so the manifest is re-signed by hand. The gate must never
+    // delete a live block's trash residue, regardless of the purge flag.
+    let blocks_path = folder.join("blocks").join(format!("{uuid_hex}.cbor.enc"));
+    fs::copy(&trash_path, &blocks_path).unwrap();
     let mut manifest = open.manifest.clone();
     let idx = manifest
         .trash
@@ -425,6 +410,7 @@ fn open_vault_sweep_keeps_purged_file_when_uuid_is_live() {
         .position(|t| t.block_uuid == block_uuid)
         .unwrap();
     manifest.trash[idx].purged_at_ms = Some(9_999);
+    manifest.blocks.push(live_entry);
     resign_and_write(folder, &open, &manifest, 4_000, &mut rng);
     drop(open);
 

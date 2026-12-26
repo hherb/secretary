@@ -91,6 +91,15 @@ pub fn map_ffi_error(e: FfiVaultError) -> AppError {
             detail: format!("block not found in manifest: {uuid_hex}"),
         },
 
+        // #771 / #1016: an insert under a uuid already in use. Desktop mints
+        // a fresh uuid for every new block and record, so this is a bug.
+        FfiVaultError::BlockUuidInTrash { uuid_hex } => AppError::Internal {
+            detail: format!("new block uuid is in the trash: {uuid_hex}"),
+        },
+        FfiVaultError::RecordUuidAlreadyInBlock { uuid_hex } => AppError::Internal {
+            detail: format!("new record uuid is already in the block: {uuid_hex}"),
+        },
+
         // Record-lookup miss from the D.1.4 `edit_record` primitive: the
         // user (or a stale frontend) asked to edit a record that is absent
         // or tombstoned. Surface the dedicated typed variant so the editor

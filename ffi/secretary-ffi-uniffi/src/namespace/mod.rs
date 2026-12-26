@@ -319,6 +319,8 @@ pub fn read_block(
 ///   repeat may come from the vault, not the caller: a block that already
 ///   holds one reads back with both copies, and one of them must be left out
 ///   to save it.
+/// - [`VaultError::BlockUuidInTrash`] — `input.block_uuid` names a trashed or
+///   purged block, not a live one (#771). Nothing is written.
 /// - [`VaultError::CorruptVault`] — either handle has been wiped, or (on an
 ///   update) the existing block cannot be read and verified.
 /// - [`VaultError::FolderInvalid`] — IO failure reading the existing block

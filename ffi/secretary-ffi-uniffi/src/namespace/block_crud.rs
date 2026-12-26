@@ -16,16 +16,17 @@ use crate::wrappers::vault::OpenVaultManifest;
 ///
 /// `block_uuid` and `device_uuid` must each be exactly 16 bytes;
 /// otherwise returns [`VaultError::InvalidArgument`].  The caller is
-/// expected to supply a fresh CSPRNG-minted UUID; uniqueness is not
-/// enforced at the bridge level (a collision would update the colliding
-/// block in place rather than error, exactly as documented in
-/// [`secretary_ffi_bridge::create_block`]).
+/// expected to supply a fresh CSPRNG-minted UUID: a collision with a live
+/// block would update that block in place rather than error, exactly as
+/// documented in [`secretary_ffi_bridge::create_block`].
 ///
 /// Empty `block_name` is allowed (the spec permits empty block names).
 ///
 /// # Errors
 ///
 /// - [`VaultError::InvalidArgument`] — wrong-length uuid.
+/// - [`VaultError::BlockUuidInTrash`] — `block_uuid` belongs to a trashed or
+///   purged block (#771). Nothing is written.
 /// - [`VaultError::CorruptVault`] — either handle has been wiped.
 /// - Save-tail surface ([`VaultError::FolderInvalid`] /
 ///   [`VaultError::SaveCryptoFailure`]).
@@ -110,6 +111,8 @@ pub fn rename_block(
 ///   not in the manifest.
 /// - [`VaultError::RecordNotFound`] — no LIVE record with `source_record_uuid`
 ///   in the source block.
+/// - [`VaultError::RecordUuidAlreadyInBlock`] — the target block already
+///   holds `new_record_uuid`, live or tombstoned (#1016). Nothing is written.
 /// - [`VaultError::CorruptVault`] — decrypt failure / wiped handle.
 /// - Save-tail surface ([`VaultError::FolderInvalid`] /
 ///   [`VaultError::SaveCryptoFailure`]).
@@ -152,6 +155,7 @@ pub fn move_record(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::namespace::{append_record, trash_block};
     use crate::test_state_dir::open_vault_with_password;
 
     fn open_writable_vault() -> (
@@ -168,6 +172,96 @@ mod tests {
         )
         .expect("open writable vault");
         (tmp, out.identity, out.manifest)
+    }
+
+    // -------------------------------------------------------------------
+    // A uuid that is taken: the typed refusals cross the binding
+    // -------------------------------------------------------------------
+
+    /// #1016, on both writers that insert a record.
+    #[test]
+    fn inserting_a_record_under_a_taken_uuid_returns_the_typed_error() {
+        let (_tmp, identity, manifest) = open_writable_vault();
+        let (source, target) = (vec![0xB1; 16], vec![0xB2; 16]);
+        let (record, device) = (vec![0xC1; 16], vec![0x07; 16]);
+        let append = |block: &Vec<u8>, now_ms| {
+            append_record(
+                identity.clone(),
+                manifest.clone(),
+                block.clone(),
+                record.clone(),
+                crate::RecordContent {
+                    record_type: String::new(),
+                    tags: Vec::new(),
+                    fields: Vec::new(),
+                },
+                device.clone(),
+                now_ms,
+            )
+        };
+        for block in [&source, &target] {
+            create_block(
+                identity.clone(),
+                manifest.clone(),
+                block.clone(),
+                String::new(),
+                device.clone(),
+                1_000,
+            )
+            .unwrap();
+            append(block, 2_000).unwrap();
+        }
+
+        let moved = move_record(
+            identity.clone(),
+            manifest.clone(),
+            source.clone(),
+            target,
+            record.clone(),
+            record.clone(),
+            device.clone(),
+            3_000,
+        );
+        for result in [append(&source, 3_000), moved] {
+            match result {
+                Err(VaultError::RecordUuidAlreadyInBlock { uuid_hex }) => {
+                    assert_eq!(uuid_hex, "c1".repeat(16));
+                }
+                other => panic!("expected RecordUuidAlreadyInBlock, got {other:?}"),
+            }
+        }
+    }
+
+    /// #771.
+    #[test]
+    fn create_block_under_a_trashed_uuid_returns_the_typed_error() {
+        let (_tmp, identity, manifest) = open_writable_vault();
+        let (block, device) = (vec![0xB1; 16], vec![0x07; 16]);
+        let create = |now_ms| {
+            create_block(
+                identity.clone(),
+                manifest.clone(),
+                block.clone(),
+                String::new(),
+                device.clone(),
+                now_ms,
+            )
+        };
+        create(1_000).unwrap();
+        trash_block(
+            identity.clone(),
+            manifest.clone(),
+            block.clone(),
+            device.clone(),
+            2_000,
+        )
+        .unwrap();
+        match create(3_000) {
+            Err(VaultError::BlockUuidInTrash { uuid_hex }) => {
+                assert_eq!(uuid_hex, "b1".repeat(16));
+            }
+            other => panic!("expected BlockUuidInTrash, got {other:?}"),
+        }
     }
 
     // -------------------------------------------------------------------

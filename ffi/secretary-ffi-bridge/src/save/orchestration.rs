@@ -60,6 +60,8 @@ use crate::vault::OpenVaultManifest;
 ///
 /// # Errors
 ///
+/// - [`FfiVaultError::BlockUuidInTrash`] — `input.block_uuid` names a
+///   trashed or purged block, not a live one (#771). Nothing is written.
 /// - [`FfiVaultError::CorruptVault`] — either handle has been wiped, or (on
 ///   an update) the existing block cannot be read and verified: an update
 ///   carries that block's hidden state forward, so it refuses rather than
@@ -200,6 +202,10 @@ pub(crate) fn map_core_vault_error(e: VaultError) -> FfiVaultError {
     match &e {
         // #101: stale-session guard refused before any write.
         VaultError::ManifestChangedOnDisk => FfiVaultError::VaultChangedOnDisk,
+        // #771: an insert under a trashed uuid, refused before any write.
+        VaultError::BlockUuidInTrash { block_uuid } => FfiVaultError::BlockUuidInTrash {
+            uuid_hex: detail::uuid_hex(block_uuid),
+        },
         e @ VaultError::Io { .. } => FfiVaultError::FolderInvalid {
             detail: detail::gated(e),
         },

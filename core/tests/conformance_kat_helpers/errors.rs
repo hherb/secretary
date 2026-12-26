@@ -13,6 +13,8 @@ pub fn variant_name_vault(e: &secretary_ffi_bridge::error::FfiVaultError) -> &'s
         E::FolderInvalid { .. } => "FolderInvalid",
         E::BlockNotFound { .. } => "BlockNotFound",
         E::RecordNotFound { .. } => "RecordNotFound",
+        E::RecordUuidAlreadyInBlock { .. } => "RecordUuidAlreadyInBlock",
+        E::BlockUuidInTrash { .. } => "BlockUuidInTrash",
         E::SaveCryptoFailure { .. } => "SaveCryptoFailure",
         E::NotAuthor { .. } => "NotAuthor",
         E::RecipientAlreadyPresent => "RecipientAlreadyPresent",

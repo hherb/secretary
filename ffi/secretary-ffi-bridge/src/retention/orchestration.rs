@@ -214,6 +214,7 @@ pub(crate) fn map_core_vault_error_retention(e: VaultError) -> FfiVaultError {
         | VaultError::CannotRevokeOwner
         | VaultError::MissingRecipientCard { .. }
         | VaultError::BlockUuidAlreadyLive { .. }
+        | VaultError::BlockUuidInTrash { .. }
         | VaultError::RestoreVerificationFailed { .. }
         | VaultError::RestoreTargetMissing { .. }
         | VaultError::BlockPurged { .. }

@@ -20,6 +20,7 @@
 
 use std::collections::BTreeMap;
 
+use super::uuid_collision::ensure_record_uuid_unused;
 use crate::error::detail;
 use crate::error::FfiVaultError;
 use crate::identity::UnlockedIdentity;
@@ -34,7 +35,9 @@ use secretary_core::vault::record::{Record, RecordField};
 /// 1. Decrypt the **source** block; locate the live record (`RecordNotFound`
 ///    if absent or already tombstoned).
 /// 2. Decrypt the **target** block *before any write* (`BlockNotFound` if
-///    absent — the source is left untouched).
+///    absent, `RecordUuidAlreadyInBlock` if it already holds
+///    `new_record_uuid`, live or tombstoned (#1016) — the source is left
+///    untouched).
 /// 3. Build the copy under the caller-supplied `new_record_uuid` — a
 ///    **faithful move**: `created_at_ms`, per-field `last_mod`/`device_uuid`,
 ///    field values, and every `unknown` map are preserved; only `record_uuid`
@@ -56,6 +59,9 @@ use secretary_core::vault::record::{Record, RecordField};
 ///   `target_block_uuid` not in the manifest.
 /// - [`FfiVaultError::RecordNotFound`] — no LIVE record with
 ///   `source_record_uuid` in the source block.
+/// - [`FfiVaultError::RecordUuidAlreadyInBlock`] — the target block already
+///   holds `new_record_uuid`. Moving a record back under its own uuid meets
+///   the tombstone it left, so mint a fresh uuid per move.
 /// - [`FfiVaultError::CorruptVault`] — decrypt or identity/manifest-handle
 ///   failure.
 /// - Save-tail errors ([`FfiVaultError::FolderInvalid`] /
@@ -110,6 +116,8 @@ pub fn move_record(
 /// `target_block_uuid` absent from the manifest.
 /// [`FfiVaultError::RecordNotFound`] — no LIVE record with
 /// `source_record_uuid` in the source block.
+/// [`FfiVaultError::RecordUuidAlreadyInBlock`] — the target block already
+/// holds `new_record_uuid`.
 /// [`FfiVaultError::CorruptVault`] — decrypt failure.
 /// Save-tail errors.
 #[allow(clippy::too_many_arguments)]
@@ -137,6 +145,7 @@ fn copy_record_into_target(
 
     // Step 2: Decrypt target block before any write (decrypt-target-before-write).
     let mut dst_plaintext = decrypt_block_plaintext(identity, manifest, &target_block_uuid)?;
+    ensure_record_uuid_unused(&dst_plaintext, &new_record_uuid)?;
 
     // Step 3: Build the faithful copy under the caller-supplied new_record_uuid.
     let copy = Record {
