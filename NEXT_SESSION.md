@@ -1,1 +1,1 @@
-docs/handoffs/2026-12-26-refuse-colliding-uuids-shipped.md
+docs/handoffs/2026-12-27-banner-text-and-guard-census-shipped.md
