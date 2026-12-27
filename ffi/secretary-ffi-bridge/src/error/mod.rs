@@ -2,7 +2,7 @@
 //!
 //! [`FfiUnlockError`] — 5-variant thinned error for the **bytes-in** unlock
 //! entry points (`open_with_password`, `open_with_recovery`, `create_vault`).
-//! [`FfiVaultError`] — 11-variant **folder-in** error type. Mirrors
+//! [`FfiVaultError`] — **folder-in** error type. Mirrors
 //! `FfiUnlockError`'s 5 unlock-class variants byte-identically (variant
 //! name + Display string) plus folder-in / save-time / share-time variants.
 //! Returned by `open_vault_with_password` / `open_vault_with_recovery` /

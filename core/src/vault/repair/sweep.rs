@@ -37,8 +37,8 @@ pub(crate) fn complete_pending_trash_renames(folder: &Path, manifest: &Manifest)
         let Some(committed_fp) = entry.fingerprint else {
             continue;
         };
-        // Live-and-trashed (trash → re-save same uuid): never touch the
-        // live file, regardless of hashes.
+        // Live-and-trashed (a vault written before #771 refused saving over
+        // a trashed uuid): never touch the live file, regardless of hashes.
         if manifest
             .blocks
             .iter()
@@ -75,10 +75,9 @@ pub(crate) fn complete_pending_trash_renames(folder: &Path, manifest: &Manifest)
 /// **not live** in `manifest.blocks`, every `trash/<uuid>.cbor.enc.*` file
 /// is deleted, and the exact `blocks/<uuid>.cbor.enc` file (if any) is
 /// deleted too. The "not live" gate mirrors
-/// [`complete_pending_trash_renames`] exactly and is what makes a
-/// concurrent restore win safely: a restored block is live again, so its
-/// files are left untouched regardless of the (stale) purge flag on the
-/// merged-in `TrashEntry`.
+/// [`complete_pending_trash_renames`] exactly. It is defence in depth: no
+/// current writer or merge lists a purged block as live (§11.6: purge wins),
+/// and if a manifest does, its files are left untouched.
 ///
 /// No manifest mutation, no signing, no trust-state change; idempotent
 /// (a purged, non-live entry with no matching file is simply a no-op); every
@@ -104,10 +103,9 @@ pub(crate) fn sweep_purged_trash_files(folder: &Path, manifest: &Manifest) {
     let live: std::collections::HashSet<[u8; 16]> =
         manifest.blocks.iter().map(|b| b.block_uuid).collect();
     // `(prefix, uuid_hex)` per purged-and-not-live entry; `uuid_hex` is
-    // retained for the warn log. A live-and-purged UUID (should not arise
-    // from a single well-behaved device, but can appear as a merge outcome —
-    // e.g. this device's concurrent restore and a peer's purge both landing)
-    // is excluded here so its file is never deleted.
+    // retained for the warn log. A live-and-purged UUID (no current writer or
+    // merge produces one, §11.6) is excluded here so its file is never
+    // deleted.
     let targets: Vec<(String, String)> = manifest
         .trash
         .iter()

@@ -319,6 +319,8 @@ pub fn read_block(
 ///   repeat may come from the vault, not the caller: a block that already
 ///   holds one reads back with both copies, and one of them must be left out
 ///   to save it.
+/// - [`VaultError::BlockUuidInTrash`] — `input.block_uuid` names a trashed or
+///   purged block, not a live one (#771). Nothing is written.
 /// - [`VaultError::CorruptVault`] — either handle has been wiped, or (on an
 ///   update) the existing block cannot be read and verified.
 /// - [`VaultError::FolderInvalid`] — IO failure reading the existing block
@@ -881,6 +883,7 @@ pub fn read_settings(
 ///
 /// # Errors
 /// - [`VaultError::InvalidArgument`] — out-of-range settings or wrong-length `device_uuid`.
+/// - [`VaultError::VaultChangedOnDisk`] — another session wrote the manifest since it was loaded.
 /// - [`VaultError::CorruptVault`] / [`VaultError::FolderInvalid`] / [`VaultError::SaveCryptoFailure`].
 pub fn write_settings(
     identity: std::sync::Arc<UnlockedIdentity>,

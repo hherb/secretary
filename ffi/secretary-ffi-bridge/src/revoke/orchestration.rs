@@ -218,6 +218,7 @@ pub(crate) fn map_core_vault_error_revoke(e: VaultError) -> FfiVaultError {
         | VaultError::ClockOverflow { .. }
         | VaultError::ContactCardUuidMismatch { .. }
         | VaultError::BlockUuidAlreadyLive { .. }
+        | VaultError::BlockUuidInTrash { .. }
         | VaultError::BlockNotInTrash { .. }
         | VaultError::RestoreVerificationFailed { .. }
         // #205: restore-only; unreachable from revoke_block, listed for

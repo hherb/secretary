@@ -58,6 +58,8 @@ fn convert_record_content(c: crate::RecordContent) -> secretary_ffi_bridge::Reco
 ///
 /// - [`VaultError::InvalidArgument`] — wrong-length uuid.
 /// - [`VaultError::BlockNotFound`] — `block_uuid` not in the manifest.
+/// - [`VaultError::RecordUuidAlreadyInBlock`] — the block already holds
+///   `record_uuid`, live or tombstoned (#1016). Nothing is written.
 /// - [`VaultError::CorruptVault`] — decrypt failure / wiped handle.
 /// - save-tail surface ([`VaultError::FolderInvalid`] / [`VaultError::SaveCryptoFailure`]).
 #[allow(clippy::too_many_arguments)]

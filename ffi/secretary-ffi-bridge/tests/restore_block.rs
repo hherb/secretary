@@ -101,17 +101,15 @@ fn restore_block_live_collision_returns_block_uuid_already_live() {
         NOW_MS_BASE + 1_000,
     )
     .expect("trash_block");
-    // Re-save under the same UUID — block becomes live again WITHOUT
-    // touching the trash file from the previous trash_block call.
-    save_one_record_block(
+    // A first restore makes the block live again and keeps the trash file.
+    restore_block(
         &identity,
         &manifest,
         NEW_BLOCK_UUID,
-        NEW_RECORD_UUID,
-        "password",
-        "newer",
+        DEVICE_UUID,
         NOW_MS_BASE + 1_500,
-    );
+    )
+    .expect("first restore");
 
     let result = restore_block(
         &identity,

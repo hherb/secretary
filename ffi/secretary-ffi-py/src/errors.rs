@@ -49,6 +49,9 @@ create_exception!(secretary_ffi_py, VaultCardDecodeFailure, PyException);
 // classes mirroring the bridge's new FfiVaultError variants.
 create_exception!(secretary_ffi_py, VaultBlockUuidAlreadyLive, PyException);
 create_exception!(secretary_ffi_py, VaultBlockNotInTrash, PyException);
+// #771 / #1016: a write refused because the uuid it would insert is taken.
+create_exception!(secretary_ffi_py, VaultBlockUuidInTrash, PyException);
+create_exception!(secretary_ffi_py, VaultRecordUuidAlreadyInBlock, PyException);
 // #399: restore_block against a purged block — mirrors the
 // bridge's FfiVaultError::BlockPurged.
 create_exception!(secretary_ffi_py, VaultBlockPurged, PyException);
@@ -176,6 +179,13 @@ pub(crate) fn ffi_vault_error_to_pyerr(e: FfiVaultError) -> PyErr {
         }
         FfiVaultError::BlockNotInTrash { detail } => {
             VaultBlockNotInTrash::new_err(detail.into_string())
+        }
+        // #771 / #1016: same args[0] contract, the refused uuid's hex.
+        FfiVaultError::BlockUuidInTrash { uuid_hex } => {
+            VaultBlockUuidInTrash::new_err(uuid_hex.into_string())
+        }
+        FfiVaultError::RecordUuidAlreadyInBlock { uuid_hex } => {
+            VaultRecordUuidAlreadyInBlock::new_err(uuid_hex.into_string())
         }
         // #399: same args[0] contract — the purged block's UUID
         // hex rides as the exception payload.

@@ -269,6 +269,7 @@ pub(crate) fn map_core_vault_error_share(e: VaultError) -> FfiVaultError {
         | VaultError::ClockOverflow { .. }
         | VaultError::ContactCardUuidMismatch { .. }
         | VaultError::BlockUuidAlreadyLive { .. }
+        | VaultError::BlockUuidInTrash { .. }
         | VaultError::BlockNotInTrash { .. }
         | VaultError::RestoreVerificationFailed { .. }
         // #205: restore-only; unreachable from share_block, listed for

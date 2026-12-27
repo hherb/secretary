@@ -21,7 +21,9 @@ from secretary_ffi_py import (
     FieldInput,
     FieldInputValue,
     VaultBlockNotFound,
+    VaultBlockUuidInTrash,
     VaultRecordNotFound,
+    VaultRecordUuidAlreadyInBlock,
 )
 
 VAULT_001_PASSWORD = b"correct horse battery staple"
@@ -246,3 +248,56 @@ def test_move_absent_source_record_raises_record_not_found(tmp_path: Path) -> No
                     SOURCE_BLOCK_UUID, TARGET_BLOCK_UUID, b"\xaa" * 16, NEW_RECORD_UUID,
                     DEVICE_UUID, NOW_MS_BASE + 2_000,
                 )
+
+
+# ---------------------------------------------------------------------------
+# A uuid that is taken
+# ---------------------------------------------------------------------------
+
+
+def test_inserting_a_block_under_a_trashed_uuid_raises(tmp_path: Path) -> None:
+    """#771: both writers that can insert a block refuse, and none lands."""
+    out, _dst = _fresh_writable_vault(tmp_path)
+    with out as vault:
+        with vault.identity as identity, vault.manifest as manifest:
+            _seed_source_block(identity, manifest)
+            secretary_ffi_py.trash_block(
+                identity, manifest, SOURCE_BLOCK_UUID, DEVICE_UUID, NOW_MS_BASE + 1_000
+            )
+            count = manifest.block_count()
+            with pytest.raises(VaultBlockUuidInTrash, match=SOURCE_BLOCK_UUID.hex()):
+                _seed_source_block(identity, manifest)
+            with pytest.raises(VaultBlockUuidInTrash, match=SOURCE_BLOCK_UUID.hex()):
+                secretary_ffi_py.create_block(
+                    identity, manifest, SOURCE_BLOCK_UUID, "again",
+                    DEVICE_UUID, NOW_MS_BASE + 2_000,
+                )
+            assert manifest.block_count() == count
+
+
+def test_inserting_a_record_under_a_taken_uuid_raises(tmp_path: Path) -> None:
+    """#1016: append, and a move back onto the tombstone the first move left."""
+    out, _dst = _fresh_writable_vault(tmp_path)
+    with out as vault:
+        with vault.identity as identity, vault.manifest as manifest:
+            _seed_source_block(identity, manifest)
+            secretary_ffi_py.create_block(
+                identity, manifest, TARGET_BLOCK_UUID, "Target",
+                DEVICE_UUID, NOW_MS_BASE + 1_000,
+            )
+
+            def move(source: bytes, target: bytes, now_ms: int) -> None:
+                secretary_ffi_py.move_record(
+                    identity, manifest, source, target,
+                    RECORD_UUID, RECORD_UUID, DEVICE_UUID, now_ms,
+                )
+
+            with pytest.raises(VaultRecordUuidAlreadyInBlock, match=RECORD_UUID.hex()):
+                secretary_ffi_py.append_record(
+                    identity, manifest, SOURCE_BLOCK_UUID, RECORD_UUID,
+                    secretary_ffi_py.RecordContent([], "login", []),
+                    DEVICE_UUID, NOW_MS_BASE + 2_000,
+                )
+            move(SOURCE_BLOCK_UUID, TARGET_BLOCK_UUID, NOW_MS_BASE + 3_000)
+            with pytest.raises(VaultRecordUuidAlreadyInBlock, match=RECORD_UUID.hex()):
+                move(TARGET_BLOCK_UUID, SOURCE_BLOCK_UUID, NOW_MS_BASE + 4_000)

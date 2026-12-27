@@ -27,6 +27,8 @@ internal fun vaultExceptionVariantName(e: VaultException): String = when (e) {
     is VaultException.BlockNotInTrash -> "BlockNotInTrash"
     is VaultException.BlockPurged -> "BlockPurged"
     is VaultException.RecordNotFound -> "RecordNotFound"
+    is VaultException.RecordUuidAlreadyInBlock -> "RecordUuidAlreadyInBlock"
+    is VaultException.BlockUuidInTrash -> "BlockUuidInTrash"
     is VaultException.ContactAlreadyExists -> "ContactAlreadyExists"
     is VaultException.ContactNotFound -> "ContactNotFound"
     is VaultException.CannotDeleteOwnerContact -> "CannotDeleteOwnerContact"
@@ -74,6 +76,8 @@ internal fun vaultExceptionDetail(e: VaultException): String? = when (e) {
     is VaultException.MissingRecipientCard,
     is VaultException.BlockNotFound,
     is VaultException.RecordNotFound,
+    is VaultException.RecordUuidAlreadyInBlock,
+    is VaultException.BlockUuidInTrash,
     // ContactAlreadyExists / ContactNotFound carry uuid_hex, not detail.
     is VaultException.ContactAlreadyExists,
     is VaultException.ContactNotFound,

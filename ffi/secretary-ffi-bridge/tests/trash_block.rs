@@ -9,7 +9,7 @@ mod share_block_helpers;
 
 use std::fs;
 
-use secretary_ffi_bridge::{trash_block, FfiVaultError};
+use secretary_ffi_bridge::{create_block, save_block, trash_block, BlockInput, FfiVaultError};
 
 use share_block_helpers::{
     fresh_writable_vault, save_one_record_block, DEVICE_UUID, NEW_BLOCK_UUID, NEW_RECORD_UUID,
@@ -163,4 +163,65 @@ fn trash_block_wiped_identity_returns_corrupt_vault() {
     // Suppress unused-variable warning on fs (kept for symmetry with
     // peer tests that read trash/).
     let _ = fs::metadata(tmp.path());
+}
+
+// ---------------------------------------------------------------------------
+// A trashed uuid is not free for a new block (#771)
+// ---------------------------------------------------------------------------
+
+/// `save_block` and `create_block` are the two bridge writers that can
+/// insert a block. Both refuse a trashed uuid, and write nothing.
+#[test]
+fn inserting_a_block_under_a_trashed_uuid_is_refused() {
+    let (tmp, identity, manifest) = fresh_writable_vault();
+    save_one_record_block(
+        &identity,
+        &manifest,
+        NEW_BLOCK_UUID,
+        NEW_RECORD_UUID,
+        "password",
+        "hunter2",
+        NOW_MS_BASE,
+    );
+    trash_block(
+        &identity,
+        &manifest,
+        NEW_BLOCK_UUID,
+        DEVICE_UUID,
+        NOW_MS_BASE + 1_000,
+    )
+    .expect("trash_block");
+    let manifest_path = tmp.path().join("manifest.cbor.enc");
+    let before = fs::read(&manifest_path).unwrap();
+
+    let input = BlockInput {
+        block_uuid: NEW_BLOCK_UUID,
+        block_name: "again".to_string(),
+        records: Vec::new(),
+    };
+    let now_ms = NOW_MS_BASE + 2_000;
+    for result in [
+        save_block(&identity, &manifest, input, DEVICE_UUID, now_ms),
+        create_block(
+            &identity,
+            &manifest,
+            NEW_BLOCK_UUID,
+            "again".to_string(),
+            DEVICE_UUID,
+            now_ms,
+        ),
+    ] {
+        match result {
+            Err(FfiVaultError::BlockUuidInTrash { uuid_hex }) => {
+                assert_eq!(uuid_hex.as_str(), "ab".repeat(16));
+            }
+            other => panic!("expected BlockUuidInTrash, got {other:?}"),
+        }
+    }
+
+    assert_eq!(fs::read(&manifest_path).unwrap(), before);
+    let uuid_hex = uuid_hex_hyphenated(&NEW_BLOCK_UUID);
+    let block_file = format!("blocks/{uuid_hex}.cbor.enc");
+    assert!(!tmp.path().join(block_file).exists());
+    assert!(manifest.find_block(&NEW_BLOCK_UUID).is_none());
 }

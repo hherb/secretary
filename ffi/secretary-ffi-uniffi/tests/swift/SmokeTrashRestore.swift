@@ -4,7 +4,7 @@
 //   - Assert 31: trash + restore round-trip preserves the block payload
 //   - Assert 32: trash_block(unknown_uuid) → VaultError.BlockNotFound
 //   - Assert 33: restore_block on never-trashed UUID → BlockNotInTrash
-//   - Assert 34: restore_block on live UUID (trashed → re-saved) →
+//   - Assert 34: restore_block on live UUID (trashed → restored) →
 //     BlockUuidAlreadyLive
 
 import Foundation
@@ -122,7 +122,7 @@ func runTrashRestoreAsserts(env: SmokeEnv) {
         check(false, "restore_block never-trashed setup threw \(error)")
     }
 
-    // Assert 34: restore_block on live UUID (trashed → re-saved) → BlockUuidAlreadyLive.
+    // Assert 34: restore_block on live UUID (trashed → restored) → BlockUuidAlreadyLive.
     do {
         let (identity, manifest, tmp) = try _freshWritableVault(env: env)
         defer { identity.wipe() }
@@ -147,14 +147,10 @@ func runTrashRestoreAsserts(env: SmokeEnv) {
             deviceUuid: b5DeviceUuid,
             nowMs: 2_000
         )
-        try saveBlock(
+        try restoreBlock(
             identity: identity,
             manifest: manifest,
-            input: BlockInput(
-                blockUuid: b5BlockUuid,
-                blockName: "v2",
-                records: []
-            ),
+            blockUuid: b5BlockUuid,
             deviceUuid: b5DeviceUuid,
             nowMs: 3_000
         )

@@ -195,13 +195,9 @@ def test_restore_block_live_collision_raises_block_uuid_already_live(
             secretary_ffi_py.trash_block(
                 identity, manifest, NEW_BLOCK_UUID, DEVICE_UUID, NOW_MS_BASE + 1_000
             )
-            # Re-save the block — now live AND trashed.
-            secretary_ffi_py.save_block(
-                identity,
-                manifest,
-                BlockInput(NEW_BLOCK_UUID, "newer", []),
-                DEVICE_UUID,
-                NOW_MS_BASE + 1_500,
+            # A first restore makes the block live again.
+            secretary_ffi_py.restore_block(
+                identity, manifest, NEW_BLOCK_UUID, DEVICE_UUID, NOW_MS_BASE + 1_500
             )
 
             with pytest.raises(VaultBlockUuidAlreadyLive):

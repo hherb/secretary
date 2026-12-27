@@ -188,6 +188,7 @@ pub(crate) fn map_core_vault_error_purge(e: VaultError) -> FfiVaultError {
         | VaultError::CannotRevokeOwner
         | VaultError::MissingRecipientCard { .. }
         | VaultError::BlockUuidAlreadyLive { .. }
+        | VaultError::BlockUuidInTrash { .. }
         | VaultError::RestoreVerificationFailed { .. }
         | VaultError::RestoreTargetMissing { .. }
         // #399: restore-only; unreachable from purge_block, listed for
@@ -363,6 +364,7 @@ pub(crate) fn map_core_vault_error_empty_trash(e: VaultError) -> FfiVaultError {
         | VaultError::CannotRevokeOwner
         | VaultError::MissingRecipientCard { .. }
         | VaultError::BlockUuidAlreadyLive { .. }
+        | VaultError::BlockUuidInTrash { .. }
         | VaultError::RestoreVerificationFailed { .. }
         | VaultError::RestoreTargetMissing { .. }
         // #399: restore-only; unreachable from empty_trash, listed for

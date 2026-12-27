@@ -76,12 +76,13 @@ use device::{
 };
 use errors::{
     CorruptVault, InvalidMnemonic, VaultBlockNotFound, VaultBlockNotInTrash, VaultBlockPurged,
-    VaultBlockUuidAlreadyLive, VaultCannotDeleteOwnerContact, VaultCannotRevokeOwner,
-    VaultCardDecodeFailure, VaultChangedOnDisk, VaultContactAlreadyExists, VaultContactNotFound,
-    VaultCorruptVault, VaultDeviceSlotNotFound, VaultDeviceUuidMismatch, VaultFolderInvalid,
-    VaultFolderNotEmpty, VaultInvalidMnemonic, VaultMismatch, VaultMismatchFolder,
-    VaultMissingRecipientCard, VaultNeedsRepair, VaultNotAuthor, VaultRecipientAlreadyPresent,
-    VaultRecipientNotPresent, VaultRecordNotFound, VaultRepairRejected, VaultRollbackDetected,
+    VaultBlockUuidAlreadyLive, VaultBlockUuidInTrash, VaultCannotDeleteOwnerContact,
+    VaultCannotRevokeOwner, VaultCardDecodeFailure, VaultChangedOnDisk, VaultContactAlreadyExists,
+    VaultContactNotFound, VaultCorruptVault, VaultDeviceSlotNotFound, VaultDeviceUuidMismatch,
+    VaultFolderInvalid, VaultFolderNotEmpty, VaultInvalidMnemonic, VaultMismatch,
+    VaultMismatchFolder, VaultMissingRecipientCard, VaultNeedsRepair, VaultNotAuthor,
+    VaultRecipientAlreadyPresent, VaultRecipientNotPresent, VaultRecordNotFound,
+    VaultRecordUuidAlreadyInBlock, VaultRepairRejected, VaultRollbackDetected,
     VaultSaveCryptoFailure, VaultSyncBlockCopyUnavailable, VaultSyncDecisionsIncomplete,
     VaultSyncEvidenceStale, VaultSyncFailed, VaultSyncInProgress, VaultSyncStateCorrupt,
     VaultSyncStateVaultMismatch, VaultWrongDeviceSecretOrCorrupt, VaultWrongMnemonicOrCorrupt,
@@ -278,6 +279,15 @@ fn secretary_ffi_py(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add(
         "VaultBlockNotInTrash",
         py.get_type::<VaultBlockNotInTrash>(),
+    )?;
+    // #771 / #1016: an insert under a uuid that is taken.
+    m.add(
+        "VaultBlockUuidInTrash",
+        py.get_type::<VaultBlockUuidInTrash>(),
+    )?;
+    m.add(
+        "VaultRecordUuidAlreadyInBlock",
+        py.get_type::<VaultRecordUuidAlreadyInBlock>(),
     )?;
     // #399: restore_block against a purged block.
     m.add("VaultBlockPurged", py.get_type::<VaultBlockPurged>())?;

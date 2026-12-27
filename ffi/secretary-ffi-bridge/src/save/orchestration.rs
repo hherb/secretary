@@ -60,6 +60,8 @@ use crate::vault::OpenVaultManifest;
 ///
 /// # Errors
 ///
+/// - [`FfiVaultError::BlockUuidInTrash`] — `input.block_uuid` names a
+///   trashed or purged block, not a live one (#771). Nothing is written.
 /// - [`FfiVaultError::CorruptVault`] — either handle has been wiped, or (on
 ///   an update) the existing block cannot be read and verified: an update
 ///   carries that block's hidden state forward, so it refuses rather than
@@ -180,10 +182,11 @@ pub fn save_block(
 }
 
 /// Map [`secretary_core::vault::VaultError`] to [`FfiVaultError`] per the
-/// spec §6 error table. IO failures fold to `FolderInvalid`; everything
-/// else folds to `SaveCryptoFailure` (since for save these are by
-/// construction in-memory failures on already-validated inputs, not
-/// on-disk corruption).
+/// spec §6 error table. `ManifestChangedOnDisk` and `BlockUuidInTrash` (both
+/// refused before any write) stay typed; IO failures fold to `FolderInvalid`;
+/// everything else folds to `SaveCryptoFailure` (since for save these are by
+/// construction in-memory failures on already-validated inputs, not on-disk
+/// corruption).
 ///
 /// Per-variant arms (no `_ =>` catchall) per issue #40: adding a new
 /// `core::VaultError` variant becomes a *compile* error here rather than
@@ -200,6 +203,10 @@ pub(crate) fn map_core_vault_error(e: VaultError) -> FfiVaultError {
     match &e {
         // #101: stale-session guard refused before any write.
         VaultError::ManifestChangedOnDisk => FfiVaultError::VaultChangedOnDisk,
+        // #771: an insert under a trashed uuid, refused before any write.
+        VaultError::BlockUuidInTrash { block_uuid } => FfiVaultError::BlockUuidInTrash {
+            uuid_hex: detail::uuid_hex(block_uuid),
+        },
         e @ VaultError::Io { .. } => FfiVaultError::FolderInvalid {
             detail: detail::gated(e),
         },

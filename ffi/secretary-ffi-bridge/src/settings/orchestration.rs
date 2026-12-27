@@ -1,7 +1,7 @@
 //! Vault I/O for the settings record: `read_settings` (find-block → read →
-//! parse) and `write_settings` (find-or-create block → serialize → save).
-//! Composed from the bridge's own `read_block` / `save_block`; no direct core
-//! access. Warnings are returned to the (Rust) caller — desktop surfaces them;
+//! parse) and `write_settings` (find, restore or create block → serialize →
+//! save). Composed from the bridge's own `read_block` / `restore_block` /
+//! `save_block`; no direct core access. Warnings are returned to the (Rust) caller — desktop surfaces them;
 //! the FFI wrappers drop them (mobile does not consume them).
 
 use secretary_core::crypto::secret::SecretString;
@@ -11,6 +11,7 @@ use super::schema::{deterministic_uuid_16, Settings, SETTINGS_BLOCK_NAME, SETTIN
 use crate::error::detail;
 use crate::error::FfiVaultError;
 use crate::identity::UnlockedIdentity;
+use crate::restore::restore_block;
 use crate::save::{save_block, BlockInput, FieldInput, FieldInputValue, RecordInput};
 use crate::vault::OpenVaultManifest;
 use crate::{read_block, BlockReadOutput};
@@ -23,6 +24,50 @@ fn find_settings_block_uuid(manifest: &OpenVaultManifest) -> Option<[u8; 16]> {
         .into_iter()
         .find(|bs| bs.block_name == SETTINGS_BLOCK_NAME)
         .map(|bs| bs.block_uuid)
+}
+
+/// The settings block's uuid after `skipped` earlier ones could not be reused.
+/// Deterministic, so two devices that both write after a purge land on one
+/// block. Format-frozen, like [`SETTINGS_BLOCK_NAME`].
+fn settings_block_uuid(skipped: u32) -> [u8; 16] {
+    match skipped {
+        0 => deterministic_uuid_16(SETTINGS_BLOCK_NAME),
+        n => deterministic_uuid_16(&format!("{SETTINGS_BLOCK_NAME}/{n}")),
+    }
+}
+
+/// The uuid to save under when no live block has the settings name. No block
+/// can be inserted under a trashed uuid (#771), so a trashed settings block is
+/// restored first. One that was purged, or whose trash file or recipient card
+/// is gone or damaged, cannot be, so its successor uuid is used: the write
+/// replaces every setting, so nothing in the old block is needed. The clients
+/// hide only the first uuid, so they list a successor (#1019). A trashed block
+/// with a pre-spec random uuid is not recognised, so a new one is created.
+fn claim_settings_block_uuid(
+    identity: &UnlockedIdentity,
+    manifest: &OpenVaultManifest,
+    device_uuid: [u8; 16],
+    now_ms: u64,
+) -> Result<[u8; 16], FfiVaultError> {
+    // A wiped handle reads as an empty trash; `save_block` then reports it.
+    let trash = manifest.manifest_body().map_or(Vec::new(), |m| m.trash);
+    let mut skipped = 0;
+    loop {
+        let uuid = settings_block_uuid(skipped);
+        if !trash.iter().any(|t| t.block_uuid == uuid) {
+            return Ok(uuid);
+        }
+        match restore_block(identity, manifest, uuid, device_uuid, now_ms) {
+            Ok(()) => return Ok(uuid),
+            Err(
+                FfiVaultError::BlockPurged { .. }
+                | FfiVaultError::BlockNotInTrash { .. }
+                | FfiVaultError::CorruptVault { .. }
+                | FfiVaultError::MissingRecipientCard { .. },
+            ) => skipped += 1,
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 /// Read the settings record from an unlocked vault. Returns
@@ -108,9 +153,14 @@ pub fn read_settings(
 }
 
 /// Persist the settings record. Creates the settings block on first write
-/// (lazy creation; `deterministic_uuid_16(SETTINGS_BLOCK_NAME)` fallback),
-/// replaces it in-place on subsequent writes (same `block_uuid`). Serializes
-/// **all four** fields, so a partial update never drops a field.
+/// (lazy creation) under a deterministic uuid, restoring it from the trash if
+/// it is there and moving to a successor uuid if it was purged or cannot be
+/// restored (#771), and replaces it in-place on subsequent writes (same
+/// `block_uuid`). Serializes **all four** fields, so a partial update never
+/// drops a field.
+///
+/// A restore is its own manifest write: if the save after it fails, the old
+/// settings are live again, and the next write replaces them.
 ///
 /// Bounds are the CALLER's responsibility (uniffi/pyo3 wrappers and desktop
 /// call `validate_save_settings` first); an out-of-range value here clamps on
@@ -119,7 +169,9 @@ pub fn read_settings(
 /// # Errors
 /// Propagates `save_block`'s errors (`CorruptVault` on a wiped handle or an
 /// existing settings block that cannot be read and verified, `FolderInvalid`
-/// on I/O, `SaveCryptoFailure` on crypto/encoding).
+/// on I/O, `SaveCryptoFailure` on crypto/encoding, `VaultChangedOnDisk` on a
+/// stale session), and the last three from [`restore_block`] too when the
+/// settings block is in the trash.
 pub fn write_settings(
     identity: &UnlockedIdentity,
     manifest: &OpenVaultManifest,
@@ -127,8 +179,10 @@ pub fn write_settings(
     device_uuid: [u8; 16],
     now_ms: u64,
 ) -> Result<(), FfiVaultError> {
-    let block_uuid = find_settings_block_uuid(manifest)
-        .unwrap_or_else(|| deterministic_uuid_16(SETTINGS_BLOCK_NAME));
+    let block_uuid = match find_settings_block_uuid(manifest) {
+        Some(uuid) => uuid,
+        None => claim_settings_block_uuid(identity, manifest, device_uuid, now_ms)?,
+    };
     let record_uuid = deterministic_uuid_16(SETTINGS_RECORD_TYPE);
 
     let fields: Vec<FieldInput> = serialize_settings(settings)
