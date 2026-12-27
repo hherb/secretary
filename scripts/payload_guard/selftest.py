@@ -1199,12 +1199,12 @@ def check_real_scan_shadow_wiring_is_live() -> list[str]:
     1. The UNTOUCHED tree scans OK. This alone pins `gated_field_types`'s
        PRE-EXISTING, IDENTICAL wiring hole for free (mitigating context
        from review): severing `gated_field_types=root.gated_field_types`
-       denies every one of the ~27 real `detail: Detail` fields
+       denies every one of the real `detail: Detail` fields
        immediately, no decoy needed — so a clean-tree baseline assertion
        catches it without a line of code written specifically for it.
     2. Planting a decoy `pub struct Detail { .. }` — a throwaway
        `.rs` file under the BRIDGE root, needing NO gated field of its own
-       (the ~27 EXISTING real ones are what a LIVE shadow set catches) —
+       (the EXISTING real ones are what a LIVE shadow set catches) —
        makes the scan FAIL. This pins the `discover_local_detail_decoys`
        TERM: an EMPTY (severed) shadow set has nothing to catch on today's
        clean tree, so only a POSITIVE probe like this observes it; step 1

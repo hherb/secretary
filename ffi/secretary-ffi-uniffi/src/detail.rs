@@ -96,7 +96,7 @@ pub(crate) fn repeated_record_uuid(index: usize) -> String {
 ///
 /// This is a PROJECTION, not a gate: it re-derives nothing and vouches for
 /// nothing. It exists so the unwrap has ONE named home per wrapper crate
-/// rather than 25 inline `.into_string()` call sites — the same reason rule
+/// rather than dozens of inline `.into_string()` call sites — the same reason rule
 /// E5 confines `format!` to this file. Guard rule E3 accepts a call to it
 /// because `Detail` sits in `SAFE_PARAM_TYPES`; the inline spelling
 /// (`detail: detail.into_string()`) matches none of E3's accepted shapes and

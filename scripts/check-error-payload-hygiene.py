@@ -185,10 +185,10 @@ around `.to_string()` (which E5 does NOT cover).
 
 THE #500 NEWTYPE — WHAT THE COMPILER ENFORCES, AND WHERE THAT STOPS
 --------------------------------------------------------------------
-All 27 gated payload fields in `ffi/secretary-ffi-bridge` are declared
+Every gated payload field in `ffi/secretary-ffi-bridge` is declared
 `Detail` (`error/detail.rs`'s `pub struct Detail(String)`), whose inner
 field is PRIVATE to that one file. A `String` therefore does not TYPECHECK
-in any of those 27 positions, however it was produced — including through
+in any of those positions, however it was produced — including through
 every E3 laundering shape the LIMITS below enumerate as unwatched, and
 through shapes nobody has enumerated. For those declarations this is a
 compiler guarantee, not a text one, and E3 is defence in depth over it.
@@ -208,24 +208,25 @@ repeated review finding of the predecessor branch (#496):
      a gate (design §4). Mind the SPELLING, because the obvious one denies:
      every gated-field initializer THAT UNWRAPS A BRIDGE PAYLOAD routes
      through `detail::project(d)`, whose whole body is the single
-     `Detail::into_string()` — 25 such sites in ffi-uniffi, 2 in ffi-py
-     (`repair_preview.rs:45,83`) — because the inline
+     `Detail::into_string()` — most such sites are in ffi-uniffi, the
+     rest in ffi-py's `repair_preview.rs` — because the inline
      `detail: detail.into_string()` matches no E3 arm (`WP6`). `project` is
      NOT a fourth shape: it is a call into the crate's sanctioned module,
      the same `detail::*` shape listed in E3 above. The wrapper's OWN
      authored diagnostics never held a `Detail` and take the other shapes
-     — ffi-uniffi has 19 such production initializers, 13 string literals
-     plus 6 further `detail::*` constructor calls. ffi-py's 17 BARE
-     `.into_string()` calls in `errors.rs` are all `new_err(...)`
-     ARGUMENTS, a position E3 does not read at all. RECEIVER CENSUS,
-     re-derived in final review, where the earlier wording ("17 bare
-     `detail.into_string()` calls") was wrong about the RECEIVER though
-     not about the count or the position: 11 of the 17 have receiver
-     `detail`; the other SIX carry a different gated name — 4 `uuid_hex`
-     (`errors.rs:135,140,180,183`), 1 `recipient_fingerprint_hex` (`:163`)
-     and 1 `block_uuid_hex` (`:208`). An 18th `.into_string()` exists and
-     is NOT one of these: `detail.rs:126`, the whole body of `project`.
-  2. THE GUARANTEE IS PER DECLARATION, NOT PER ROOT. It covers the 27
+     — in ffi-uniffi's production code those are string literals plus
+     calls to the other `detail::*` constructors (`arg_len`,
+     `indexed_arg_len`, `nested_indexed_arg_len`, `range`,
+     `repeated_record_uuid`). ffi-py's BARE `.into_string()` calls in
+     `errors.rs` are all `new_err(...)` ARGUMENTS, a position E3 does not
+     read at all. Their RECEIVER is not always `detail`: some carry
+     another gated name (`uuid_hex`, `recipient_fingerprint_hex`,
+     `block_uuid_hex`). The one `.into_string()` in ffi-py outside
+     `errors.rs` is the whole body of `detail.rs`'s `project`.
+     NO COUNTS ARE GIVEN HERE (#1018): each one moved with every error
+     variant or constructor added, no gate checked them, and none of
+     these conclusions depends on one. Re-derive them by grep.
+  2. THE GUARANTEE IS PER DECLARATION, NOT PER ROOT. It covers the
      fields that ARE declared with the bridge's real `Detail`. A NEW bridge
      error type can still declare its gated field as a RENAMING IMPORT of
      `String` — `use std::string::String as Detail;` — which compiles, and
@@ -317,7 +318,7 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   WHERE THIS WHOLE SUB-LIST APPLIES, as of #500: the shapes below are
   what E3's TEXT does not see, and they remain exactly that on the TWO
   WRAPPER ROOTS, whose error types keep `detail: String`. On the BRIDGE
-  they no longer reach a gated field at all — those 27 fields are the
+  they no longer reach a gated field at all — those fields are the
   `Detail` newtype, so every shape here fails to TYPECHECK rather than
   merely evading a regex (see "THE #500 NEWTYPE" above, including the
   renaming-import boundary on that guarantee). Read the list as
@@ -403,10 +404,11 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
       `vault/mod.rs — RepairRejected`), and it sits inside `detail.rs`,
       where building a `Detail` is the file's entire job. Every OTHER
       bridge match of the census grep is test code, an `#[error(...)]`
-      attribute, a COMMENT of either form — four plain `//` LINE comments
-      (`repair/orchestration.rs:133`, `error/vault/from_core.rs:115`,
-      `:123`, `:133`, moved out of `error/vault/mod.rs` by #729) plus one
-      `///` DOC comment (`error/unlock.rs:57`), all five
+      attribute, a `use crate::error::{detail, ..}` import
+      (`edit/uuid_collision.rs`, new at #1020), a COMMENT of either form
+      — four plain `//` LINE comments (one in `repair/orchestration.rs`,
+      three in `error/vault/from_core.rs`) plus one `///` DOC comment
+      (in `error/unlock.rs`), all five
       shipped rather than test code — or a `{detail}` interpolation in an
       assertion message. None of which is a pattern bind. ("a doc comment"
       alone was wrong for four of the five, and is corrected here rather
@@ -472,16 +474,15 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   producer using any of them to build a gated-field argument passes
   silently. Verified by execution:
   `grep -rnE "push_str|write!\s*\(|\.join\s*\(|String::from\s*\(" \
-  ffi/secretary-ffi-py/src ffi/secretary-ffi-uniffi/src` returns NINE
-  hits and zero live composition sites today (three are `String::from\s*\(`
-  matching as a substring of `SecretString::from(`; four are
-  `core_test_data_dir().join(...)` — `Path::join`, not `str`/`String`
-  `.join()`, all four `#[cfg(test)]`-only; and TWO — re-derived in final
-  review, where this count still read "seven" — are
-  `ffi/secretary-ffi-py/src/detail.rs:17-18`, the doc comment that NAMES
-  these very constructs, i.e. the census matching its own prose). The
-  SUBSTANCE is unchanged by the correction: zero live composition sites
-  either way. `push_str` and `write!` /
+  ffi/secretary-ffi-py/src ffi/secretary-ffi-uniffi/src` returns zero
+  live composition sites today. Every hit is one of three kinds (re-run
+  at #1018; the hit counts this paragraph gave had gone stale twice, so
+  it gives none): `String::from\s*\(` matching as a substring of
+  `SecretString::from(`; a `.join(...)` on a path — `Path::join`, not
+  `str`/`String` `.join()` — every one inside a `#[cfg(test)]` module;
+  and the module doc comment of `ffi/secretary-ffi-py/src/detail.rs`,
+  which NAMES these very constructs, i.e. the census matching its own
+  prose. Outside that doc comment `push_str` and `write!` /
   `writeln!` do not appear at all; `+` string concatenation is not
   census-able by grep (indistinguishable from arithmetic `+`) and is named
   as uncovered on its construction merits alone. Separately, `.to_string()`
@@ -538,7 +539,8 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   what admits each wrapper crate's `pub(crate) fn project(d: Detail) ->
   String`, the single named home for the unwrap uniffi's UDL `string` and
   PyO3's exception messages require. `WN4` pins the acceptance (removing
-  `Detail` from the set fires it AND reds the real scan at 27 sites); `WP6`
+  `Detail` from the set fires it AND reds the real scan at every
+  `detail::project` site); `WP6`
   pins that the widening did NOT also legalise the inline spelling
   `detail: detail.into_string()`, which matches no accepted shape.
   QUALIFIED: "structural" holds only while `Detail` in that position RESOLVES
@@ -669,27 +671,28 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
       in `ffi/secretary-ffi-uniffi/src/namespace/mod.rs`
       (`uuid_from_vec`, `array32_from_vec_into`, `uuid_from_vec_at`,
       `array32_from_vec_at`, `uuid_from_vec_nested_at`). Each forwards
-      its OWN `&'static str` parameter one hop. All 54 production call
-      sites across those six enclosing functions were read and do pass a
-      literal, and the six are recorded as individually justified
+      its OWN `&'static str` parameter one hop. Every production call
+      site of those six enclosing functions passes a literal (read at
+      #500, re-checked by script at #1018), and the six are recorded as individually justified
       allowlist entries (Section 5) rather than waved through by
       widening the rule — an "any function forwarding its own
       `&'static str`" shape rule is not enforcement but a strictly WIDER
       acceptance, and would delete the checkpoint a new direct forwarder
       currently trips.
       THE THREE E3 CANNOT SEE are in `ffi/secretary-ffi-py/src/errors.rs`
-      — `:231`, `:249-254` and `:265` (`uuid_array_or_value_error`,
-      `indexed_uuid_array_or_value_error`, `array32_or_value_error`) —
+      — `uuid_array_or_value_error`,
+      `indexed_uuid_array_or_value_error` and
+      `array32_into_or_value_error` —
       each forwarding its own `field: &'static str` one hop into
       `crate::detail::arg_len` / `indexed_arg_len`, the IDENTICAL shape
       the six Section 5 rows exist for. They sit in
       `PyValueError::new_err(...)` ARGUMENT position, and
       `_hint_args_are_literal` is reachable only from
       `initializer_is_gated`, so E3 never inspects them: no finding, no
-      Section 5 row, and their 43 call sites (40 + 1 + 2, by grep) fall
-      OUTSIDE the "54 call sites were read" claim above. The source
-      comments at `errors.rs:224-228` and `:237-242` do record a by-hand
-      review, so this is a SCOPE error rather than an unreviewed hole —
+      Section 5 row, and their call sites fall OUTSIDE the "every call
+      site passes a literal" claim above, though the same #1018 script
+      found a literal at each. The doc comments on the first two do
+      record a by-hand review, so this is a SCOPE error rather than an unreviewed hole —
       but the same argument-position blindness that hides them is what
       **#498** owns structurally: an `enum ArgField` replacing the
       `&'static str` parameter removes the shape on both sides of the

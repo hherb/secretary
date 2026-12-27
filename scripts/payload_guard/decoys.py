@@ -191,9 +191,9 @@ def discover_local_detail_decoys(
        blind spot rule E4 records for `GatedDetail`, and it is the reason
        the entry point's "THE #500 NEWTYPE" section states the compiler
        guarantee as PER DECLARATION rather than per root. Tracked by
-       #512 (this and the `GatedDetail` twin, one root cause): the 27 fields
+       #512 (this and the `GatedDetail` twin, one root cause): the fields
        that ARE the bridge's real `Detail` cannot hold a `String`; a
-       28th, newly written against an aliased import, can.
+       new one, written against an aliased import, can.
     """
     for label, raw in sources:
         if exempt_label is not None and label.replace("\\", "/") == exempt_label:

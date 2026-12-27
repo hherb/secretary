@@ -9,7 +9,7 @@ point's module docstring first for the WHY and THE BRIDGE RULES.
 WHAT THIS RULE IS, PER ROOT (#500) — the two are NOT the same and flattening
 them is the specific overclaim this branch exists to avoid:
 
-* **Bridge (`ffi/secretary-ffi-bridge/src/**`) — DEFENCE IN DEPTH.** All 27
+* **Bridge (`ffi/secretary-ffi-bridge/src/**`) — DEFENCE IN DEPTH.** All the
   gated fields there are the `Detail` newtype (`error/detail.rs`), whose
   private inner field makes a `String` fail to TYPECHECK in the position.
   Rule E2's accepted set for this root was narrowed to `{Detail}` to match
@@ -38,26 +38,25 @@ them is the specific overclaim this branch exists to avoid:
   wrapper's own construction site, so it is a PROJECTION, not a gate. Its
   SPELLING is not free: every gated-field initializer THAT UNWRAPS A BRIDGE
   PAYLOAD routes through `detail::project(d)`, whose whole body is the
-  single `Detail::into_string()` — 25 such sites in ffi-uniffi, 2 in ffi-py
-  (`repair_preview.rs:45,83`) — because the inline
+  single `Detail::into_string()` — most such sites are in ffi-uniffi, the
+  rest in ffi-py's `repair_preview.rs` — because the inline
   `detail: detail.into_string()` matches none of THIS rule's accepted shapes
   and denies (`WP6`). `project` is NOT a fourth shape: it is a call into the
   crate's sanctioned module — `initializer_is_gated`'s arm 2, below, the
   same shape any other `detail::*` call takes. The wrapper's OWN authored
-  diagnostics never held a `Detail` and take the other shapes — ffi-uniffi
-  has 19 such production initializers, 13 string literals plus 6 further
-  `detail::*` constructor calls. ffi-py's 17 BARE `.into_string()` calls in
+  diagnostics never held a `Detail` and take the other shapes — in
+  ffi-uniffi's production code, string literals plus calls to the other
+  `detail::*` constructors. ffi-py's BARE `.into_string()` calls in
   `errors.rs` are all `new_err(...)` ARGUMENTS, a position this rule does
-  not read at all. RECEIVER CENSUS, corrected in final review (this text
-  and the entry point's twin both said "17 bare `detail.into_string()`",
-  right about the count and the position, wrong about the receiver): 11
-  have receiver `detail`, and SIX carry another gated name — 4 `uuid_hex`,
-  1 `recipient_fingerprint_hex`, 1 `block_uuid_hex`. An 18th
-  `.into_string()` in the crate is `detail.rs:126`, the whole body of
-  `project`, and is not one of the 17.
+  not read at all. Their RECEIVER is not always `detail`: some carry
+  another gated name (`uuid_hex`, `recipient_fingerprint_hex`,
+  `block_uuid_hex`). The one `.into_string()` in that crate outside
+  `errors.rs` is the whole body of `detail.rs`'s `project`. No counts are
+  given (#1018): they moved with every variant added and no conclusion
+  here depends on one.
 
 The bridge's guarantee is also per DECLARATION rather than per root: it
-covers the 27 fields that hold the real type. A NEW bridge error type
+covers the fields that hold the real type. A NEW bridge error type
 declaring its gated field through a renaming import (`use
 std::string::String as Detail;`) compiles, and passes both E2 and this rule
 — verified by execution, and tracked by #512. See
@@ -124,7 +123,7 @@ SANCTIONED_CTOR_RE = re.compile(r"pub\(crate\)\s+fn\s+([a-z_][a-z0-9_]*)\s*\(")
 # It is what lets each WRAPPER crate's `detail.rs` declare the projection
 # `pub(crate) fn project(d: Detail) -> String` that unwraps a bridge payload
 # into the `String` uniffi's UDL and PyO3's exceptions require. Without it that
-# constructor is dropped from the sanctioned set and all ~27 wrapper projection
+# constructor is dropped from the sanctioned set and all the wrapper projection
 # arms deny — while the alternative spelling (`detail: detail.into_string()`
 # inline) denies too, being neither shape 4 nor shape 5. Routing the unwrap
 # through the crate's own sanctioned module is the same sink-pinning move E5
