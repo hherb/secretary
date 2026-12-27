@@ -2624,23 +2624,22 @@ Four boundaries, each stated as a boundary rather than a caveat:
   **that unwraps a bridge payload** routes through `detail::project(d)`,
   whose whole body is the single `Detail::into_string()` — most such sites
   are in ffi-uniffi, the rest in ffi-py's `repair_preview.rs` — because the
-  inline
-  `detail: detail.into_string()` matches no E3 arm and denies (`WP6`; each
-  crate's `detail.rs` says so outright). `project` is not a fourth arm: it
-  is a call into the crate's sanctioned module, i.e. the `detail::*` arm the
-  rule summary above already lists. The wrapper's OWN authored diagnostics
-  — which never held a `Detail` — take the other two arms: in ffi-uniffi's
-  production code, string literals plus calls to the other `detail::*`
-  constructors (`arg_len`, `indexed_arg_len`, `nested_indexed_arg_len`,
-  `range`, `repeated_record_uuid`). ffi-py's *bare* `.into_string()` calls
-  in `errors.rs` are all `new_err(...)` **arguments**, a position E3 does
-  not read at all, and their receiver is not always `detail`: some carry
-  another gated name (`uuid_hex`, `recipient_fingerprint_hex`,
-  `block_uuid_hex`). **This bullet gives no counts since #1018**: each one
-  moved with every error variant or constructor added, no gate checked
-  them, and none of the conclusions depends on one. Re-derive by grep. The
-  design doc's §4 exists for this sentence — do not flatten the two roots
-  into one claim.
+  inline `detail: detail.into_string()` matches no E3 arm and denies (`WP6`;
+  each crate's `detail.rs` says so outright). `project` is not a fourth arm:
+  it is a call into the crate's sanctioned module, i.e. the `detail::*` arm
+  the rule summary above already lists. The wrapper's OWN authored
+  diagnostics — which never held a `Detail` — take the other two arms: in
+  ffi-uniffi's production code, string literals plus calls to the other
+  `detail::*` constructors (`arg_len`, `indexed_arg_len`,
+  `nested_indexed_arg_len`, `range`, `repeated_record_uuid`). ffi-py's *bare*
+  `.into_string()` calls in `errors.rs` are all `new_err(...)` **arguments**,
+  a position E3 does not read at all, and their receiver is not always
+  `detail`: some carry another gated name (`uuid_hex`,
+  `recipient_fingerprint_hex`, `block_uuid_hex`). **This bullet gives no
+  counts since #1018**: each one moved with every error variant or
+  constructor added, no gate checked them, and none of the conclusions
+  depends on one. Re-derive by grep. The design doc's §4 exists for this
+  sentence — do not flatten the two roots into one claim.
 - **The guarantee is per DECLARATION, not per root.** It covers the
   fields that hold the real type. A NEW bridge error type can still declare
   its gated field through a renaming import — `use std::string::String as
@@ -2829,8 +2828,9 @@ claiming more coverage than the code delivers:
   every one inside `#[cfg(test)]`; and the module doc comment of
   `ffi/secretary-ffi-py/src/detail.rs`, which names these very constructs,
   i.e. the census matching its own prose. Outside that doc comment
-  `push_str` / `write!` / `writeln!` do not appear at all; `+` string concatenation isn't
-  census-able by grep and is named here on its construction merits alone.
+  `push_str` / `write!` / `writeln!` do not appear at all; `+` string
+  concatenation isn't census-able by grep and is named here on its
+  construction merits alone.
   Separately, `.to_string()` — which by itself only ever RENDERS one value —
   IS censused across every production receiver in both wrapper crates: the
   receiver is always one of two shapes that cannot carry runtime secret
@@ -2848,8 +2848,10 @@ claiming more coverage than the code delivers:
   sanctioned `detail.rs`, where a `pub(crate) use` would re-export the
   macro crate-wide. A `macro_rules!` wrapping `format_args!` there does the
   same without the word `as`, so `detail.rs` may not define one at all
-  (`WP13`-`WP16`, `WN5`). `E5` also SKIPS `#[cfg(test)]` spans —
-  ten live sites depend on that, and `WN3` is the only thing pinning it.
+  (`WP13`-`WP16`, `WN5`). `E5` also SKIPS `#[cfg(test)]` spans — the
+  `format!("{err}")` test assertions in ffi-uniffi's `errors/vault.rs` and
+  `errors/unlock.rs` and in ffi-py's `errors.rs` depend on that, and `WN3`
+  is the only thing pinning it.
 - **`E3`'s signature gate, and the two decoy classes it is matched by
   spelling against.** The `&str` half is CLOSED (#496 opened it, #504 closed
   it), and is kept here because prior versions of this file called it open.
@@ -2949,24 +2951,22 @@ claiming more coverage than the code delivers:
       `array32_from_vec_into`, `uuid_from_vec_at`, `array32_from_vec_at`,
       `uuid_from_vec_nested_at`), each forwarding its *own* `&'static str`
       parameter one hop. Every production call site of those six enclosing
-      functions passes a literal (read at #500, re-checked by script at
-      #1018); the six are
-      recorded as individually justified allowlist entries (Section 5)
-      rather than waved through by a wider rule. The **three E3 cannot
-      see** are in `ffi/secretary-ffi-py/src/errors.rs` —
-      `uuid_array_or_value_error`, `indexed_uuid_array_or_value_error` and
-      `array32_into_or_value_error` — forwarding their own
-      `field: &'static str` into
+      functions passes a literal (read at #500; the `field` argument of every
+      call re-read at #1018); the six are recorded as individually justified
+      allowlist entries (Section 5) rather than waved through by a wider
+      rule. The **three E3 cannot see** are in
+      `ffi/secretary-ffi-py/src/errors.rs` — `uuid_array_or_value_error`,
+      `indexed_uuid_array_or_value_error` and `array32_into_or_value_error` —
+      forwarding their own `field: &'static str` into
       `crate::detail::arg_len` / `indexed_arg_len` in
       `PyValueError::new_err(...)` **argument** position.
-      `_hint_args_are_literal` is reachable only from
-      `initializer_is_gated`, so E3 never inspects them: no finding, no
-      Section 5 row, and their call sites sit outside the "every call site
-      passes a literal" claim, though the same #1018 script found a literal
-      at each. The doc comments on the first two do record a by-hand
-      review, so this is a **scope error,
-      not an unreviewed hole** — and it is the same argument-position
-      blindness **#498** owns structurally.
+      `_hint_args_are_literal` is reachable only from `initializer_is_gated`,
+      so E3 never inspects them: no finding, no Section 5 row, and their call
+      sites sit outside the "every call site passes a literal" claim, though
+      the #1018 re-read found a literal at each. The doc comments on the
+      first two do record a by-hand review, so this is a **scope error, not
+      an unreviewed hole** — and it is the same argument-position blindness
+      **#498** owns structurally.
   This **watches** the door, it does not remove it, and two evasions of the
   Section 5 entries scan clean today: a caller-side
   `uuid_from_vec(b, e.to_string().leak())` (no `format!`, so `E5` has nothing

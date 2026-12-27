@@ -95,7 +95,7 @@ data-free by `E1`'s tiers, OR be declared EXACTLY one of `ScanRoot.
 gated_field_types` under one of the six names in `GATED_FIELD_NAMES` — a
 PER-ROOT set (#500), not a single hardcoded spelling: the two wrapper roots
 accept `String` only (uniffi's UDL must project a `string`, PyO3 exceptions
-take a message), while the BRIDGE accepts `Detail` ALONE. #500 moved all 27
+take a message), while the BRIDGE accepts `Detail` ALONE. #500 moved all
 of the bridge's gated fields to that newtype and then NARROWED the root's
 accepted set to it, so a new bridge error type cannot opt back out by
 declaring the old `String` spelling (`BP51` pins the denial, `BN28` the
@@ -405,20 +405,19 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
       where building a `Detail` is the file's entire job. Every OTHER
       bridge match of the census grep is test code, an `#[error(...)]`
       attribute, a `use crate::error::{detail, ..}` import
-      (`edit/uuid_collision.rs`, new at #1020), a COMMENT of either form
-      — four plain `//` LINE comments (one in `repair/orchestration.rs`,
-      three in `error/vault/from_core.rs`) plus one `///` DOC comment
-      (in `error/unlock.rs`), all five
-      shipped rather than test code — or a `{detail}` interpolation in an
-      assertion message. None of which is a pattern bind. ("a doc comment"
-      alone was wrong for four of the five, and is corrected here rather
-      than generalised away, since naming the two forms is what lets a
-      re-reviewer reproduce the split.)
-    - Shape (a) on the WRAPPER roots, counted exactly rather than sampled:
-      34 production binds, ALL of them destructuring a BRIDGE `Ffi*` error,
-      so all 34 bind a `Detail` and not a `String`. Binds of a wrapper's
-      OWN `String`-typed gated field number 37 and are ALL inside
-      `#[cfg(test)]` — production count ZERO.
+      (`edit/uuid_collision.rs`, new at #1020), a COMMENT of either form —
+      four plain `//` LINE comments (one in `repair/orchestration.rs`, three
+      in `error/vault/from_core.rs`) plus one `///` DOC comment (in
+      `error/unlock.rs`), all five shipped rather than test code — or a
+      `{detail}` interpolation in an assertion message. None of which is a
+      pattern bind. ("a doc comment" alone was wrong for four of the five,
+      and is corrected here rather than generalised away, since naming the
+      two forms is what lets a re-reviewer reproduce the split.)
+    - Shape (a) on the WRAPPER roots: every production bind destructures a
+      BRIDGE `Ffi*` error, so each binds a `Detail` and not a `String`.
+      Binds of a wrapper's OWN `String`-typed gated field are ALL inside
+      `#[cfg(test)]` — production count ZERO. (No counts since #1018: the
+      34 and 37 given here were single-line-grep subtotals stated as exact.)
     - Shape (c) is the form EVERY shipped re-wrap site takes (`rules/e3.py`'s
       arm-4 docstring says so directly).
   Every one of them re-wraps an already-gated value — verified by reading
@@ -511,9 +510,9 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   under a plain name (no such crate is a dependency of either wrapper).
 - RULE E5's `#[cfg(test)]` CARVE-OUT is not visible from the rule's summary
   above (#496). E5 skips any `format!` inside a `#[cfg(test)]` span, and
-  ten live sites depend on it — the `let rendered = format!("{err}")`
-  assertions in `ffi/secretary-ffi-uniffi/src/errors/vault.rs` (9) and
-  `errors/unlock.rs` (1). `WN3` is the only thing pinning it.
+  live test sites depend on it — the `format!("{err}")` assertions in
+  ffi-uniffi's `errors/vault.rs` and `errors/unlock.rs` and in ffi-py's
+  `errors.rs`. `WN3` is the only thing pinning it.
 - RULE E3's SANCTIONED-CONSTRUCTOR REGISTRY reads SIGNATURES as of #496.
   Before #496 the registry captured a constructor's NAME and nothing else,
   which made it SELF-AUTHORISING: it derives its allowlist from the very
@@ -540,9 +539,9 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
   String`, the single named home for the unwrap uniffi's UDL `string` and
   PyO3's exception messages require. `WN4` pins the acceptance (removing
   `Detail` from the set fires it AND reds the real scan at every
-  `detail::project` site); `WP6`
-  pins that the widening did NOT also legalise the inline spelling
-  `detail: detail.into_string()`, which matches no accepted shape.
+  `detail::project` site); `WP6` pins that the widening did NOT also legalise
+  the inline spelling `detail: detail.into_string()`, which matches no
+  accepted shape.
   QUALIFIED: "structural" holds only while `Detail` in that position RESOLVES
   to `secretary_ffi_bridge::Detail`. The rule compares the SPELLING. A local
   decoy declaration in a wrapper's own `detail.rs`
@@ -671,32 +670,29 @@ LIMITS (stated, not hidden — each one points at the module that owns it)
       in `ffi/secretary-ffi-uniffi/src/namespace/mod.rs`
       (`uuid_from_vec`, `array32_from_vec_into`, `uuid_from_vec_at`,
       `array32_from_vec_at`, `uuid_from_vec_nested_at`). Each forwards
-      its OWN `&'static str` parameter one hop. Every production call
-      site of those six enclosing functions passes a literal (read at
-      #500, re-checked by script at #1018), and the six are recorded as individually justified
-      allowlist entries (Section 5) rather than waved through by
-      widening the rule — an "any function forwarding its own
-      `&'static str`" shape rule is not enforcement but a strictly WIDER
-      acceptance, and would delete the checkpoint a new direct forwarder
-      currently trips.
-      THE THREE E3 CANNOT SEE are in `ffi/secretary-ffi-py/src/errors.rs`
-      — `uuid_array_or_value_error`,
-      `indexed_uuid_array_or_value_error` and
-      `array32_into_or_value_error` —
-      each forwarding its own `field: &'static str` one hop into
-      `crate::detail::arg_len` / `indexed_arg_len`, the IDENTICAL shape
-      the six Section 5 rows exist for. They sit in
-      `PyValueError::new_err(...)` ARGUMENT position, and
-      `_hint_args_are_literal` is reachable only from
-      `initializer_is_gated`, so E3 never inspects them: no finding, no
-      Section 5 row, and their call sites fall OUTSIDE the "every call
-      site passes a literal" claim above, though the same #1018 script
-      found a literal at each. The doc comments on the first two do
-      record a by-hand review, so this is a SCOPE error rather than an unreviewed hole —
-      but the same argument-position blindness that hides them is what
-      **#498** owns structurally: an `enum ArgField` replacing the
-      `&'static str` parameter removes the shape on both sides of the
-      E3 visibility line at once.
+      its OWN `&'static str` parameter one hop. Every production call site of
+      those six enclosing functions passes a literal (read at #500; the
+      `field` argument of every call re-read at #1018), and the six are
+      recorded as individually justified allowlist entries (Section 5) rather
+      than waved through by widening the rule — an "any function forwarding
+      its own `&'static str`" shape rule is not enforcement but a strictly
+      WIDER acceptance, and would delete the checkpoint a new direct
+      forwarder currently trips.
+      THE THREE E3 CANNOT SEE are in `ffi/secretary-ffi-py/src/errors.rs` —
+      `uuid_array_or_value_error`, `indexed_uuid_array_or_value_error` and
+      `array32_into_or_value_error` — each forwarding its own
+      `field: &'static str` one hop into `crate::detail::arg_len` /
+      `indexed_arg_len`, the IDENTICAL shape the six Section 5 rows exist
+      for. They sit in `PyValueError::new_err(...)` ARGUMENT position, and
+      `_hint_args_are_literal` is reachable only from `initializer_is_gated`,
+      so E3 never inspects them: no finding, no Section 5 row, and their call
+      sites fall OUTSIDE the "every call site passes a literal" claim above,
+      though the #1018 re-read found a literal at each. The doc comments on
+      the first two do record a by-hand review, so this is a SCOPE error
+      rather than an unreviewed hole — but the same argument-position
+      blindness that hides them is what **#498** owns structurally: an
+      `enum ArgField` replacing the `&'static str` parameter removes the
+      shape on both sides of the E3 visibility line at once.
   This WATCHES the door; it does not remove it. Unlike the `Detail`
   newtype, a text rule cannot make a leaked `&'static str`
   unrepresentable. The structural fix — a closed `enum Context`, or for

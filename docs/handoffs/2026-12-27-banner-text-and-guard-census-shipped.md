@@ -12,7 +12,8 @@ and no PR was open. The techdebt loop last ran on 2026-12-24 and ended dry.
 Its item 1 is done: #771 and #1016 each carry a "closed in code" comment.
 This session is its item 2, the two `loop:ready` issues.
 
-Tracker now: 116 open issues.
+Tracker now: 117 open issues (116 at session start, plus #1023 from the
+review).
 
 | Label | Count |
 |---|---|
@@ -20,7 +21,7 @@ Tracker now: 116 open issues.
 | `loop:blocked` | 11 |
 | `loop:needs-human` | 89 |
 | `loop:epic` | 6 |
-| no `loop:*` label | 8 (#1007-#1011, #1014, #1019, #1021) |
+| no `loop:*` label | 9 (#1007-#1011, #1014, #1019, #1021, #1023) |
 
 ## (1) What shipped
 
@@ -28,7 +29,8 @@ Tracker now: 116 open issues.
 |---|---|
 | `5055a5eb` | #1017: the Android browse banner's text for a refused write. |
 | `068c21d0` | #1018: the payload guard's census text. Docs and comments only. |
-| the commit after them | The allowlist's Section 5 justifications (same stale counts), the ROADMAP entry and this handoff. |
+| `8584b9f8` | The allowlist's Section 5 justifications (same stale counts), the ROADMAP entry and this handoff. |
+| the commit after it | The PR #1022 review fixes, below. |
 
 **#1017.** `ErrorBanner` in `BrowseScreen.kt` rendered every error except
 `ReauthFailed` and `VaultChangedOnDisk` as "Couldn't read the vault:
@@ -39,13 +41,22 @@ The text now comes from `browseErrorMessage` in
 `android/vault-access/.../browse/BrowseErrorMessage.kt`, a pure function
 like the existing `settingsErrorMessage`. `InvalidArgument` gets the fixed
 sentence `INVALID_ARGUMENT_MESSAGE` ("That change can't be made. Check what
-you entered and try again."). Its `detail` is still never rendered, because
-`RecordEditModel` can interpolate a decrypted field name into it. The other
-three arms keep their old text.
+you entered and try again."). This banner never renders its `detail`,
+because `RecordEditModel` can interpolate a decrypted field name into it.
+(`RecordEditForm` still shows that text in the edit form; #473 and #476
+track it.) `ReauthFailed` and `VaultChangedOnDisk` keep their old text.
 
-Test: `BrowseErrorMessageTest` (5 tests, new). It failed to compile before
-the function existed. One test pins that a detail of `duplicate field name:
-hunter2` does not reach the text.
+The fallback changed in the review round. Failed saves, deletes, renames
+and moves reach the same banner through `VaultBrowseModel.guardedWrite`
+(`SaveCryptoFailure`, `RecordNotFound`, `BlockNotFound`, `FolderInvalid`,
+`Failed`), so "Couldn't read the vault" was wrong for them too. It now
+reads "Vault operation failed: <class name>", the same shape as the trash
+and settings fallbacks.
+
+Test: `BrowseErrorMessageTest` (6 tests, new). It failed to compile before
+the function existed. One test pins that a detail of
+`duplicate field name: hunter2` does not reach the text, and one that four
+write-path errors are not worded as a failed read.
 
 **#1018.** Every figure the issue lists had moved again since it was filed.
 The E5 grep returns 12 hits today; the text said 9 and the issue said 11. So
@@ -73,22 +84,44 @@ call sites of `uuid_from_vec`, now 50, and line numbers that had moved; the
 row keys are unchanged). Two control descriptions in `controls/wrapper.py`
 changed wording only.
 
+**Review round (PR #1022).** Three reviewers; no critical finding. Fixed:
+
+- The fallback wording, above.
+- Counts the first pass missed: "all 27" gated fields in three places (29
+  today), "34 production binds" and "37" in the guard header (single-line
+  subtotals that `CLAUDE.md` already disowned), "ten live sites" under E5's
+  `#[cfg(test)]` carve-out (11 today), and "24 `format!` sites" in `e5.py`.
+  Each now states the conclusion without the number.
+- `e5.py` listed `sync/` among the bridge directories that build filenames
+  with `format!`; it holds none today.
+- "Re-checked by script" cited a script that is not committed. The text now
+  says what was done: the `field` argument of every call was re-read.
+- The `array32_from_vec_into` allowlist row gave counts and then said none
+  were given. Justification column only; the keys are byte-identical to
+  `main`.
+- The new KDoc said the detail "is never rendered"; that holds for this
+  banner, not for the app.
+- Edited paragraphs reflowed.
+
+Filed: **#1023**, a blank block name leaves the dialog open, so the banner
+from #1017 appears behind it until the dialog is cancelled.
+
 **Gates** (by exit code, all 0):
 
-- Android: `./gradlew :vault-access:test :browse-ui:testDebugUnitTest
-  :app:assembleDebug`.
+- Android:
+  `./gradlew :vault-access:test :browse-ui:testDebugUnitTest :app:assembleDebug`.
 - `android/scripts/check-log-hygiene.sh`, `--self-test` first.
 - `scripts/check-error-payload-hygiene.py`, `--self-test` first (190
   controls).
 - `cargo fmt --all --check`.
-- `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --locked -p
-  secretary-ffi-py -p secretary-ffi-uniffi --document-private-items`.
+- `cargo doc --no-deps --locked -p secretary-ffi-py -p secretary-ffi-uniffi`
+  with `--document-private-items` and `RUSTDOCFLAGS="-D warnings"`.
 - Not run: `cargo test --workspace` and clippy (the only Rust change is
   three doc-comment lines), the Android instrumented tests, and an
   on-device look at the banner. CI covers the first two.
 
-No mutation run: #1017 adds one `when` arm that its test pins by exact
-text, and #1018 changes no code.
+No mutation run: #1017 adds one `when` arm and rewords the fallback, both
+pinned by exact text, and #1018 changes no code.
 
 **README.md:** not changed. Neither item is a feature or a status change.
 **ROADMAP.md:** one entry added.
@@ -116,8 +149,9 @@ text, and #1018 changes no code.
    repair, repair says corrupt and reset says repair.
 6. **Manual GUI pass** (needs you at the devices; carried over, one item
    added):
-   - Android: give a block a blank name. The banner reads "That change
-     can't be made. Check what you entered and try again." (#1017.)
+   - Android: give a block a blank name, then cancel the dialog. The banner
+     reads "That change can't be made. Check what you entered and try
+     again." (#1017; it is hidden behind the dialog until then, #1023.)
    - Trash a block on A while B edits another block, and open B's app
      before syncing. The vault opens, the trashed block shows a read error
      when selected, and after A syncs it is trashed on both. (#788.)
@@ -129,13 +163,14 @@ text, and #1018 changes no code.
 7. **#1007, #1011** need a ruling. **#1021** needs one decision first: what
    a purged entry becomes when its block is trashed.
 8. **The rest of `loop:needs-human`.** The ones that are spec rulings:
-   #833, #797, #668, #693, #580, #1000. `gh issue list --label
-   loop:needs-human` has the full list; each carries a one-line triage
+   #833, #797, #668, #693, #580, #1000.
+   `gh issue list --label loop:needs-human` has the full list; each carries a one-line triage
    comment saying what it waits on.
 
 ## (3) Open decisions and risks
 
-- **The banner sentence is my wording.** It is generic because
+- **Both banner sentences are my wording** (the `InvalidArgument` one and
+  the "Vault operation failed" fallback). The first is generic because
   `InvalidArgument` also arrives from the FFI for any refused argument, and
   the detail cannot be shown. Yours to reword at review; the test pins the
   constant, so a reword is a one-line change.
@@ -145,8 +180,10 @@ text, and #1018 changes no code.
 - **The census text now has fewer numbers to go stale, not none.** The
   three production pattern binds are still cited by line
   (`conversions.rs:25`, `:27`, `detail.rs:343`; all three checked current),
-  and "six" and "three" forwarding helpers are still counted. No gate checks
-  any of them.
+  and "six" and "three" forwarding helpers are still counted. Not
+  re-measured in this PR: `selftest.py`'s "46 violations", `CLAUDE.md`'s
+  44 and 40 multi-line bind totals, and `e5.py`'s "~9 allowlist entries".
+  No gate checks any of them.
 - **"A literal at each call site" was checked by a session script**, which
   reads the argument in the hint position of each production call of the
   nine helpers. It treats everything before a file's first `#[cfg(test)]`

@@ -40,7 +40,7 @@ class ScanRoot:
 
     gated_field_types: frozenset[str]
     """Type spellings accepted under a `GATED_FIELD_NAMES` field name on this
-    root (#500). The BRIDGE moved all 27 of its gated fields to the `Detail`
+    root (#500). The BRIDGE moved every gated field it has to the `Detail`
     newtype, whose private inner field makes a runtime `String` unrepresentable
     in the position; the two WRAPPER crates keep `String` because uniffi's UDL
     must project a `string` and PyO3 exceptions take a message, so their
