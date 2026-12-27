@@ -12,7 +12,7 @@ current: PR #1015 (#770) had merged as `6aa15c02`, and `main` was clean.
 Its item 1 is done: #770 carries a "closed in code" comment. This session is
 its item 2.
 
-Tracker now: 115 open issues.
+Tracker now: 116 open issues.
 
 | Label | Count |
 |---|---|
@@ -20,7 +20,7 @@ Tracker now: 115 open issues.
 | `loop:blocked` | 11 |
 | `loop:needs-human` | 89 (#771 and #1016 among them until closed) |
 | `loop:epic` | 6 |
-| no `loop:*` label | 7 (#1007-#1011, #1014, #1019) |
+| no `loop:*` label | 8 (#1007-#1011, #1014, #1019, #1021) |
 
 ## (1) What shipped
 
@@ -46,8 +46,9 @@ block that already holds a repeat stays editable.
 **Two new `FfiVaultError` variants**, `BlockUuidInTrash` and
 `RecordUuidAlreadyInBlock`, each with a `uuid_hex`. Projected through uniffi
 (UDL) and pyo3 (`VaultBlockUuidInTrash`, `VaultRecordUuidAlreadyInBlock`).
-Desktop maps both to `Internal`. iOS and Android are unchanged: their default
-arms take both, because the apps mint a fresh uuid per insert.
+Desktop's insert commands report both as `RecordSaveFailed`; its generic
+`map_ffi_error` maps them to `Internal`. iOS and Android are unchanged: their
+default arms take both, because the apps mint a fresh uuid per insert.
 
 **`write_settings` had to change too.** It is the one caller with a fixed
 block uuid, so after that block was trashed every settings write would have
@@ -55,8 +56,10 @@ been refused. Now:
 
 - trashed: it restores the block, then saves over it. The uuid stays the one
   the clients hide.
-- purged: it uses `deterministic_uuid_16("__secretary_app_settings__/<n>")`,
-  `n` being the number of purged settings blocks. The name scheme is
+- purged, or trashed but not restorable (trash file missing or damaged, or a
+  recipient's card gone): it uses
+  `deterministic_uuid_16("__secretary_app_settings__/<n>")`, `n` being the
+  number of settings uuids that could not be reused. The name scheme is
   format-frozen from this release on. The clients list such a block (#1019).
 
 Tests (the core and bridge refusal tests failed first with `got Ok(())`; the
@@ -64,7 +67,7 @@ uniffi and pytest ones were written after the variants existed):
 
 - `core/tests/save_over_trashed.rs` (new, 4), bridge
   `edit::uuid_collision::tests` (5), bridge `trash_block.rs` (1) and
-  `settings.rs` (1, with 0, 1 and 2 purges), uniffi `block_crud.rs` (2),
+  `settings.rs` (3, the first with 0, 1 and 2 purges), uniffi `block_crud.rs` (2),
   pytest `test_block_crud.py` (2).
 - Seven fixtures built "live and trashed" by saving over trash, which is the
   bug. They now use `restore_block`, or put the entry back and re-sign the
@@ -72,7 +75,8 @@ uniffi and pytest ones were written after the variants existed):
   first is stronger than before: its live file matches the trash entry's
   fingerprint, so only the live gate protects it.
 
-**Gates** (by exit code, all 0, on the tree that was committed):
+**Gates** (by exit code, all 0, on the tree of the first commit; the PR
+review's changes are under "PR review" below):
 
 - Every workspace test binary plus doctests: 2567 passed, 0 failed, 27
   ignored (2554 on `main`). Run by a session script that builds once and runs
@@ -110,7 +114,33 @@ which minted a random uuid: two devices would have made two settings blocks,
 and restoring the old block would have brought old settings back. The version
 above fixes both. It also corrected two ROADMAP sentences.
 
-**Filed:** #1019 (a successor settings block shows in the block lists).
+**PR review** (four review agents on PR #1020; fixed in the commit after
+`74afaaac`). One regression in this branch, the rest tests and wording:
+
+- `write_settings` failed for good when the trashed settings block could not
+  be restored, where `main` had saved over it. It now moves on to the
+  successor uuid for `BlockPurged`, `BlockNotInTrash`, `CorruptVault` and
+  `MissingRecipientCard`, and still reports every other error.
+- Five test gaps: the collision tests used one-entry lists, so a check of the
+  last entry alone passed; the restore-over-live test no longer built the
+  state its gate protects; the settings test had no unrelated purged block;
+  the successor uuids were pinned by a copy of the code, now by literals.
+- `scripts/mutate.py`: seven new mutations (last trash entry only; last record
+  only; restore's live check skipped when a trash entry exists; each of three
+  settings error arms removed; settings skipping on any error), all
+  `RED_AS_EXPECTED`. The last was green first, against a stale-session test
+  that `save_block` satisfied by itself, so an I/O test replaced it.
+- `move_record`'s docs now say what the refusal means on a retry, and
+  `create_block`'s that a live collision empties the block.
+- Gates re-run on the fixed tree, all exit 0: `cargo test --release --locked
+  --workspace` (2569 passed, 0 failed, 27 ignored), release build, clippy,
+  fmt, both rustdoc gates, four hygiene and wiring guards, both conformance
+  runners, `swift test` for `SecretaryVaultAccess`. pytest, the Android build
+  and the smoke runners were not re-run (only comments changed there).
+
+**Filed:** #1019 (a successor settings block shows in the block lists), and
+from the PR review #1021 (a block already in both lists cannot be trashed;
+measured, predates this branch). Comments added to #1018 and #1019.
 
 ## (2) What is next
 
@@ -142,7 +172,8 @@ above fixes both. It also corrected two ROADMAP sentences.
      are still there on both. (#769.)
 6. **#1007-#1011** (from the PR #1006 review). #1007 and #1011 need a ruling;
    #1008 and #1010 are implementable as written. **#1014** (split
-   `test_smoke.py`) and **#1019** are implementable too.
+   `test_smoke.py`) and **#1019** are implementable too. **#1021** needs one
+   decision first: what a purged entry becomes when its block is trashed.
 7. **The rest of `loop:needs-human`.** The ones that are spec rulings:
    #833, #797, #668, #693, #580, #1000. `gh issue list --label
    loop:needs-human` has the full list; each carries a one-line triage
@@ -163,8 +194,12 @@ above fixes both. It also corrected two ROADMAP sentences.
   read side rejects a uuid in both lists, or a repeated record uuid.
 - A settings write that restores the block does two manifest writes. A crash
   between them leaves the old settings live, and the next write works.
-- If a trashed settings block cannot be restored (its `trash/` file is gone
-  or corrupt), a settings write fails until the entry is purged.
+- If a settings block that could not be restored is restored later (its trash
+  file synced in late), two live blocks carry the settings name. The by-name
+  lookup takes the first in manifest order, the same one on every device once
+  the manifest is reloaded.
+- **#1019 can lose a secret:** a login moved into a listed settings block is
+  dropped by the next settings write. Worth doing before the next release.
 - Carried over: the bridge's `save_block` does not check for repeats inside
   one `BlockInput` (the binding wrappers do, #770); a restore or edit can
   carry a clock ahead of this device's wall clock; edit and delete still

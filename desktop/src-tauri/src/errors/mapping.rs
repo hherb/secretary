@@ -92,7 +92,9 @@ pub fn map_ffi_error(e: FfiVaultError) -> AppError {
         },
 
         // #771 / #1016: an insert under a uuid already in use. Desktop mints
-        // a fresh uuid for every new block and record, so this is a bug.
+        // a fresh uuid for every new block and record, so this is a bug. The
+        // insert commands map it themselves, to `RecordSaveFailed`
+        // (`commands::edit::map_save_error`).
         FfiVaultError::BlockUuidInTrash { uuid_hex } => AppError::Internal {
             detail: format!("new block uuid is in the trash: {uuid_hex}"),
         },

@@ -7,11 +7,11 @@ use crate::error::{detail, FfiVaultError};
 
 /// Refuse `record_uuid` if `block` already holds it, live or tombstoned.
 ///
-/// A merge indexes a block's records by uuid, so of two copies it keeps one
-/// and the other record's content is lost; a live copy beside a tombstone
-/// loses its fields to the tombstone's death clock. This checks only the uuid
-/// being inserted: a block that already holds some other repeat stays
-/// editable.
+/// A merge indexes a block's records by uuid and keeps only the later of two
+/// copies, so the other record's content is lost. A record moved back beside
+/// its own tombstone also keeps its old field clocks, so a merge with a peer's
+/// copy of that tombstone drops its fields. This checks only the uuid being
+/// inserted: a block that already holds some other repeat stays editable.
 pub(super) fn ensure_record_uuid_unused(
     block: &BlockPlaintext,
     record_uuid: &[u8; 16],
@@ -131,11 +131,14 @@ mod tests {
         assert!(read_all() == before, "a refused write must not touch disk");
     }
 
+    /// The taken uuid is neither the first record nor the last.
     #[test]
     fn append_over_a_live_record_uuid_is_refused() {
         let (tmp, vault) = open_writable_golden_001();
         let (block, record) = (new_block(&vault, 1), random_uuid());
-        append(&vault, block, record, 2).expect("first append");
+        for uuid in [random_uuid(), record, random_uuid()] {
+            append(&vault, block, uuid, 2).expect("first append");
+        }
         assert_refused(tmp.path(), record, || append(&vault, block, record, 3));
     }
 

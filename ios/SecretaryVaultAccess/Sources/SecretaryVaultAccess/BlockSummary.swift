@@ -29,5 +29,6 @@ public struct BlockSummary: Equatable {
     /// True for the app's internal settings block, which must not be listed as a
     /// user block: renaming, sharing or trashing it would damage app state. Matched
     /// by UUID, not name, so a user block that carries the reserved name stays visible.
+    /// A successor settings block has another UUID, so it is listed (#1019).
     public var isAppSettingsBlock: Bool { uuidHex == Self.appSettingsBlockUuidHex }
 }

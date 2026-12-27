@@ -144,9 +144,9 @@ pub enum FfiVaultError {
     },
 
     /// `append_record` / `move_record`: the target block already holds a
-    /// record with this uuid, live or tombstoned (#1016). A second copy would
-    /// be merged into the first at the next conflict-copy merge, losing one
-    /// record's content. Nothing was written. Constructed directly inside the
+    /// record with this uuid, live or tombstoned (#1016). A conflict-copy
+    /// merge keeps only the later of two copies, so the other record's content
+    /// would be lost. Nothing was written. Constructed directly inside the
     /// bridge, like [`Self::RecordNotFound`].
     #[error("the block already holds a record with this uuid: {uuid_hex}")]
     RecordUuidAlreadyInBlock {

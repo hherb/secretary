@@ -561,10 +561,11 @@ fn restore_block_preserves_block_vector_clock() {
 // restore_block — rejection: BlockUuidAlreadyLive
 // ---------------------------------------------------------------------------
 
-/// `restore_block` must reject when the UUID is currently live (both in
-/// `manifest.blocks` and somehow also in `trash/`). The spec requires
-/// the caller to trash the live copy first. The manifest must not be
-/// mutated.
+/// `restore_block` must reject when the UUID is currently live, even if
+/// `manifest.trash` lists it too and its file is in `trash/`: the restore
+/// would overwrite newer live content. No writer makes that state since #771,
+/// but an older client's vault can hold it. The spec requires the caller to
+/// trash the live copy first. Nothing may be mutated.
 #[test]
 fn restore_block_rejects_live_uuid_collision() {
     let (dir, _mnemonic, pw) = make_fast_vault(8, "Owner");
@@ -577,8 +578,8 @@ fn restore_block_rejects_live_uuid_collision() {
     let plaintext = make_simple_plaintext(block_uuid, "collision");
     let recipients = vec![open.owner_card.clone()];
 
-    // Save → trash → restore: now the block is live AND a trash file
-    // exists, since restore keeps the file it restored from (#783).
+    // Save → trash → restore → edit: the block is live and newer than its
+    // trash file, which restore keeps (#783). Then list it as trashed again.
     save_block(
         folder,
         &mut open,
@@ -590,9 +591,26 @@ fn restore_block_rejects_live_uuid_collision() {
     )
     .unwrap();
     trash_block(folder, &mut open, block_uuid, device_uuid, 2_000, &mut rng).unwrap();
+    let stale = open.manifest.trash[0].clone();
     restore_block(folder, &mut open, block_uuid, device_uuid, 3_000, &mut rng).unwrap();
+    save_block(
+        folder,
+        &mut open,
+        make_simple_plaintext(block_uuid, "newer"),
+        &recipients,
+        device_uuid,
+        3_500,
+        &mut rng,
+    )
+    .unwrap();
+    open.manifest.trash.push(stale);
 
-    let blocks_count_before = open.manifest.blocks.len();
+    let manifest_before = open.manifest.clone();
+    let live_path = folder.join(format!(
+        "blocks/{}.cbor.enc",
+        format_uuid_hyphenated(&block_uuid)
+    ));
+    let live_before = fs::read(&live_path).unwrap();
     let result = restore_block(folder, &mut open, block_uuid, device_uuid, 4_000, &mut rng);
     match result {
         Err(VaultError::BlockUuidAlreadyLive {
@@ -600,8 +618,9 @@ fn restore_block_rejects_live_uuid_collision() {
         }) => assert_eq!(returned, block_uuid),
         other => panic!("expected BlockUuidAlreadyLive, got {other:?}"),
     }
-    // Manifest unmodified — no half-applied restore.
-    assert_eq!(open.manifest.blocks.len(), blocks_count_before);
+    // Nothing modified — no half-applied restore.
+    assert_eq!(open.manifest, manifest_before);
+    assert_eq!(fs::read(&live_path).unwrap(), live_before);
 }
 
 // ---------------------------------------------------------------------------

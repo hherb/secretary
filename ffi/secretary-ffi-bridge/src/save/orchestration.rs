@@ -182,10 +182,11 @@ pub fn save_block(
 }
 
 /// Map [`secretary_core::vault::VaultError`] to [`FfiVaultError`] per the
-/// spec §6 error table. IO failures fold to `FolderInvalid`; everything
-/// else folds to `SaveCryptoFailure` (since for save these are by
-/// construction in-memory failures on already-validated inputs, not
-/// on-disk corruption).
+/// spec §6 error table. `ManifestChangedOnDisk` and `BlockUuidInTrash` (both
+/// refused before any write) stay typed; IO failures fold to `FolderInvalid`;
+/// everything else folds to `SaveCryptoFailure` (since for save these are by
+/// construction in-memory failures on already-validated inputs, not on-disk
+/// corruption).
 ///
 /// Per-variant arms (no `_ =>` catchall) per issue #40: adding a new
 /// `core::VaultError` variant becomes a *compile* error here rather than

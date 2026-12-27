@@ -61,7 +61,9 @@ use secretary_core::vault::record::{Record, RecordField};
 ///   `source_record_uuid` in the source block.
 /// - [`FfiVaultError::RecordUuidAlreadyInBlock`] — the target block already
 ///   holds `new_record_uuid`. Moving a record back under its own uuid meets
-///   the tombstone it left, so mint a fresh uuid per move.
+///   the tombstone it left, so mint a fresh uuid per move. On a retry under
+///   the same uuid after a move that failed half-way, it means the copy
+///   landed: tombstone the source instead of moving again.
 /// - [`FfiVaultError::CorruptVault`] — decrypt or identity/manifest-handle
 ///   failure.
 /// - Save-tail errors ([`FfiVaultError::FolderInvalid`] /

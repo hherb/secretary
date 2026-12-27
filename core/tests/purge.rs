@@ -366,9 +366,9 @@ fn open_vault_sweep_removes_purged_file_when_not_live() {
 }
 
 /// Case 2: a purged entry whose `block_uuid` IS live again in
-/// `manifest.blocks` (a concurrent restore won the merge) must be left
-/// completely untouched — the "not live" gate is what makes the restore
-/// win safely.
+/// `manifest.blocks` must be left completely untouched. No current writer or
+/// merge produces that state (crypto-design §11.6: purge wins), so the "not
+/// live" gate is defence in depth.
 #[test]
 fn open_vault_sweep_keeps_purged_file_when_uuid_is_live() {
     let (dir, _mnemonic, pw) = make_fast_vault(71, "Owner");
@@ -397,10 +397,9 @@ fn open_vault_sweep_keeps_purged_file_when_uuid_is_live() {
     assert!(trash_path.is_file(), "fixture sanity");
 
     // Put the live BlockEntry and its file back beside the TrashEntry, and
-    // mark that entry purged: models a manifest merge where a peer's purge and
-    // this device's restore both landed. `save_block` refuses to build this
-    // state (#771), so the manifest is re-signed by hand. The gate must never
-    // delete a live block's trash residue, regardless of the purge flag.
+    // mark that entry purged. `save_block` refuses to build this state (#771),
+    // so the manifest is re-signed by hand. The gate must never delete a live
+    // block's trash residue, regardless of the purge flag.
     let blocks_path = folder.join("blocks").join(format!("{uuid_hex}.cbor.enc"));
     fs::copy(&trash_path, &blocks_path).unwrap();
     let mut manifest = open.manifest.clone();

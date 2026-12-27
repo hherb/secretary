@@ -883,6 +883,7 @@ pub fn read_settings(
 ///
 /// # Errors
 /// - [`VaultError::InvalidArgument`] — out-of-range settings or wrong-length `device_uuid`.
+/// - [`VaultError::VaultChangedOnDisk`] — another session wrote the manifest since it was loaded.
 /// - [`VaultError::CorruptVault`] / [`VaultError::FolderInvalid`] / [`VaultError::SaveCryptoFailure`].
 pub fn write_settings(
     identity: std::sync::Arc<UnlockedIdentity>,

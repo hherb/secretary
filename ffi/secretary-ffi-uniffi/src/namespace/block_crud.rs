@@ -17,8 +17,9 @@ use crate::wrappers::vault::OpenVaultManifest;
 /// `block_uuid` and `device_uuid` must each be exactly 16 bytes;
 /// otherwise returns [`VaultError::InvalidArgument`].  The caller is
 /// expected to supply a fresh CSPRNG-minted UUID: a collision with a live
-/// block would update that block in place rather than error, exactly as
-/// documented in [`secretary_ffi_bridge::create_block`].
+/// block would replace that block with an empty one, dropping its records,
+/// rather than error, exactly as documented in
+/// [`secretary_ffi_bridge::create_block`].
 ///
 /// Empty `block_name` is allowed (the spec permits empty block names).
 ///
@@ -113,6 +114,8 @@ pub fn rename_block(
 ///   in the source block.
 /// - [`VaultError::RecordUuidAlreadyInBlock`] — the target block already
 ///   holds `new_record_uuid`, live or tombstoned (#1016). Nothing is written.
+///   On a retry after a move that failed half-way, the copy landed: tombstone
+///   the source instead of moving again.
 /// - [`VaultError::CorruptVault`] — decrypt failure / wiped handle.
 /// - Save-tail surface ([`VaultError::FolderInvalid`] /
 ///   [`VaultError::SaveCryptoFailure`]).

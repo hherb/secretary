@@ -51,9 +51,9 @@ pub(crate) const SCHEMA_VERSION_V1: u32 = 1;
 /// pass a fresh `block_uuid` (a 128-bit random UUID minted by the command
 /// layer) not already present in the manifest. For a live block this is NOT
 /// enforced here — `core::save_block` is insert-or-update by `block_uuid`, so
-/// a (astronomically improbable, 2⁻¹²⁸) collision would update the colliding
-/// block in place rather than erroring. A trashed or purged block's uuid is
-/// refused (#771).
+/// a (astronomically improbable, 2⁻¹²⁸) collision would replace the colliding
+/// block with an empty one, dropping its records, rather than erroring. A
+/// trashed or purged block's uuid is refused (#771).
 ///
 /// # Errors
 ///

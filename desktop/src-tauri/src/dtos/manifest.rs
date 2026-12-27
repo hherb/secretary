@@ -40,6 +40,7 @@ impl From<&BlockSummary> for BlockSummaryDto {
 /// Match the frozen deterministic UUID rather than the display name. A legacy
 /// user block that happens to use the reserved-looking name remains visible,
 /// while the actual internal block stays hidden even if its name was damaged.
+/// A successor settings block has another UUID, so it is listed (#1019).
 pub(crate) fn user_block_summaries(summaries: &[BlockSummary]) -> Vec<BlockSummaryDto> {
     let settings_uuid = deterministic_uuid_16(SETTINGS_BLOCK_NAME);
     summaries

@@ -7,15 +7,23 @@
 #[allow(dead_code)]
 mod share_block_helpers;
 
+use std::fs;
+
+use rand_core::{OsRng, RngCore};
 use secretary_core::crypto::secret::{SecretBytes, SecretString};
+use secretary_core::vault::format_uuid_hyphenated;
 use secretary_ffi_bridge::settings::{read_settings, write_settings, Settings};
 use secretary_ffi_bridge::{
-    deterministic_uuid_16, purge_block, save_block, trash_block, BlockInput, FieldInput,
-    FieldInputValue, RecordInput, SettingsWarning, MS_PER_DAY, REAUTH_WINDOW_DEFAULT_MS,
-    SETTINGS_BLOCK_NAME, SETTINGS_FIELD_AUTO_LOCK_TIMEOUT_MS, SETTINGS_RECORD_TYPE,
+    create_block, deterministic_uuid_16, purge_block, save_block, share_block_to, trash_block,
+    BlockInput, FfiVaultError, FieldInput, FieldInputValue, OpenVaultManifest, RecordInput,
+    SettingsWarning, UnlockedIdentity, MS_PER_DAY, REAUTH_WINDOW_DEFAULT_MS, SETTINGS_BLOCK_NAME,
+    SETTINGS_FIELD_AUTO_LOCK_TIMEOUT_MS, SETTINGS_RECORD_TYPE,
 };
 
-use share_block_helpers::{fresh_writable_vault, DEVICE_UUID, NOW_MS_BASE};
+use share_block_helpers::{
+    fresh_writable_vault, mint_external_card_from_seed32, place_card, DEVICE_UUID, NEW_BLOCK_UUID,
+    NOW_MS_BASE,
+};
 
 #[test]
 fn read_absent_settings_block_returns_defaults() {
@@ -209,42 +217,133 @@ fn read_non_integer_field_falls_back_to_defaults_with_warning() {
 fn write_after_the_settings_block_was_trashed_reuses_or_succeeds_it() {
     for purges in [0, 1, 2] {
         let (_tmp, identity, manifest) = fresh_writable_vault();
+        // Another purged block, which must not count as a settings block.
+        purge_an_unrelated_block(&identity, &manifest);
         let blocks_without_settings = manifest.block_count();
-        let write = |timeout_ms, now_ms| {
-            let settings = Settings {
-                auto_lock_timeout_ms: timeout_ms,
-                ..Settings::default()
-            };
-            write_settings(&identity, &manifest, &settings, DEVICE_UUID, now_ms)
-        };
-        let mut now_ms = NOW_MS_BASE;
+        let mut now_ms = NOW_MS_BASE + 10;
         for purged_so_far in 0..purges {
             let uuid = settings_block_uuid(purged_so_far);
-            write(700_000, now_ms).expect("write before purge");
+            write_timeout(&identity, &manifest, 700_000, now_ms).expect("write before purge");
             trash_block(&identity, &manifest, uuid, DEVICE_UUID, now_ms + 1).expect("trash");
             purge_block(&identity, &manifest, uuid, DEVICE_UUID, now_ms + 2).expect("purge");
             now_ms += 3;
         }
         let uuid = settings_block_uuid(purges);
-        write(700_000, now_ms).expect("write before trash");
+        write_timeout(&identity, &manifest, 700_000, now_ms).expect("write before trash");
         trash_block(&identity, &manifest, uuid, DEVICE_UUID, now_ms + 1).expect("trash");
 
-        for (timeout_ms, now_ms) in [(800_000, now_ms + 2), (900_000, now_ms + 3)] {
-            write(timeout_ms, now_ms).expect("write after trash");
-            let (got, warnings) = read_settings(&identity, &manifest).expect("read");
-            assert_eq!(got.auto_lock_timeout_ms, timeout_ms);
-            assert!(warnings.is_empty());
-        }
+        assert_writes_land_on(&identity, &manifest, uuid, now_ms + 2);
         assert_eq!(manifest.block_count(), blocks_without_settings + 1);
-        assert!(manifest.find_block(&uuid).is_some(), "{purges} purges");
     }
 }
 
-/// The settings block's uuid after `purged` earlier ones were purged. Frozen:
-/// two devices that both write after a purge must land on one block.
-fn settings_block_uuid(purged: u32) -> [u8; 16] {
-    match purged {
-        0 => deterministic_uuid_16(SETTINGS_BLOCK_NAME),
-        n => deterministic_uuid_16(&format!("{SETTINGS_BLOCK_NAME}/{n}")),
+/// A trashed settings block that cannot be restored must not block settings
+/// for good: the write moves on as if the block had been purged.
+#[test]
+fn write_succeeds_a_trashed_settings_block_that_cannot_be_restored() {
+    for fault in ["file missing", "file corrupt", "recipient card deleted"] {
+        let (tmp, identity, manifest) = fresh_writable_vault();
+        let uuid = settings_block_uuid(0);
+        write_timeout(&identity, &manifest, 700_000, NOW_MS_BASE).expect("first write");
+
+        let mut seed = [0u8; 32];
+        OsRng.fill_bytes(&mut seed);
+        let (_bundle, card) = mint_external_card_from_seed32(seed, "Recipient");
+        let recipient = place_card(tmp.path(), &card);
+        let at = NOW_MS_BASE + 1;
+        share_block_to(&identity, &manifest, uuid, recipient, DEVICE_UUID, at).expect("share");
+        trash_block(&identity, &manifest, uuid, DEVICE_UUID, NOW_MS_BASE + 2).expect("trash");
+
+        let name = format_uuid_hyphenated(&uuid);
+        let trash_file = tmp
+            .path()
+            .join(format!("trash/{name}.cbor.enc.{}", NOW_MS_BASE + 2));
+        match fault {
+            "file missing" => fs::remove_file(trash_file).unwrap(),
+            "file corrupt" => {
+                assert!(trash_file.exists());
+                fs::write(trash_file, b"junk").unwrap();
+            }
+            _ => {
+                let card = format!("contacts/{}.card", format_uuid_hyphenated(&recipient));
+                fs::remove_file(tmp.path().join(card)).unwrap();
+            }
+        }
+
+        assert_writes_land_on(
+            &identity,
+            &manifest,
+            settings_block_uuid(1),
+            NOW_MS_BASE + 3,
+        );
+        assert!(manifest.find_block(&uuid).is_none(), "{fault}");
     }
+}
+
+/// Only a fault in the trashed block itself is worked around. An I/O error can
+/// pass, so it is reported rather than starting a second settings block.
+#[test]
+fn write_over_a_trashed_settings_block_reports_an_io_error() {
+    let (tmp, identity, manifest) = fresh_writable_vault();
+    let uuid = settings_block_uuid(0);
+    write_timeout(&identity, &manifest, 700_000, NOW_MS_BASE).expect("first write");
+    trash_block(&identity, &manifest, uuid, DEVICE_UUID, NOW_MS_BASE + 1).expect("trash");
+    // A file in the folder's place: only the restore reads `trash/`.
+    let trash_dir = tmp.path().join("trash");
+    fs::remove_dir_all(&trash_dir).unwrap();
+    fs::write(&trash_dir, b"").unwrap();
+
+    match write_timeout(&identity, &manifest, 800_000, NOW_MS_BASE + 2) {
+        Err(FfiVaultError::FolderInvalid { .. }) => {}
+        other => panic!("expected FolderInvalid, got {other:?}"),
+    }
+    assert!(manifest.find_block(&settings_block_uuid(1)).is_none());
+}
+
+fn write_timeout(
+    identity: &UnlockedIdentity,
+    manifest: &OpenVaultManifest,
+    auto_lock_timeout_ms: u64,
+    now_ms: u64,
+) -> Result<(), FfiVaultError> {
+    let settings = Settings {
+        auto_lock_timeout_ms,
+        ..Settings::default()
+    };
+    write_settings(identity, manifest, &settings, DEVICE_UUID, now_ms)
+}
+
+/// Two writes in a row both land on the block `uuid` and read back.
+fn assert_writes_land_on(
+    identity: &UnlockedIdentity,
+    manifest: &OpenVaultManifest,
+    uuid: [u8; 16],
+    now_ms: u64,
+) {
+    for (timeout_ms, now_ms) in [(800_000, now_ms), (900_000, now_ms + 1)] {
+        write_timeout(identity, manifest, timeout_ms, now_ms).expect("write after trash");
+        let (got, warnings) = read_settings(identity, manifest).expect("read");
+        assert_eq!(got.auto_lock_timeout_ms, timeout_ms);
+        assert!(warnings.is_empty());
+        assert!(manifest.find_block(&uuid).is_some());
+    }
+}
+
+fn purge_an_unrelated_block(identity: &UnlockedIdentity, manifest: &OpenVaultManifest) {
+    let (uuid, at) = (NEW_BLOCK_UUID, NOW_MS_BASE);
+    create_block(identity, manifest, uuid, "Other".into(), DEVICE_UUID, at).expect("create");
+    trash_block(identity, manifest, uuid, DEVICE_UUID, at + 1).expect("trash");
+    purge_block(identity, manifest, uuid, DEVICE_UUID, at + 2).expect("purge");
+}
+
+/// The settings block's uuid after `skipped` earlier ones could not be reused.
+/// Frozen literals, not a call into the derivation: a change makes two client
+/// versions keep two settings blocks.
+fn settings_block_uuid(skipped: usize) -> [u8; 16] {
+    let hex = [
+        "04fcc7aa05345f631e7f1ce2db78ba9a",
+        "794ec57878e723a43171238e07a7fafd",
+        "a7957a821fd1920957e486554b590a20",
+    ][skipped];
+    hex::decode(hex).unwrap().try_into().unwrap()
 }
