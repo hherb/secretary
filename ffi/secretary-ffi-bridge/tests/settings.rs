@@ -211,9 +211,9 @@ fn read_non_integer_field_falls_back_to_defaults_with_warning() {
 }
 
 /// #771: no block can be inserted under a trashed uuid, and the settings block
-/// has a fixed one. A write brings a trashed settings block back, so the uuid
-/// the clients hide stays in use. A purged one cannot come back, so the write
-/// moves on to the next predictable uuid, the same on every device.
+/// has a fixed one. A write brings a trashed settings block back, so the same
+/// uuid stays in use. A purged one cannot come back, so the write moves on to
+/// the next predictable uuid, the same on every device.
 #[test]
 fn write_after_the_settings_block_was_trashed_reuses_or_succeeds_it() {
     for purges in [0, 1, 2] {

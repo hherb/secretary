@@ -7,9 +7,9 @@ use secretary_core::vault::{Manifest, ManifestFile};
 
 /// Read-only metadata projection of one [`secretary_core::vault::BlockEntry`].
 /// Every field is plaintext in the manifest already, or derived from one that
-/// is; no secret material crosses through `BlockSummary`. The struct is `Clone`, `Debug`, and
-/// projects directly to a Swift `struct` / Kotlin `data class` /
-/// `#[pyclass(frozen)]` at the binding-flavor layer.
+/// is; no secret material crosses through `BlockSummary`. The struct is
+/// `Clone`, `Debug`, and projects directly to a Swift `struct` / Kotlin
+/// `data class` / `#[pyclass(frozen)]` at the binding-flavor layer.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BlockSummary {
     /// 16-byte block UUID identifying the block file on disk.

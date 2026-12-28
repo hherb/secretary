@@ -18,8 +18,9 @@ use crate::errors::ffi_vault_error_to_pyerr;
 use crate::identity::UnlockedIdentity;
 
 /// Read-only metadata projection of one block in the vault manifest.
-/// Every field is plaintext metadata — no secret material crosses through `BlockSummary`. Frozen because foreign-side
-/// mutation would have no effect on the underlying Rust state.
+/// Every field is plaintext metadata — no secret material crosses through
+/// `BlockSummary`. Frozen because foreign-side mutation would have no effect on
+/// the underlying Rust state.
 #[pyclass(frozen)]
 pub struct BlockSummary {
     /// 16-byte block UUID identifying the block file on disk.

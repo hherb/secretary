@@ -145,6 +145,14 @@ mod tests {
         );
     }
 
+    /// Literals, not the constant: a lower bound would list a settings block
+    /// that an earlier version hid.
+    #[test]
+    fn the_first_sixteen_settings_uuids_are_recognised() {
+        assert!((0..16).all(|n| is_settings_block_uuid(&settings_block_uuid(n))));
+        assert!(!is_settings_block_uuid(&settings_block_uuid(16)));
+    }
+
     #[test]
     fn retention_default_equals_core_frozen_value() {
         assert_eq!(
