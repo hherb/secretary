@@ -329,7 +329,9 @@ will extend `OpenVaultManifest` with `read_block` / `save_block` /
 
 Five plaintext-in-the-manifest fields (no secret material):
 `block_uuid`, `block_name`, `created_at_ms`, `last_modified_ms`,
-`recipient_uuids`.
+`recipient_uuids`. Plus `is_app_settings_block`, derived from the uuid: true
+for the block the app keeps its own settings in, which a client must not list
+as a user block (#1019).
 
 ### `FfiVaultError` — new 6-variant error type
 

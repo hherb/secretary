@@ -18,8 +18,7 @@ use crate::errors::ffi_vault_error_to_pyerr;
 use crate::identity::UnlockedIdentity;
 
 /// Read-only metadata projection of one block in the vault manifest.
-/// All five fields are plaintext in the manifest already — no secret
-/// material crosses through `BlockSummary`. Frozen because foreign-side
+/// Every field is plaintext metadata — no secret material crosses through `BlockSummary`. Frozen because foreign-side
 /// mutation would have no effect on the underlying Rust state.
 #[pyclass(frozen)]
 pub struct BlockSummary {
@@ -38,6 +37,11 @@ pub struct BlockSummary {
     /// List of 16-byte recipient UUIDs (always includes owner). Plaintext.
     #[pyo3(get)]
     pub recipient_uuids: Vec<Vec<u8>>,
+    /// True for the block the app keeps its own synced settings in. Do not
+    /// list it as a user block: a record put in it is lost at the next
+    /// settings write (#1019).
+    #[pyo3(get)]
+    pub is_app_settings_block: bool,
 }
 
 impl From<BridgeBlockSummary> for BlockSummary {
@@ -48,6 +52,7 @@ impl From<BridgeBlockSummary> for BlockSummary {
             created_at_ms: b.created_at_ms,
             last_modified_ms: b.last_modified_ms,
             recipient_uuids: b.recipient_uuids.into_iter().map(|u| u.to_vec()).collect(),
+            is_app_settings_block: b.is_app_settings_block,
         }
     }
 }

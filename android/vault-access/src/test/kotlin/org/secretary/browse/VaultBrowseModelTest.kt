@@ -28,12 +28,11 @@ class VaultBrowseModelTest {
         assertNull(model.error.value)
     }
 
-    /** #822: the settings block is internal state. It is matched by UUID, so a user block that
+    /** #822, #1019: the settings block is internal state. The bridge flags it, so a user block that
      *  merely carries the reserved name stays listed. */
     @Test
-    fun `loadBlocks hides the app settings block by uuid, not by name`() = runTest {
-        val settingsUuid = APP_SETTINGS_BLOCK_UUID_HEX.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
-        val settings = BlockSummaryView(settingsUuid, "__secretary_app_settings__", 1u, 2u)
+    fun `loadBlocks hides the app settings block by flag, not by name`() = runTest {
+        val settings = BlockSummaryView(ByteArray(16) { 0x5e }, "Damaged name", 1u, 2u, isAppSettingsBlock = true)
         val lookalike = BlockSummaryView(ByteArray(16) { 0x4d }, "__secretary_app_settings__", 1u, 2u)
         val model = VaultBrowseModel(FakeVaultSession("abcd", listOf(block, settings, lookalike)))
         model.loadBlocks()

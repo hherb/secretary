@@ -31,6 +31,7 @@ use isolated_state::new_session;
 use secretary_desktop::commands::{
     browse, create, delete, edit, lock, presence, reauth, recent, settings, sync, unlock, vault,
 };
+use secretary_desktop::constants::{deterministic_uuid_16, SETTINGS_BLOCK_NAME};
 use secretary_desktop::dtos::{
     FieldInputDto, FieldValueDto, RecordInputDto, SettingsInput, SyncOutcomeDto, VetoDecisionDto,
 };
@@ -1534,6 +1535,28 @@ mod delete_path {
             !after.iter().any(|t| t.block_uuid_hex == block_hex),
             "restored block no longer in trash list"
         );
+    }
+
+    /// #1019: the settings block is kept out of the block list, but it can sit
+    /// in the trash list. Restoring it from there must report success.
+    #[test]
+    fn restoring_a_trashed_settings_block_succeeds_and_keeps_it_unlisted() {
+        let (state, _dir, _pw) = unlocked_session_over_new_vault();
+        let input = SettingsInput {
+            auto_lock_timeout_ms: NEW_AUTO_LOCK_MS,
+            require_password_before_edits: false,
+            reauth_grace_window_ms: Settings::default().reauth_grace_window_ms,
+            retention_window_ms: Settings::default().retention_window_ms,
+        };
+        settings::set_settings_impl(&state, &input).expect("set_settings");
+        let settings_hex = hex::encode(deterministic_uuid_16(SETTINGS_BLOCK_NAME));
+        delete::trash_block_impl(&state, &settings_hex).expect("trash the settings block");
+
+        delete::restore_block_impl(&state, &settings_hex).expect("restore the settings block");
+
+        assert!(vault::list_blocks_impl(&state).expect("list").is_empty());
+        let restored = settings::get_settings_impl(&state).expect("get_settings");
+        assert_eq!(restored.auto_lock_timeout_ms, NEW_AUTO_LOCK_MS);
     }
 
     /// #376: a failed physical `blocks/ → trash/` rename must not fail the

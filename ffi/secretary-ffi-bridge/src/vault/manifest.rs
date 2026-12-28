@@ -501,6 +501,7 @@ pub(crate) fn block_entry_to_summary(b: &secretary_core::vault::BlockEntry) -> B
         created_at_ms: b.created_at_ms,
         last_modified_ms: b.last_mod_ms,
         recipient_uuids: b.recipients.clone(),
+        is_app_settings_block: crate::settings::schema::is_settings_block_uuid(&b.block_uuid),
     }
 }
 

@@ -103,7 +103,8 @@ public final class UniffiVaultSession: VaultSession, @unchecked Sendable {
                     uuid: [UInt8](s.blockUuid),
                     name: s.blockName,
                     createdAtMs: s.createdAtMs,
-                    lastModMs: s.lastModifiedMs)
+                    lastModMs: s.lastModifiedMs,
+                    isAppSettingsBlock: s.isAppSettingsBlock)
             }
         }
     }

@@ -1,6 +1,5 @@
 use secretary_ffi_bridge::vault::{BlockSummary, OpenVaultManifest};
 
-use crate::constants::{deterministic_uuid_16, SETTINGS_BLOCK_NAME};
 use crate::errors::AppWarning;
 use crate::settings::Settings;
 
@@ -37,15 +36,14 @@ impl From<&BlockSummary> for BlockSummaryDto {
 /// across devices; exposing it lets users rename, share, or trash application
 /// state as though it were a password block.
 ///
-/// Match the frozen deterministic UUID rather than the display name. A legacy
-/// user block that happens to use the reserved-looking name remains visible,
-/// while the actual internal block stays hidden even if its name was damaged.
-/// A successor settings block has another UUID, so it is listed (#1019).
+/// The bridge decides which block that is, by UUID rather than display name. A
+/// legacy user block that happens to use the reserved-looking name remains
+/// visible, while the actual internal block stays hidden even if its name was
+/// damaged.
 pub(crate) fn user_block_summaries(summaries: &[BlockSummary]) -> Vec<BlockSummaryDto> {
-    let settings_uuid = deterministic_uuid_16(SETTINGS_BLOCK_NAME);
     summaries
         .iter()
-        .filter(|summary| summary.block_uuid != settings_uuid)
+        .filter(|summary| !summary.is_app_settings_block)
         .map(BlockSummaryDto::from)
         .collect()
 }
@@ -144,6 +142,7 @@ mod tests {
     //! shapes; mismatches here are mismatches there.
 
     use super::*;
+    use crate::constants::SETTINGS_BLOCK_NAME;
     use serde_json::Value;
 
     /// Sample SHA-256-derived 16-byte UUID. Hex value chosen so each byte
@@ -186,6 +185,7 @@ mod tests {
             created_at_ms: 100,
             last_modified_ms: 200,
             recipient_uuids: vec![SAMPLE_UUID_BYTES],
+            is_app_settings_block: false,
         };
         let dto = BlockSummaryDto::from(&summary);
         assert_eq!(dto.block_uuid_hex, SAMPLE_UUID_HEX);
@@ -196,14 +196,14 @@ mod tests {
     }
 
     #[test]
-    fn user_block_projection_hides_only_the_deterministic_settings_block() {
-        let settings_uuid = deterministic_uuid_16(SETTINGS_BLOCK_NAME);
+    fn user_block_projection_hides_only_the_flagged_settings_block() {
         let internal = BlockSummary {
-            block_uuid: settings_uuid,
-            block_name: SETTINGS_BLOCK_NAME.to_string(),
+            block_uuid: [0x77; 16],
+            block_name: "Damaged name".to_string(),
             created_at_ms: 1,
             last_modified_ms: 2,
             recipient_uuids: vec![],
+            is_app_settings_block: true,
         };
         let same_name_user_block = BlockSummary {
             block_uuid: SAMPLE_UUID_BYTES,
@@ -211,6 +211,7 @@ mod tests {
             created_at_ms: 3,
             last_modified_ms: 4,
             recipient_uuids: vec![],
+            is_app_settings_block: false,
         };
 
         let visible = user_block_summaries(&[internal, same_name_user_block]);

@@ -6,8 +6,8 @@ use secretary_core::identity::card::ContactCard;
 use secretary_core::vault::{Manifest, ManifestFile};
 
 /// Read-only metadata projection of one [`secretary_core::vault::BlockEntry`].
-/// All five fields are plaintext in the manifest already; no secret material
-/// crosses through `BlockSummary`. The struct is `Clone`, `Debug`, and
+/// Every field is plaintext in the manifest already, or derived from one that
+/// is; no secret material crosses through `BlockSummary`. The struct is `Clone`, `Debug`, and
 /// projects directly to a Swift `struct` / Kotlin `data class` /
 /// `#[pyclass(frozen)]` at the binding-flavor layer.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,6 +23,11 @@ pub struct BlockSummary {
     /// Contact UUIDs of each recipient (always includes owner). Plaintext
     /// within the encrypted manifest. Encoded in ascending lex order.
     pub recipient_uuids: Vec<[u8; 16]>,
+    /// True for the block the app keeps its own synced settings in. A client
+    /// must not list it as a user block: a record put in it is lost at the next
+    /// settings write (#1019). Decided by uuid, not name, so a user block that
+    /// carries the reserved name is not flagged.
+    pub is_app_settings_block: bool,
 }
 
 /// Internal state of [`super::OpenVaultManifest`]. Held inside

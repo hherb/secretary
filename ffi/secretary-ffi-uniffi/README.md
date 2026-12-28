@@ -473,7 +473,10 @@ try {
   `manifest: OpenVaultManifest`.
 - `dictionary BlockSummary` — five plaintext-in-the-manifest fields:
   `blockUuid: Data/ByteArray`, `blockName: String`, `createdAtMs: ULong`,
-  `lastModifiedMs: ULong`, `recipientUuids: [Data]/[ByteArray]`.
+  `lastModifiedMs: ULong`, `recipientUuids: [Data]/[ByteArray]`. Plus
+  `isAppSettingsBlock: Bool/Boolean`, derived from the uuid: true for the
+  block the app keeps its own settings in, which a client must not list as a
+  user block (#1019).
 - `[Error] interface VaultError` — new 6-variant error type (distinct
   from `UnlockError`): `WrongPasswordOrCorrupt`, `WrongMnemonicOrCorrupt`,
   `InvalidMnemonic(string detail)`, `VaultMismatch`, `CorruptVault(string

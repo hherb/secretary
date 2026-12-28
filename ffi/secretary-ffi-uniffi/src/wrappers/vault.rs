@@ -62,6 +62,7 @@ pub struct BlockSummary {
     pub created_at_ms: u64,
     pub last_modified_ms: u64,
     pub recipient_uuids: Vec<Vec<u8>>,
+    pub is_app_settings_block: bool,
 }
 
 impl From<secretary_ffi_bridge::BlockSummary> for BlockSummary {
@@ -72,6 +73,7 @@ impl From<secretary_ffi_bridge::BlockSummary> for BlockSummary {
             created_at_ms: b.created_at_ms,
             last_modified_ms: b.last_modified_ms,
             recipient_uuids: b.recipient_uuids.into_iter().map(|u| u.to_vec()).collect(),
+            is_app_settings_block: b.is_app_settings_block,
         }
     }
 }
@@ -95,6 +97,7 @@ mod tests {
             created_at_ms: 100,
             last_modified_ms: 200,
             recipient_uuids: vec![[2u8; 16], [3u8; 16]],
+            is_app_settings_block: true,
         };
         let proj = BlockSummary::from(bridge);
         assert_eq!(proj.block_uuid, vec![1u8; 16]);
@@ -102,5 +105,6 @@ mod tests {
         assert_eq!(proj.created_at_ms, 100);
         assert_eq!(proj.last_modified_ms, 200);
         assert_eq!(proj.recipient_uuids, vec![vec![2u8; 16], vec![3u8; 16]]);
+        assert!(proj.is_app_settings_block);
     }
 }

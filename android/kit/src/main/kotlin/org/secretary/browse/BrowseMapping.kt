@@ -61,4 +61,5 @@ internal fun mapBlockSummary(s: BlockSummary): BlockSummaryView =
         name = s.blockName,
         createdAtMs = s.createdAtMs,
         lastModifiedMs = s.lastModifiedMs,
+        isAppSettingsBlock = s.isAppSettingsBlock,
     )
