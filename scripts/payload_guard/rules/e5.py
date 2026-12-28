@@ -24,13 +24,13 @@ nothing (census: #486's `format!` census, a session report not kept in
 the tree, and the `.to_string()` census in this rule's own
 commit — every receiver in an error-mapping path is an already-scanned
 bridge error type, `e: &FfiVaultError`/`&FfiUnlockError` and friends). In
-the bridge it is not: the majority of its 24 `format!` sites build
-FILENAMES — `format!("{}.cbor.enc", ...)`, `format!("{}.card", ...)` in
-`record/`, `contacts/` (x5), `trash/`, `share/`, `sync/` — a legitimate,
-non-error use. Confining `format!` there would buy one rule at the price of
-~9 allowlist entries for path building, diluting exactly the signal the
-allowlist's highest-weight sections exist to carry. The bridge's error
-strings are already gated at their initializers by E3.
+the bridge it is not: most of its `format!` sites outside `error/detail.rs`
+build FILENAMES — `format!("{}.cbor.enc", ...)`, `format!("{}.card", ...)` in
+`record/`, `contacts/`, `trash/`, `share/` — a legitimate, non-error use.
+Confining `format!` there would buy one rule at the price of ~9 allowlist
+entries for path building, diluting exactly the signal the allowlist's
+highest-weight sections exist to carry. The bridge's error strings are
+already gated at their initializers by E3.
 
 SCOPE: `format!` ONLY (with its own spellings — `format_args!` and a rename,
 below) — and that scope is a CENSUS FINDING, not a claim that
@@ -76,37 +76,25 @@ dependency of either wrapper today.
 
     $ grep -rnE "push_str|write!\s*\(|\.join\s*\(|String::from\s*\(" \
         ffi/secretary-ffi-py/src ffi/secretary-ffi-uniffi/src
-    ffi/secretary-ffi-py/src/save.rs:47: ... SecretString::from(s) ...
-    ffi/secretary-ffi-py/src/detail.rs:17: //! ... (`push_str`, `write!`/`writeln!`, `+` on an owned
-    ffi/secretary-ffi-py/src/detail.rs:18: //! `String` and `.join()` ...
-    ffi/secretary-ffi-uniffi/src/namespace/record_edit.rs:33: ... SecretString::from(text) ...
-    ffi/secretary-ffi-uniffi/src/namespace/sync.rs:181: ... core_test_data_dir().join("golden_vault_001") ...
-    ffi/secretary-ffi-uniffi/src/namespace/block_crud.rs:162: ... core_test_data_dir().join("golden_vault_001") ...
-    ffi/secretary-ffi-uniffi/src/namespace/mod.rs:750: ... SecretString::from(text) ...
-    ffi/secretary-ffi-uniffi/src/namespace/mod.rs:967: ... core_test_data_dir().join("golden_vault_001") ...
-    ffi/secretary-ffi-uniffi/src/namespace/mod.rs:991: ... core_test_data_dir().join("golden_vault_001") ...
+Zero live composition sites. Run the command to see the hits: the
+transcript that was quoted here went stale twice (its line numbers, then
+its hit count), so since #1018 this block names the KINDS of hit, which is
+all the conclusion needs. Every hit is one of three:
 
-NINE hits, zero live composition sites. (This block said SEVEN, with three
-stale `namespace/mod.rs` line numbers and the two `ffi-py/detail.rs` hits
-absent, until the #500 final whole-branch review re-ran the grep. The
-SUBSTANCE — zero live composition sites — is unchanged; only the transcript
-was stale, and it is quoted here precisely so a re-reviewer can reproduce
-it.) Three `String::from\s*\(` hits are the pattern matching as a SUBSTRING
-of `SecretString::from(` (not a bare `String::from` call). Four `.join(`
-hits are all
-`secretary_test_utils::core_test_data_dir().join(...)` — `std::path::Path::join`,
-not a `str`/`String` `.join()`, and every one of the four call sites sits
-inside a `#[cfg(test)]` module (`sync_commit_decisions_bad_manifest_hash_len_is_sync_failed`,
-`open_writable_vault`, `read_block_wrong_length_returns_invalid_argument`,
-`write_settings_out_of_range_returns_invalid_argument`). The remaining two
-are `ffi-py/src/detail.rs`'s own DOC COMMENT naming these very constructs —
-the census matching its own prose, which is noise rather than a site.
-`push_str` and
-`write!`/`writeln!` do not appear at all. The `+` string-concatenation
-operator is not census-able by a simple grep (indistinguishable from
-arithmetic `+` without a real parser) and is named here on its construction
-merits alone, not a census claim — it is exactly as capable of combining
-runtime `String` values as `format!` is.
+* `String::from\s*\(` matching as a SUBSTRING of `SecretString::from(`
+  (not a bare `String::from` call).
+* A `.join(...)` on a path (`core_test_data_dir().join(..)`,
+  `tmp.path().join(..)`) — `std::path::Path::join`, not a `str`/`String`
+  `.join()` — and every one sits inside a `#[cfg(test)]` module.
+* The module DOC COMMENT of `ffi-py/src/detail.rs` naming these very
+  constructs — the census matching its own prose, which is noise rather
+  than a site.
+
+Outside that doc comment `push_str` and `write!`/`writeln!` do not appear at
+all. The `+` string-concatenation operator is not census-able by a simple
+grep (indistinguishable from arithmetic `+` without a real parser) and is
+named here on its construction merits alone, not a census claim — it is
+exactly as capable of combining runtime `String` values as `format!` is.
 
 Separately, `.to_string()` — which by itself only ever RENDERS one value and
 cannot combine several — IS additionally censused across every production

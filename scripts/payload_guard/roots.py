@@ -40,7 +40,7 @@ class ScanRoot:
 
     gated_field_types: frozenset[str]
     """Type spellings accepted under a `GATED_FIELD_NAMES` field name on this
-    root (#500). The BRIDGE moved all 27 of its gated fields to the `Detail`
+    root (#500). The BRIDGE moved every gated field it has to the `Detail`
     newtype, whose private inner field makes a runtime `String` unrepresentable
     in the position; the two WRAPPER crates keep `String` because uniffi's UDL
     must project a `string` and PyO3 exceptions take a message, so their
@@ -64,7 +64,7 @@ class ScanRoot:
       by execution, and tracked by #512. See
       `discover_local_detail_decoys`' residual 5 and the entry point's
       "THE #500 NEWTYPE" boundary 2: the compiler guarantee is
-      per DECLARATION, over the 27 fields that hold the real type, not a
+      per DECLARATION, over the fields that hold the real type, not a
       root-wide property this flag can assert on its own.
 
     Empty for `core`, which has no gated-name carve-out at all — every field
@@ -146,7 +146,7 @@ SCAN_ROOTS: tuple[ScanRoot, ...] = (
         path=REPO_ROOT / "ffi" / "secretary-ffi-bridge" / "src",
         detail_module_rel="ffi/secretary-ffi-bridge/src/error/detail.rs",
         bridge_mode=True,
-        # #500: the bridge's 27 gated fields are the `Detail` newtype, whose
+        # #500: the bridge's gated fields are the `Detail` newtype, whose
         # private inner field makes a runtime `String` UNREPRESENTABLE in the
         # position. `String` is no longer accepted here — a new bridge error
         # type cannot opt out of the newtype by declaring the old spelling.

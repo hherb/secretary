@@ -125,11 +125,11 @@ pub(crate) fn uuid_prefixed(uuid_part: &Detail, detail_part: &Detail) -> String 
 ///
 /// This is a PROJECTION, not a gate: it re-derives nothing and vouches for
 /// nothing. It exists so the unwrap has a named home for the two
-/// GATED-FIELD-INITIALIZER sites (`repair_preview.rs:45,83`) that would
+/// GATED-FIELD-INITIALIZER sites (both in `repair_preview.rs`) that would
 /// otherwise be inline `.into_string()` — the spelling E3 denies.
 ///
 /// It is NOT the crate's only unwrap site, and saying so would overstate it
-/// (#515 I11): `errors.rs` holds **17** bare `.into_string()` calls, all in
+/// (#515 I11): `errors.rs` holds many bare `.into_string()` calls, all in
 /// `new_err(...)` ARGUMENT position — a position rule E3 does not read at
 /// all, so routing them through here would buy no enforcement. The
 /// identical sentence in the ffi-uniffi twin IS accurate for that crate
