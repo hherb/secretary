@@ -1,1 +1,1 @@
-docs/handoffs/2026-12-27-banner-text-and-guard-census-shipped.md
+docs/handoffs/2026-12-28-hide-successor-settings-block-shipped.md
