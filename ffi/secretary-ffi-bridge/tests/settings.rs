@@ -14,10 +14,11 @@ use secretary_core::crypto::secret::{SecretBytes, SecretString};
 use secretary_core::vault::format_uuid_hyphenated;
 use secretary_ffi_bridge::settings::{read_settings, write_settings, Settings};
 use secretary_ffi_bridge::{
-    create_block, deterministic_uuid_16, purge_block, save_block, share_block_to, trash_block,
-    BlockInput, FfiVaultError, FieldInput, FieldInputValue, OpenVaultManifest, RecordInput,
-    SettingsWarning, UnlockedIdentity, MS_PER_DAY, REAUTH_WINDOW_DEFAULT_MS, SETTINGS_BLOCK_NAME,
-    SETTINGS_FIELD_AUTO_LOCK_TIMEOUT_MS, SETTINGS_RECORD_TYPE,
+    create_block, deterministic_uuid_16, purge_block, rename_block, restore_block, save_block,
+    share_block_to, trash_block, BlockInput, FfiVaultError, FieldInput, FieldInputValue,
+    OpenVaultManifest, RecordInput, SettingsWarning, UnlockedIdentity, MS_PER_DAY,
+    REAUTH_WINDOW_DEFAULT_MS, SETTINGS_BLOCK_NAME, SETTINGS_FIELD_AUTO_LOCK_TIMEOUT_MS,
+    SETTINGS_RECORD_TYPE,
 };
 
 use share_block_helpers::{
@@ -210,9 +211,9 @@ fn read_non_integer_field_falls_back_to_defaults_with_warning() {
 }
 
 /// #771: no block can be inserted under a trashed uuid, and the settings block
-/// has a fixed one. A write brings a trashed settings block back, so the uuid
-/// the clients hide stays in use. A purged one cannot come back, so the write
-/// moves on to the next predictable uuid, the same on every device.
+/// has a fixed one. A write brings a trashed settings block back, so the same
+/// uuid stays in use. A purged one cannot come back, so the write moves on to
+/// the next predictable uuid, the same on every device.
 #[test]
 fn write_after_the_settings_block_was_trashed_reuses_or_succeeds_it() {
     for purges in [0, 1, 2] {
@@ -300,6 +301,48 @@ fn write_over_a_trashed_settings_block_reports_an_io_error() {
     assert!(manifest.find_block(&settings_block_uuid(1)).is_none());
 }
 
+/// #1019: a settings block is recognised by its uuid alone. Not by its name,
+/// which a user block may carry, and not by what the trash holds: once the
+/// first block is restored, nothing there points at its successor any more.
+#[test]
+fn a_settings_block_is_recognised_by_uuid_alone() {
+    let (tmp, identity, manifest) = fresh_writable_vault();
+    let (first, successor) = (settings_block_uuid(0), settings_block_uuid(1));
+    write_timeout(&identity, &manifest, 700_000, NOW_MS_BASE).expect("first write");
+    trash_block(&identity, &manifest, first, DEVICE_UUID, NOW_MS_BASE + 1).expect("trash");
+    // Hide the trash file, so the write moves on; then bring it back.
+    let (trash_dir, aside) = (tmp.path().join("trash"), tmp.path().join("aside"));
+    fs::rename(&trash_dir, &aside).unwrap();
+    write_timeout(&identity, &manifest, 800_000, NOW_MS_BASE + 2).expect("write a successor");
+    assert_eq!(app_settings_blocks(&manifest), [successor]);
+    fs::remove_dir_all(&trash_dir).ok();
+    fs::rename(&aside, &trash_dir).unwrap();
+    restore_block(&identity, &manifest, first, DEVICE_UUID, NOW_MS_BASE + 3).expect("restore");
+    assert_eq!(app_settings_blocks(&manifest), [first, successor]);
+
+    let name = "Renamed by an older client".to_string();
+    rename_block(
+        &identity,
+        &manifest,
+        successor,
+        name,
+        DEVICE_UUID,
+        NOW_MS_BASE + 4,
+    )
+    .unwrap();
+    let lookalike = SETTINGS_BLOCK_NAME.to_string();
+    create_block(
+        &identity,
+        &manifest,
+        NEW_BLOCK_UUID,
+        lookalike,
+        DEVICE_UUID,
+        NOW_MS_BASE + 5,
+    )
+    .expect("create a user block with the reserved name");
+    assert_eq!(app_settings_blocks(&manifest), [first, successor]);
+}
+
 fn write_timeout(
     identity: &UnlockedIdentity,
     manifest: &OpenVaultManifest,
@@ -325,8 +368,20 @@ fn assert_writes_land_on(
         let (got, warnings) = read_settings(identity, manifest).expect("read");
         assert_eq!(got.auto_lock_timeout_ms, timeout_ms);
         assert!(warnings.is_empty());
-        assert!(manifest.find_block(&uuid).is_some());
+        assert_eq!(app_settings_blocks(manifest), [uuid]);
     }
+}
+
+/// The blocks the clients keep out of the user's block list, by ascending uuid.
+fn app_settings_blocks(manifest: &OpenVaultManifest) -> Vec<[u8; 16]> {
+    let mut uuids: Vec<_> = manifest
+        .block_summaries()
+        .into_iter()
+        .filter(|b| b.is_app_settings_block)
+        .map(|b| b.block_uuid)
+        .collect();
+    uuids.sort_unstable();
+    uuids
 }
 
 fn purge_an_unrelated_block(identity: &UnlockedIdentity, manifest: &OpenVaultManifest) {

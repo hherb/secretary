@@ -64,6 +64,11 @@ final class SettingsRoundTripIntegrationTests: XCTestCase {
 
         XCTAssertEqual(try session.readSettings(), updated,
                        "settings persisted + round-tripped byte-for-byte over the real FFI")
+
+        // #1019: the bridge's flag reaches the app, so the new block is not listed.
+        let flags = session.blockSummaries().map(\.isAppSettingsBlock)
+        XCTAssertEqual(flags.filter { $0 }.count, 1)
+        XCTAssertGreaterThan(flags.count, 1, "the user's own block is not flagged")
     }
 
     func testSettingsBoundsReflectSchema() throws {

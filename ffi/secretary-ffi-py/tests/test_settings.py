@@ -55,6 +55,8 @@ def test_partial_update_preserves_other_fields(tmp_path):
                 retention_window_ms=30 * MS_PER_DAY,
             )
             write_settings(identity, manifest, seeded, DEVICE_UUID, NOW_MS)
+            flags = [b.is_app_settings_block for b in manifest.block_summaries()]
+            assert flags.count(True) == 1 and len(flags) > 1
 
             got = read_settings(identity, manifest)
             got.retention_window_ms = 90 * MS_PER_DAY

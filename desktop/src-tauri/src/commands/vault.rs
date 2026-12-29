@@ -26,20 +26,16 @@ use crate::session::VaultSession;
 /// which need to surface the just-mutated block to the frontend — sound
 /// because the bridge mutators refresh the in-memory manifest before
 /// returning.
+///
+/// Does not exclude the app settings block: it can be restored from the trash
+/// list, and that must not read as a failure (#1019).
 pub(crate) fn block_summary_for(
     manifest: &OpenVaultManifest,
     block_uuid: [u8; 16],
 ) -> Option<BlockSummaryDto> {
     manifest
-        .block_summaries()
-        .iter()
-        .find(|b| {
-            b.block_uuid == block_uuid
-                && b.block_uuid
-                    != crate::constants::deterministic_uuid_16(
-                        crate::constants::SETTINGS_BLOCK_NAME,
-                    )
-        })
+        .find_block(&block_uuid)
+        .as_ref()
         .map(BlockSummaryDto::from)
 }
 

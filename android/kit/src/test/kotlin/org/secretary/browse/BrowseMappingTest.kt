@@ -93,12 +93,16 @@ class BrowseMappingTest {
     fun `block summary maps every metadata field`() {
         val uuid = ByteArray(16) { it.toByte() }
         val view = mapBlockSummary(
-            BlockSummary(blockUuid = uuid, blockName = "Logins", createdAtMs = 5u, lastModifiedMs = 6u, recipientUuids = emptyList()),
+            BlockSummary(
+                blockUuid = uuid, blockName = "Logins", createdAtMs = 5u, lastModifiedMs = 6u,
+                recipientUuids = emptyList(), isAppSettingsBlock = true,
+            ),
         )
         assertEquals("000102030405060708090a0b0c0d0e0f", view.uuidHex)
         assertEquals("Logins", view.name)
         assertEquals(5uL, view.createdAtMs)
         assertEquals(6uL, view.lastModifiedMs)
+        assertTrue(view.isAppSettingsBlock)
     }
 
     @Test

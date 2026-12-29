@@ -93,6 +93,31 @@ pub fn deterministic_uuid_16(input: &str) -> [u8; UUID_BYTE_LEN] {
     out
 }
 
+/// How many of the uuids [`settings_block_uuid`] derives are recognised as the
+/// settings block's.
+///
+/// shortcut: a settings block that succeeds this many others is listed as a
+/// user block. Each step needs the user to purge (or damage) the settings
+/// block, which the clients hide; raise it if that ever becomes routine.
+const RECOGNISED_SETTINGS_BLOCK_UUIDS: u32 = 16;
+
+/// The settings block's uuid after `skipped` earlier ones could not be reused.
+/// Deterministic, so two devices that both write after a purge land on one
+/// block. Format-frozen, like [`SETTINGS_BLOCK_NAME`].
+pub(super) fn settings_block_uuid(skipped: u32) -> [u8; UUID_BYTE_LEN] {
+    match skipped {
+        0 => deterministic_uuid_16(SETTINGS_BLOCK_NAME),
+        n => deterministic_uuid_16(&format!("{SETTINGS_BLOCK_NAME}/{n}")),
+    }
+}
+
+/// Whether `block_uuid` is one the app settings block is created under: the
+/// first or a successor (#1019). Not decided from the trash entries that led to
+/// a successor, because restoring one of those blocks removes its entry.
+pub(crate) fn is_settings_block_uuid(block_uuid: &[u8; UUID_BYTE_LEN]) -> bool {
+    (0..RECOGNISED_SETTINGS_BLOCK_UUIDS).any(|n| settings_block_uuid(n) == *block_uuid)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,6 +143,14 @@ mod tests {
             deterministic_uuid_16(SETTINGS_RECORD_TYPE),
             "distinct inputs → distinct uuids"
         );
+    }
+
+    /// Literals, not the constant: a lower bound would list a settings block
+    /// that an earlier version hid.
+    #[test]
+    fn the_first_sixteen_settings_uuids_are_recognised() {
+        assert!((0..16).all(|n| is_settings_block_uuid(&settings_block_uuid(n))));
+        assert!(!is_settings_block_uuid(&settings_block_uuid(16)));
     }
 
     #[test]

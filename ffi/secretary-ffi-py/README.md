@@ -373,9 +373,10 @@ bytes for caller-zeroize discipline — same pattern as B.2 / B.3a.
   `owner_user_uuid() -> bytes`, `block_count() -> int`,
   `block_summaries() -> list[BlockSummary]`,
   `find_block(bytes) -> BlockSummary | None`.
-- `secretary_ffi_py.BlockSummary` — value-type dataclass; five fields:
+- `secretary_ffi_py.BlockSummary` — value-type dataclass; six fields:
   `block_uuid: bytes`, `block_name: str`, `created_at_ms: int`,
-  `last_modified_ms: int`, `recipient_uuids: list[bytes]`.
+  `last_modified_ms: int`, `recipient_uuids: list[bytes]`,
+  `is_app_settings_block: bool`.
 
 ### Error handling
 

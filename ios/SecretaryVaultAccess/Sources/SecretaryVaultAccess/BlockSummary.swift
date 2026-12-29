@@ -9,26 +9,21 @@ public struct BlockSummary: Equatable {
     public let name: String
     public let createdAtMs: UInt64
     public let lastModMs: UInt64
+    /// True for the app's internal settings block, which must not be listed as a
+    /// user block: a record put in it is lost at the next settings write (#1019).
+    /// The bridge decides it by UUID, not name, so a user block that carries the
+    /// reserved name stays visible.
+    public let isAppSettingsBlock: Bool
 
-    public init(uuid: [UInt8], name: String, createdAtMs: UInt64, lastModMs: UInt64) {
+    public init(uuid: [UInt8], name: String, createdAtMs: UInt64, lastModMs: UInt64,
+                isAppSettingsBlock: Bool = false) {
         self.uuid = uuid
         self.name = name
         self.createdAtMs = createdAtMs
         self.lastModMs = lastModMs
+        self.isAppSettingsBlock = isAppSettingsBlock
     }
 
     /// Lowercase hex, no dashes — stable key for UI identity + reveal maps.
     public var uuidHex: String { uuid.map { String(format: "%02x", $0) }.joined() }
-
-    /// `uuidHex` of the block the app keeps its own synced settings in: the first
-    /// 16 bytes of SHA-256 of the block name `__secretary_app_settings__`, as the
-    /// bridge derives it. uniffi does not expose it, so it is repeated here (#822);
-    /// the desktop twin is `desktop/src-tauri/src/constants.rs`.
-    public static let appSettingsBlockUuidHex = "04fcc7aa05345f631e7f1ce2db78ba9a"
-
-    /// True for the app's internal settings block, which must not be listed as a
-    /// user block: renaming, sharing or trashing it would damage app state. Matched
-    /// by UUID, not name, so a user block that carries the reserved name stays visible.
-    /// A successor settings block has another UUID, so it is listed (#1019).
-    public var isAppSettingsBlock: Bool { uuidHex == Self.appSettingsBlockUuidHex }
 }

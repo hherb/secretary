@@ -7,7 +7,9 @@
 use secretary_core::crypto::secret::SecretString;
 
 use super::parse::{parse_settings_fields, serialize_settings, SettingsWarning};
-use super::schema::{deterministic_uuid_16, Settings, SETTINGS_BLOCK_NAME, SETTINGS_RECORD_TYPE};
+use super::schema::{
+    deterministic_uuid_16, settings_block_uuid, Settings, SETTINGS_BLOCK_NAME, SETTINGS_RECORD_TYPE,
+};
 use crate::error::detail;
 use crate::error::FfiVaultError;
 use crate::identity::UnlockedIdentity;
@@ -26,23 +28,12 @@ fn find_settings_block_uuid(manifest: &OpenVaultManifest) -> Option<[u8; 16]> {
         .map(|bs| bs.block_uuid)
 }
 
-/// The settings block's uuid after `skipped` earlier ones could not be reused.
-/// Deterministic, so two devices that both write after a purge land on one
-/// block. Format-frozen, like [`SETTINGS_BLOCK_NAME`].
-fn settings_block_uuid(skipped: u32) -> [u8; 16] {
-    match skipped {
-        0 => deterministic_uuid_16(SETTINGS_BLOCK_NAME),
-        n => deterministic_uuid_16(&format!("{SETTINGS_BLOCK_NAME}/{n}")),
-    }
-}
-
 /// The uuid to save under when no live block has the settings name. No block
 /// can be inserted under a trashed uuid (#771), so a trashed settings block is
 /// restored first. One that was purged, or whose trash file or recipient card
 /// is gone or damaged, cannot be, so its successor uuid is used: the write
-/// replaces every setting, so nothing in the old block is needed. The clients
-/// hide only the first uuid, so they list a successor (#1019). A trashed block
-/// with a pre-spec random uuid is not recognised, so a new one is created.
+/// replaces every setting, so nothing in the old block is needed. A trashed
+/// block with a pre-spec random uuid is not recognised, so a new one is created.
 fn claim_settings_block_uuid(
     identity: &UnlockedIdentity,
     manifest: &OpenVaultManifest,
