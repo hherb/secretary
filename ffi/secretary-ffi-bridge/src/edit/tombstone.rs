@@ -113,7 +113,7 @@ mod tests {
     use secretary_core::crypto::secret::SecretString;
     use secretary_core::vault::block::BlockPlaintext;
     use secretary_core::vault::conflict::merge_record;
-    use secretary_core::vault::record::{RecordField, RecordFieldValue, UnknownValue};
+    use secretary_core::vault::record::{Record, RecordField, RecordFieldValue, UnknownValue};
 
     use super::super::{BLOCK_VERSION_V1, SCHEMA_VERSION_V1};
     use crate::test_support::open_writable_golden_001;

@@ -130,6 +130,7 @@ fn keep_local_does_not_overwrite_a_newer_live_edit_the_merge_adopted() {
     deleted.tombstoned_at_ms = DELETE_MS;
     let mut newer = sync_helpers::live_record(KEPT_RECORD, SECOND_SIBLING, SECOND_EDIT_MS, "newer");
     newer.tombstoned_at_ms = DELETE_MS;
+    let adopted_clock = vec![vc(KEEPER), vc(DELETER), vc(SECOND_SIBLING)];
 
     let (folder, _tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
@@ -159,7 +160,7 @@ fn keep_local_does_not_overwrite_a_newer_live_edit_the_merge_adopted() {
         block_uuid,
         sync_helpers::BlockCopy {
             records: vec![newer.clone()],
-            block_clock: vec![vc(KEEPER), vc(DELETER), vc(SECOND_SIBLING)],
+            block_clock: adopted_clock.clone(),
             manifest_clock: vec![vc(SECOND_SIBLING)],
         },
         sync_helpers::SiblingFiles {
@@ -196,6 +197,15 @@ fn keep_local_does_not_overwrite_a_newer_live_edit_the_merge_adopted() {
         .expect("commit_with_decisions");
 
     let open = open_vault(&folder, Unlocker::Password(&password), None).expect("open_vault");
+    let entry = open
+        .manifest
+        .blocks
+        .iter()
+        .find(|b| b.block_uuid == block_uuid)
+        .expect("block entry");
+    // An adopted copy written unchanged keeps its clock (§11.2): a tick here
+    // would only make the block concurrent with that copy again.
+    assert_eq!(entry.vector_clock_summary, adopted_clock);
     let bytes =
         std::fs::read(sync_helpers::block_file_path(&folder, &block_uuid)).expect("read block");
     let records = sync_helpers::decrypt_block_using_open(&open, &bytes)

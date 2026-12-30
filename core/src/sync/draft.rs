@@ -247,13 +247,16 @@ pub enum VetoDecision {
     /// Reject the peer's tombstone. The local content is written as a live
     /// edit after it (crypto-design §11.3), so a later merge with the
     /// tombstone keeps the record too. If the merge left the record live
-    /// anyway, holding a newer edit, that edit is what is kept.
+    /// anyway, holding a newer edit, that edit is what is kept; a field only
+    /// the local copy has, last written before the deletion, is then gone, as
+    /// §11.3's staleness filter dropped it from the merge (#763).
     KeepLocal {
         /// Record UUID this decision applies to.
         record_id: RecordId,
     },
-    /// Honour the peer's tombstone. The record is tombstoned at the
-    /// peer's `tombstoned_at_ms` after commit.
+    /// Honour the merge's outcome. The record is tombstoned at the peer's
+    /// `tombstoned_at_ms` after commit, unless a third copy's newer live edit
+    /// had already beaten that tombstone, in which case it stays live (#763).
     AcceptTombstone {
         /// Record UUID this decision applies to.
         record_id: RecordId,
