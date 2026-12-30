@@ -32,7 +32,8 @@ Tracker now: 119 open issues (118 at session start, plus #1026).
 |---|---|
 | `e435b17c` | #1008: the fix, its tests, README, ROADMAP and CLAUDE.md. |
 | `af0ccb7c` | Review fixes (below). |
-| the commit after it | This handoff. |
+| `b0fbb0db` | This handoff. |
+| the commit after it | Second review's fixes (below), and this handoff updated. |
 
 **The problem.** When another device deletes a record you edited, sync asks
 whether to keep yours. "Keep" wrote the local record back with its old clock,
@@ -61,6 +62,16 @@ the older local copy over that edit. The newer edit now stays.
 - A dropped test import that broke the bridge's test build.
 - `apply.rs`'s unit tests moved to `apply/tests.rs`.
 
+**Second review** (`/finalcheck`, three agents). One regression this PR had
+introduced, now fixed: with three concurrent copies, where the third device
+edited one field after the deletion, "keep" lost every field last written
+before the deletion (a login kept only its new password). Those fields now
+come back from the local copy, clocked past the deletion. Where the merge
+adopted one copy whole, a field that copy lacks stays gone, because its writer
+had seen it. Also added: three tests and an assertion for gaps the review's
+mutations found, and corrected comments in `draft.rs`, `live_write.rs`, the CLI
+and ROADMAP. The mutation results for this round are in the PR description.
+
 **Mutations** (`scripts/mutate.py`, on an exported copy of `af0ccb7c`). Twelve,
 all live by artifact. Eleven red as expected under
 `--lib --test sync_keep_local --test sync_merge_tick`. The twelfth, removing
@@ -68,7 +79,10 @@ the block tick altogether, is green under that gate and red under the full
 `secretary-core` suite: three tests in `sync_merge_write.rs` pin it
 (`a_keep_local_ticks_the_merging_device_once_per_block` and two others).
 
-**Gates** (by exit code, all 0, on `af0ccb7c`):
+**Gates** (by exit code, all 0, on `af0ccb7c`; the second review's commit
+re-ran the workspace tests (2587 passed, 0 failed, 27 ignored), the replay,
+clippy, fmt, rustdoc, `conformance.py` and the payload, test-support,
+ci-wiring and secret-slot guards; CI ran the rest):
 
 - `cargo test --release --workspace` (2583 passed, 0 failed, 27 ignored),
   `cargo build --release --workspace`, the differential replay, clippy with and
@@ -95,9 +109,9 @@ foreign writer's tombstone has two clocks that disagree.
    offered as a veto whatever its `tombstoned_at_ms` says, and a kept record
    survives the next merge with it.
 3. **#763, what is left: should the prompt appear at all** when the merged
-   record is live? Needs your ruling. Today "keep" there can still lose a
-   field only the local copy has, written before the deletion (§11.3 drops
-   it), and "accept" leaves the record live.
+   record is live? Needs your ruling. "Keep" there now
+   keeps the newer edit plus the local copy's other fields; "accept" leaves
+   the record live, because the merge had already decided so.
 4. **#1012: an omitted live record is removed with no tombstone.** Needs
    your ruling first. If the ruling is "tombstone it", the change sits in
    `BlockInput::into_block_plaintext`. Acceptance for that ruling: an

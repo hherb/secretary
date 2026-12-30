@@ -3,9 +3,10 @@
 use super::*;
 use crate::crypto::secret::SecretString;
 use crate::sync::bundle::ManifestHash;
-use crate::sync::draft::RecordTombstoneVeto;
+use crate::sync::commit::block_rewrite::written_block_clocks;
+use crate::sync::draft::{MergedBlockMeta, RecordTombstoneVeto};
 use crate::sync::outcome::DiffPlan;
-use crate::vault::conflict::merge_record;
+use crate::vault::conflict::{merge_record, tick_for_device};
 use crate::vault::record::{RecordField, RecordFieldValue, UnknownValue};
 use std::collections::BTreeMap;
 
@@ -99,6 +100,15 @@ fn rec_with_field(last_mod_ms: u64, value: &str) -> Record {
     }
 }
 
+/// A well-formed tombstone: deleted at `at_ms`, no fields.
+fn tombstone_of(uuid: u8, at_ms: u64) -> Record {
+    Record {
+        tombstone: true,
+        tombstoned_at_ms: at_ms,
+        ..rec(uuid, at_ms)
+    }
+}
+
 fn unknown(key: &str) -> BTreeMap<String, UnknownValue> {
     let v = UnknownValue::from_canonical_cbor(&[0x01]).expect("canonical cbor");
     BTreeMap::from([(key.to_string(), v)])
@@ -128,20 +138,20 @@ fn kept(local: &Record, merged: Record, now_ms: u64) -> Record {
 fn keep_local_resurrects_the_record_past_the_tombstone() {
     let local = Record {
         tags: vec!["local".into()],
+        created_at_ms: 90,
         unknown: unknown("x_local"),
         ..rec_with_field(100, "kept")
     };
     let tombstoned = Record {
         record_type: "peer".into(),
-        tombstone: true,
-        tombstoned_at_ms: DISK_TOMBSTONE_AT_MS,
+        created_at_ms: 40,
         unknown: unknown("x_peer"),
         // An adopted tombstone can still hold the peer's fields.
         fields: BTreeMap::from([(
             "peer_only".to_string(),
             rec_with_field(150, "peer").fields["k"].clone(),
         )]),
-        ..rec(1, DISK_TOMBSTONE_AT_MS)
+        ..tombstone_of(1, DISK_TOMBSTONE_AT_MS)
     };
     for (now_ms, write_ms) in [
         (NOW_MS, NOW_MS),
@@ -156,6 +166,7 @@ fn keep_local_resurrects_the_record_past_the_tombstone() {
             (&out.record_type, &out.tags),
             (&local.record_type, &local.tags)
         );
+        assert_eq!(out.created_at_ms, 40, "the merge's value (§11.1)");
         assert_eq!(out.fields.len(), 1, "the peer's fields are discarded");
         let field = &out.fields["k"];
         assert_eq!(field.value, local.fields["k"].value);
@@ -208,6 +219,98 @@ fn keep_local_moves_a_live_merged_record_past_the_tombstone() {
     }
 }
 
+/// A live merged record can sit at or below its OWN death clock: a build
+/// before #769's fix stamped a restore with the raw wall clock. It is written
+/// past that clock, also when it is later than the tombstone the veto names.
+#[test]
+fn keep_local_moves_a_live_merged_record_past_its_own_death_clock() {
+    for death_ms in [DISK_TOMBSTONE_AT_MS, DISK_TOMBSTONE_AT_MS + 100] {
+        let merged = Record {
+            tombstoned_at_ms: death_ms,
+            ..rec_with_field(death_ms, "merged")
+        };
+        let out = kept(&rec_with_field(100, "old"), merged.clone(), NOW_MS);
+        assert_eq!((out.last_mod_ms, out.tombstoned_at_ms), (NOW_MS, death_ms));
+        let later = merge_record(&out, &tombstone_of(1, death_ms)).merged;
+        assert!(!later.tombstone, "death_ms = {death_ms}");
+        assert_eq!(later.fields["k"].value, merged.fields["k"].value);
+    }
+}
+
+/// Each decision writes its own veto's content into its own record. The
+/// record keeps the merge's uuid, so a mixed-up lookup would put one entry's
+/// secret into another with no error.
+#[test]
+fn each_keep_local_writes_its_own_records_content() {
+    let v = |uuid: u8, value: &str| RecordTombstoneVeto {
+        local_state: Record {
+            record_uuid: [uuid; 16],
+            ..rec_with_field(100, value)
+        },
+        ..veto(uuid)
+    };
+    let dead = |uuid: u8| tombstone_of(uuid, DISK_TOMBSTONE_AT_MS);
+    let d = draft_with_vetoes(
+        vec![v(1, "one"), v(2, "two"), v(3, "three")],
+        vec![dead(1), dead(2), dead(3)],
+    );
+    let out = apply_decisions(
+        &d,
+        &[
+            VetoDecision::KeepLocal { record_id: [2; 16] },
+            VetoDecision::AcceptTombstone { record_id: [3; 16] },
+            VetoDecision::KeepLocal { record_id: [1; 16] },
+        ],
+        NOW_MS,
+    )
+    .expect("ok");
+    for (record, value) in out.iter().zip(["one", "two"]) {
+        assert!(!record.tombstone);
+        assert_eq!(
+            record.fields["k"].value,
+            RecordFieldValue::Text(SecretString::from(value))
+        );
+    }
+    assert_eq!(out[2], dead(3), "an accepted tombstone is untouched");
+}
+
+/// Of two adopted blocks, only the one holding the record a decision changed
+/// is ticked; the other keeps the clock of the copy it was adopted from.
+#[test]
+fn only_the_block_a_decision_changed_is_ticked() {
+    const OTHER_BLOCK_ID: [u8; 16] = [0xBC; 16];
+    let mut accepted = veto(2);
+    accepted.block_id = OTHER_BLOCK_ID;
+    let dead = |uuid: u8| tombstone_of(uuid, DISK_TOMBSTONE_AT_MS);
+    let mut d = draft_with_vetoes(vec![veto(1), accepted], vec![dead(1), dead(2)]);
+    let adopted = tick_for_device(Vec::new(), LOCAL_DEVICE).expect("clock");
+    for block_id in [VETO_BLOCK_ID, OTHER_BLOCK_ID] {
+        d.plan.diverging_blocks.push(block_id);
+        d.per_block_clocks.insert(block_id, adopted.clone());
+        let meta = MergedBlockMeta {
+            block_name: String::new(),
+            unknown: BTreeMap::new(),
+            block_version: 1,
+            schema_version: 1,
+            adopted_copy_clock: true,
+            added_entry: None,
+        };
+        d.per_block_meta.insert(block_id, meta);
+    }
+    let out = apply_decisions(
+        &d,
+        &[
+            VetoDecision::KeepLocal { record_id: [1; 16] },
+            VetoDecision::AcceptTombstone { record_id: [2; 16] },
+        ],
+        NOW_MS,
+    )
+    .expect("ok");
+    let clocks = written_block_clocks(&d, &out).expect("clocks");
+    assert_eq!(clocks[&VETO_BLOCK_ID].len(), 2, "ticked for this device");
+    assert_eq!(clocks[&OTHER_BLOCK_ID], adopted);
+}
+
 /// A live merged record can outlast the tombstone by its own clock and still
 /// not know the death clock: kept by a build before #1008's fix, then edited.
 /// Left as it is, the next merge with the tombstone would drop the field
@@ -221,11 +324,7 @@ fn keep_local_records_a_death_clock_the_live_merged_record_lacks() {
         "untouched".to_string(),
         rec_with_field(100, "untouched").fields["k"].clone(),
     );
-    let tombstone = Record {
-        tombstone: true,
-        tombstoned_at_ms: DISK_TOMBSTONE_AT_MS,
-        ..rec(1, DISK_TOMBSTONE_AT_MS)
-    };
+    let tombstone = tombstone_of(1, DISK_TOMBSTONE_AT_MS);
     for (now_ms, write_ms) in [(NOW_MS, NOW_MS), (edited_ms - 50, edited_ms)] {
         let out = kept(&rec_with_field(100, "old"), merged.clone(), now_ms);
         assert_eq!(
@@ -248,9 +347,8 @@ fn keep_local_records_a_death_clock_the_live_merged_record_lacks() {
 fn keep_local_outlasts_a_merged_tombstone_later_than_the_vetoed_one() {
     let deleted_ms = DISK_TOMBSTONE_AT_MS + 100;
     let tombstoned = Record {
-        tombstone: true,
         tombstoned_at_ms: DISK_TOMBSTONE_AT_MS,
-        ..rec(1, deleted_ms)
+        ..tombstone_of(1, deleted_ms)
     };
     let out = kept(&rec_with_field(100, "kept"), tombstoned, deleted_ms);
     assert!(!out.tombstone);
@@ -265,11 +363,7 @@ fn keep_local_outlasts_a_merged_tombstone_later_than_the_vetoed_one() {
 /// decision just records caller assent.
 #[test]
 fn accept_tombstone_is_noop() {
-    let tombstoned = Record {
-        tombstone: true,
-        tombstoned_at_ms: DISK_TOMBSTONE_AT_MS,
-        ..rec(1, DISK_TOMBSTONE_AT_MS)
-    };
+    let tombstoned = tombstone_of(1, DISK_TOMBSTONE_AT_MS);
     let d = draft_with_vetoes(vec![veto(1)], vec![tombstoned]);
     let out = apply_decisions(
         &d,

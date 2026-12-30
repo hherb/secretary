@@ -9,9 +9,10 @@ use super::super::record::Record;
 
 /// Whether core's merge keeps a field last written at `last_mod` in a live
 /// record whose death clock is `death_clock`: the staleness filter of
-/// crypto-design §11.3, including the sentinel that a death clock of 0 means
-/// the record was never tombstoned (every field is alive, even one at
-/// `last_mod = 0`, which keeps `merge(a, a) == a` for such a record).
+/// crypto-design §11.3, plus a sentinel §11.3 does not state (#1007): a death
+/// clock of 0 means the record was never tombstoned (vault-format §6.3), so
+/// every field is alive, even one at `last_mod = 0`, which keeps
+/// `merge(a, a) == a` for such a record.
 /// [`merge_record`](super::merge_record) filters with this function.
 pub fn alive_under(last_mod: u64, death_clock: u64) -> bool {
     death_clock == 0 || last_mod > death_clock
@@ -54,19 +55,23 @@ pub fn live_write_clock(now_ms: u64, death_clock: u64) -> u64 {
 ///
 /// The write is clocked past the record's death clock ([`live_write_clock`]
 /// over [`death_clock_of`]), and that clock becomes `last_mod_ms`.
-/// `tombstoned_at_ms` is PRESERVED. A tombstone keeps the record's fields so
-/// it stays resurrectable, but leaves their clocks at or before the death
-/// clock, where core's merge treats them as dead (crypto-design §11.3's
-/// staleness filter). So every such field is re-clocked to the write and
-/// attributed to `device_uuid`; clearing the flag alone gives a record that
-/// reads back whole locally and loses those fields on its first merge, even
-/// with itself. Values and field-level `unknown` are untouched.
+/// `tombstoned_at_ms` is PRESERVED. A tombstone may keep the record's fields
+/// (the bridge's does, so it stays resurrectable), but leaves their clocks at
+/// or before the death clock, where core's merge treats them as dead
+/// (crypto-design §11.3's staleness filter). So every such field is re-clocked
+/// to the write and attributed to `device_uuid`; clearing the flag alone gives
+/// a record that reads back whole locally and loses those fields on its first
+/// merge, even with itself. Values and field-level `unknown` are untouched.
 ///
 /// A field already alive under the death clock keeps its clock and author. A
 /// well-formed tombstone has none (§11.5: its death clock is at or after
 /// every field's `last_mod`), so in practice every field is re-clocked; the
 /// exception is a delete stamped behind a field's clock, by a device whose
 /// clock runs behind the one that wrote the field.
+///
+/// The keep-local decision also calls this on a record that is already live
+/// but not past the death clock in full; there, fields written after the
+/// deletion are common, and they keep their clocks.
 pub fn resurrect(record: &mut Record, device_uuid: [u8; 16], now_ms: u64) {
     let death_clock = death_clock_of(record);
     let write_ms = live_write_clock(now_ms, death_clock);

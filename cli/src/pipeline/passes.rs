@@ -31,8 +31,9 @@ use crate::veto::VetoUx;
 /// instance can adjudicate multiple records in one call.
 ///
 /// `merging_device` is this device's per-vault device UUID. A merge ticks it
-/// on each concurrent per-block fold step and once on the written manifest
-/// clock (crypto-design §10 / §11.2, #744); the other arms ignore it.
+/// at most once per rewritten block, however many copies were folded (#751,
+/// #759), and once on the written manifest clock (crypto-design §10 / §11.2,
+/// #744); the other arms ignore it.
 ///
 /// `now_ms` is this device's wall clock. `sync_once` does not consume it, but
 /// `commit_with_decisions` stamps the merge with it, including the edit time

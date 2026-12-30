@@ -12,6 +12,7 @@ mod sync_helpers;
 use convergence_helpers::{
     baseline_from_seeded, bundle_as, reconcile, sync_as_merger, Baseline, Device, VetoPolicy,
 };
+use secretary_core::crypto::secret::SecretString;
 use secretary_core::sync::{
     commit_with_decisions, prepare_merge, sync_once, SyncOutcome, SyncState, VetoDecision,
 };
@@ -116,31 +117,38 @@ fn vc(device_uuid: [u8; 16]) -> VectorClockEntry {
     }
 }
 
-/// Three copies: the canonical one holds the record live, a sibling deleted
-/// it later, and a second sibling, which had seen both, holds it live again
-/// with a newer edit. The merge adopts that last copy, so the tombstone
-/// has already lost. The veto still fires (#763), and `KeepLocal` must not
-/// answer it by writing the old canonical copy over the newer edit.
-#[test]
-fn keep_local_does_not_overwrite_a_newer_live_edit_the_merge_adopted() {
+/// A copy's record: live, with its fields and their clocks.
+fn live(device: [u8; 16], last_mod_ms: u64, fields: &[(&str, &str, u64)]) -> Record {
+    let mut record = sync_helpers::live_record(KEPT_RECORD, device, last_mod_ms, "");
+    let template = record.fields.remove("k").expect("live_record's field");
+    for (name, value, last_mod) in fields {
+        let mut field = template.clone();
+        field.value = RecordFieldValue::Text(SecretString::from(*value));
+        field.last_mod = *last_mod;
+        record.fields.insert(name.to_string(), field);
+    }
+    record
+}
+
+/// Merge three copies of one block and answer the veto with `KeepLocal`: the
+/// canonical copy holds `local`, a sibling deleted the record at `DELETE_MS`,
+/// and a second sibling holds `third` under block clock `third_clock`.
+/// Returns the block as written: its clock in the manifest, and its records.
+fn keep_over_three_copies(
+    local: Record,
+    third: Record,
+    third_clock: Vec<VectorClockEntry>,
+) -> (Vec<VectorClockEntry>, Vec<Record>) {
     let (probe, _probe_tmp) = sync_helpers::fresh_vault_with_clock(Vec::new());
     let block_uuid = sync_helpers::golden_vault_001_first_block_uuid(&probe);
-    let mut deleted = sync_helpers::live_record(KEPT_RECORD, DELETER, DELETE_MS, "gone");
+    let mut deleted = live(DELETER, DELETE_MS, &[]);
     deleted.tombstone = true;
     deleted.tombstoned_at_ms = DELETE_MS;
-    let mut newer = sync_helpers::live_record(KEPT_RECORD, SECOND_SIBLING, SECOND_EDIT_MS, "newer");
-    newer.tombstoned_at_ms = DELETE_MS;
-    let adopted_clock = vec![vc(KEEPER), vc(DELETER), vc(SECOND_SIBLING)];
 
     let (folder, _tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
         sync_helpers::BlockCopy {
-            records: vec![sync_helpers::live_record(
-                KEPT_RECORD,
-                KEEPER,
-                EDIT_MS,
-                "old",
-            )],
+            records: vec![local],
             block_clock: vec![vc(KEEPER)],
             manifest_clock: vec![vc(KEEPER)],
         },
@@ -159,8 +167,8 @@ fn keep_local_does_not_overwrite_a_newer_live_edit_the_merge_adopted() {
         &folder,
         block_uuid,
         sync_helpers::BlockCopy {
-            records: vec![newer.clone()],
-            block_clock: adopted_clock.clone(),
+            records: vec![third],
+            block_clock: third_clock,
             manifest_clock: vec![vc(SECOND_SIBLING)],
         },
         sync_helpers::SiblingFiles {
@@ -203,13 +211,74 @@ fn keep_local_does_not_overwrite_a_newer_live_edit_the_merge_adopted() {
         .iter()
         .find(|b| b.block_uuid == block_uuid)
         .expect("block entry");
-    // An adopted copy written unchanged keeps its clock (§11.2): a tick here
-    // would only make the block concurrent with that copy again.
-    assert_eq!(entry.vector_clock_summary, adopted_clock);
     let bytes =
         std::fs::read(sync_helpers::block_file_path(&folder, &block_uuid)).expect("read block");
     let records = sync_helpers::decrypt_block_using_open(&open, &bytes)
         .expect("decrypt block")
         .records;
+    (entry.vector_clock_summary.clone(), records)
+}
+
+/// The third copy had seen the other two and holds the record live again with
+/// a newer edit, so the merge adopts it whole and the tombstone has already
+/// lost. The veto still fires (#763), and `KeepLocal` must not answer it by
+/// writing the old canonical copy over the newer edit, nor bring back a field
+/// that copy no longer has: its writer had seen the field.
+#[test]
+fn keep_local_does_not_overwrite_a_newer_live_edit_the_merge_adopted() {
+    let local = live(
+        KEEPER,
+        EDIT_MS,
+        &[("k", "old", EDIT_MS), ("removed", "gone", EDIT_MS)],
+    );
+    let mut newer = live(
+        SECOND_SIBLING,
+        SECOND_EDIT_MS,
+        &[("k", "newer", SECOND_EDIT_MS)],
+    );
+    newer.tombstoned_at_ms = DELETE_MS;
+    let adopted_clock = vec![vc(KEEPER), vc(DELETER), vc(SECOND_SIBLING)];
+
+    let (clock, records) = keep_over_three_copies(local, newer.clone(), adopted_clock.clone());
+
+    // An adopted copy written unchanged keeps its clock (§11.2): a tick here
+    // would only make the block concurrent with that copy again.
+    assert_eq!(clock, adopted_clock);
     assert_eq!(records, vec![newer], "the adopted edit stands untouched");
+}
+
+/// The third copy had seen neither of the others. Its newer edit of one field
+/// beats the deletion, but the staleness filter (§11.3) drops every field last
+/// written before the deletion, in all three copies. `KeepLocal` keeps the
+/// newer edit and brings the local copy's dropped fields back past the
+/// deletion, so the next merge with it keeps them too.
+#[test]
+fn keep_local_keeps_the_fields_the_deletion_covers_in_a_live_merge() {
+    const CREATED_MS: u64 = 50;
+    let user = ("user", "alice", CREATED_MS);
+    let local = live(KEEPER, EDIT_MS, &[("k", "old", EDIT_MS), user]);
+    let third = live(
+        SECOND_SIBLING,
+        SECOND_EDIT_MS,
+        &[("k", "newer", SECOND_EDIT_MS), user],
+    );
+
+    let (_, records) = keep_over_three_copies(local, third, vec![vc(SECOND_SIBLING)]);
+
+    let kept = record(&records, KEPT_RECORD);
+    assert!(!kept.tombstone);
+    assert_eq!(text(kept, "k"), "newer");
+    assert_eq!(kept.fields["k"].last_mod, SECOND_EDIT_MS, "not re-clocked");
+    assert_eq!(text(kept, "user"), "alice");
+    assert_eq!(
+        (
+            kept.fields["user"].last_mod,
+            kept.fields["user"].device_uuid
+        ),
+        (SECOND_MERGE_MS, MERGING_DEVICE)
+    );
+    assert_eq!(
+        (kept.last_mod_ms, kept.tombstoned_at_ms),
+        (SECOND_MERGE_MS, DELETE_MS)
+    );
 }

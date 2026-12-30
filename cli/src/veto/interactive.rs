@@ -20,8 +20,9 @@ use super::VetoUx;
 /// Default reply for empty input AND for I/O errors mid-read.
 ///
 /// Spec §D4 defines `KeepLocal` as the safe default — it preserves the
-/// local record (recoverable: operator can re-run and decide again),
-/// whereas `AcceptTombstone` is irreversible. We therefore treat both
+/// local record (recoverable: the operator can delete it again; the same
+/// tombstone is not offered a second time, #1008), whereas
+/// `AcceptTombstone` is irreversible. We therefore treat both
 /// "operator hit Enter" and "stdin pipe broke / closed early" as
 /// `KeepLocal` rather than panicking or escalating. The operator sees
 /// the prompt and can interrupt with Ctrl-C if they want to abort

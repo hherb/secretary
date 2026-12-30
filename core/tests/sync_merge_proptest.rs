@@ -225,7 +225,7 @@ proptest! {
     /// - Same decrypted canonical block records.
     ///
     /// Why this is non-trivial: `apply_decisions` iterates decisions
-    /// in their input order to apply per-record `KeepLocal` restores.
+    /// in their input order to apply per-record `KeepLocal` writes.
     /// If the per-decision side effects were not commutative (e.g., a
     /// future refactor accidentally shared mutable state across
     /// per-decision steps), the two orderings would diverge.
