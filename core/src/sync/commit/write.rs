@@ -12,7 +12,8 @@
 //! manifest crashes are detected on the next `open_vault` and recovered
 //! via re-running `sync_once → prepare_merge → commit_with_decisions`.
 //! CRDT idempotence guarantees the retried convergence reaches the same
-//! final state.
+//! final state, up to the clock of a record a `KeepLocal` decision writes:
+//! that is a new edit, made at the retry's `now_ms`.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -87,7 +88,8 @@ use crate::vault::{encode_manifest_file, sign_manifest, ManifestHeader};
 /// surfaces this and re-runs
 /// `sync_once → prepare_merge → commit_with_decisions`. CRDT
 /// idempotence guarantees the retried convergence reaches the same
-/// final state.
+/// final state, up to the clock of a record a `KeepLocal` decision writes
+/// (the retry's `now_ms`).
 pub fn commit_with_decisions(
     vault_folder: &Path,
     identity: &UnlockedIdentity,
@@ -127,9 +129,9 @@ pub fn commit_with_decisions(
     }
 
     // Step 3: apply caller decisions. Bijection check + per-decision
-    // KeepLocal restore. Errors surface as Missing/Unknown VetoDecision
+    // KeepLocal resurrection. Errors surface as Missing/Unknown VetoDecision
     // before any disk writes happen.
-    let post_decision_records = apply_decisions(&draft, &decisions)?;
+    let post_decision_records = apply_decisions(&draft, &decisions, now_ms)?;
 
     // §10 (#744): the written clock is the merged clock plus one for the
     // merging device. This is the last change to the clock, so a caller's
@@ -140,7 +142,7 @@ pub fn commit_with_decisions(
 
     // §11.2 "Writing a merge" (#759): each block's written clock, computed
     // before any file is written so an overflow cannot leave a partial commit.
-    let block_clocks = written_block_clocks(&draft, &decisions)?;
+    let block_clocks = written_block_clocks(&draft, &post_decision_records)?;
 
     // Step 4: derive owner sender + recipient keys once. The golden
     // single-owner v1 model means author == recipient; the recipient

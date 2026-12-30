@@ -84,8 +84,7 @@ fn stage_and_unlock_golden() -> (tempfile::TempDir, PathBuf, UnlockedIdentity, [
 
 /// `now_ms = 0` is the C.1-era convention for callers that don't need
 /// a real wall clock (`sync_once` ignores it; `commit_with_decisions`
-/// writes it into tombstone resurrection metadata but no path here
-/// touches a tombstone).
+/// stamps what it writes with it, but no test here asserts a timestamp).
 const TEST_NOW_MS: u64 = 0;
 
 /// Fresh state vs the populated golden vault → `AppliedAutomatically`,

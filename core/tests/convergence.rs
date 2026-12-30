@@ -342,7 +342,7 @@ fn scenario_tombstone_veto_accept_delete_converges() {
 ///
 /// - **This ordering** (tombstoner is the MERGER, canonical=live-editor):
 ///   the canonical record X is LIVE → exactly one veto fires →
-///   `KeepLocal` overrides the death clock and keeps X live. Both devices
+///   `KeepLocal` writes X live, past the death clock. Both devices
 ///   converge to X live *within this ordering* (the merger commits X
 ///   live; the adopter then adopts that LUB; `run_both_edit_ordering`
 ///   asserts quiescence on both).
@@ -355,7 +355,7 @@ fn scenario_tombstone_veto_accept_delete_converges() {
 /// This asymmetry is the honest, correct behavior of the veto design:
 /// `AcceptTombstone` (and the no-veto auto-resolution) is
 /// order-independent; `KeepLocal` is intentionally order-dependent
-/// because only the device offered the veto can override the death clock.
+/// because only the device offered the veto can answer it.
 /// We therefore assert single-ordering convergence here and do NOT claim
 /// order-independence for `KeepLocal`.
 #[test]
@@ -368,7 +368,7 @@ fn scenario_tombstone_veto_keep_local_overrides_within_ordering() {
     b.tombstone(X_BLOCK, X_RECORD, 200);
 
     // canonical = a (live), merger = b (tombstoner). The veto IS offered
-    // to the merger; KeepLocal overrides the death clock → X stays live.
+    // to the merger; KeepLocal writes past the death clock → X stays live.
     let state = run_both_edit_ordering(&baseline, &a, &b, VetoPolicy::KeepLocal, X_BLOCK);
 
     assert_eq!(state.len(), 1, "record X present (live)");

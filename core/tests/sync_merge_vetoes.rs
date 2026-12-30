@@ -16,7 +16,9 @@
 //! `sync_merge_vetoes_helpers/` (#836), which keeps this binary under the
 //! 500-line split threshold.
 
+use secretary_core::crypto::secret::SecretString;
 use secretary_core::sync::{commit_with_decisions, VetoDecision};
+use secretary_core::vault::RecordFieldValue;
 
 mod fixtures;
 mod sync_helpers;
@@ -24,7 +26,7 @@ mod sync_merge_vetoes_helpers;
 
 use sync_merge_vetoes_helpers::{
     make_veto_fixture, read_canonical_block_records, CANONICAL_DEVICE_UUID, COMMIT_NOW_MS,
-    DISK_TOMBSTONE_AT_MS, LOCAL_LAST_MOD_MS, SIBLING_DEVICE_UUID, VETO_RECORD_UUID,
+    DISK_TOMBSTONE_AT_MS, LOCAL_FIELD_TEXT, SIBLING_DEVICE_UUID, VETO_RECORD_UUID,
 };
 
 /// `KeepLocal` rejects the peer's tombstone, the live local
@@ -36,16 +38,17 @@ use sync_merge_vetoes_helpers::{
 /// `RecordTombstoneVeto { record_id: [0xAA; 16], … }` because the peer
 /// tombstone is strictly later than the local last_mod. The caller
 /// passes `VetoDecision::KeepLocal { record_id: [0xAA; 16] }` to
-/// `commit_with_decisions`; `apply_decisions` restores the veto's
-/// `local_state` over the merge's tombstoned record, the commit
+/// `commit_with_decisions`; `apply_decisions` resurrects the merge's
+/// tombstoned record with the veto's `local_state`, the commit
 /// re-encrypts the canonical block, and the new on-disk record set
-/// holds the LIVE record (`tombstone == false`,
-/// `last_mod_ms == 100`).
+/// holds the LIVE record, written at the commit's clock so that it
+/// outlasts the tombstone (#1008).
 ///
 /// Asserts:
 /// 1. `commit_with_decisions(...)` succeeds with the supplied decision.
 /// 2. Post-commit, the canonical block decrypts to exactly one record:
-///    the live record with `tombstone == false` and `last_mod_ms == 100`.
+///    the live record with `tombstone == false`, written at
+///    `COMMIT_NOW_MS` with the peer's death clock kept.
 /// 3. The returned `SyncState.highest_vector_clock_seen` carries both
 ///    the canonical + sibling block devices' entries (manifest-level
 ///    clock fold).
@@ -79,8 +82,8 @@ fn commit_with_decisions_keep_local_overrides_peer_tombstone() {
     // Post-commit on-disk state: the canonical block holds the LIVE
     // record. The merge would have written the tombstoned record (per
     // `merge_block`'s tombstone-wins-by-clock semantics); `KeepLocal`
-    // restored the veto's `local_state`, which `commit_with_decisions`
-    // re-encrypted into the new canonical block.
+    // resurrected it with the veto's `local_state`, which
+    // `commit_with_decisions` re-encrypted into the new canonical block.
     let records = read_canonical_block_records(&fx.folder, block_uuid);
     assert_eq!(
         records.len(),
@@ -93,8 +96,20 @@ fn commit_with_decisions_keep_local_overrides_peer_tombstone() {
         "KeepLocal must leave the record LIVE on disk",
     );
     assert_eq!(
-        records[0].last_mod_ms, LOCAL_LAST_MOD_MS,
-        "post-commit record must carry the local last_mod_ms (not the peer's tombstone clock)",
+        (records[0].last_mod_ms, records[0].tombstoned_at_ms),
+        (COMMIT_NOW_MS, DISK_TOMBSTONE_AT_MS),
+        "the keep is a live write at the commit's clock, after the peer's death clock",
+    );
+    let field = &records[0].fields["k"];
+    assert_eq!(
+        field.value,
+        RecordFieldValue::Text(SecretString::from(LOCAL_FIELD_TEXT)),
+        "the local content is what was kept",
+    );
+    assert_eq!(
+        (field.last_mod, field.device_uuid),
+        (COMMIT_NOW_MS, sync_helpers::TEST_MERGING_DEVICE),
+        "a field the death clock covers is re-clocked by the merging device",
     );
 
     // Manifest-level clock fold: the returned SyncState carries both

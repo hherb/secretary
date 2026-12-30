@@ -14,7 +14,7 @@ use crate::crypto::secret::Sensitive;
 use crate::crypto::sig::{Ed25519Secret, MlDsa65Secret};
 use crate::identity::card::ContactCard;
 use crate::identity::fingerprint::fingerprint;
-use crate::sync::draft::{DraftMerge, RecordId, VetoDecision};
+use crate::sync::draft::{DraftMerge, RecordId};
 use crate::sync::error::SyncError;
 use crate::unlock::bundle::IdentityBundle;
 use crate::vault::block::VectorClockEntry;
@@ -101,29 +101,31 @@ pub(super) struct NewBlockEntry {
 
 /// The clock each diverging block is written under: the fold's clock, plus
 /// one for `draft.merging_device` on a block whose fold adopted one copy
-/// whole (`MergedBlockMeta::adopted_copy_clock`) when a `KeepLocal`
-/// decision restores one of its records. The written records then differ
-/// from that copy's, so its clock alone would cover two plaintexts
-/// (crypto-design §11.2 "Writing a merge", vault-format §6.5.1). A fold
-/// that already ticked needs no second tick: its clock is this merge's own.
+/// whole (`MergedBlockMeta::adopted_copy_clock`) when a decision changed
+/// one of its records. The written records then differ from that copy's, so
+/// its clock alone would cover two plaintexts (crypto-design §11.2 "Writing
+/// a merge", vault-format §6.5.1). A fold that already ticked needs no
+/// second tick: its clock is this merge's own.
 ///
-/// Call after `apply_decisions`, which has checked that every decision
-/// names a veto.
+/// `post_decision_records` is what `apply_decisions` returned for `draft`.
 pub(super) fn written_block_clocks(
     draft: &DraftMerge,
-    decisions: &[VetoDecision],
+    post_decision_records: &[Record],
 ) -> Result<BTreeMap<[u8; 16], Vec<VectorClockEntry>>, SyncError> {
-    let kept_local: BTreeSet<RecordId> = decisions
+    let merged: BTreeMap<RecordId, &Record> = draft
+        .merged_records
         .iter()
-        .filter_map(|d| match d {
-            VetoDecision::KeepLocal { record_id } => Some(*record_id),
-            VetoDecision::AcceptTombstone { .. } => None,
-        })
+        .map(|r| (r.record_uuid, r))
+        .collect();
+    let changed_records: BTreeSet<RecordId> = post_decision_records
+        .iter()
+        .filter(|r| merged.get(&r.record_uuid) != Some(r))
+        .map(|r| r.record_uuid)
         .collect();
     let changed_blocks: BTreeSet<[u8; 16]> = draft
         .vetoes
         .iter()
-        .filter(|v| kept_local.contains(&v.record_id))
+        .filter(|v| changed_records.contains(&v.record_id))
         .map(|v| v.block_id)
         .collect();
 

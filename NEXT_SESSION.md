@@ -1,1 +1,1 @@
-docs/handoffs/2026-12-28-hide-successor-settings-block-shipped.md
+docs/handoffs/2026-12-30-keep-local-outlasts-tombstone-shipped.md

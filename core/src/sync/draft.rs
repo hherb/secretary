@@ -84,9 +84,11 @@ pub struct DraftMerge {
     /// the death clock to disk.
     #[zeroize(skip)]
     pub merged_records: Vec<Record>,
-    /// Records the merge would tombstone if accepted as-is, but where
-    /// the local (canonical) side has the record live. Caller must
-    /// supply one [`VetoDecision`] per entry. Empty vec = silent merge.
+    /// Records the local (canonical) side has live and some folded copy
+    /// tombstoned later. The merge usually tombstones them, but in a fold
+    /// of three or more copies a newer live edit can have won (#763).
+    /// Caller must supply one [`VetoDecision`] per entry. Empty vec =
+    /// silent merge.
     #[zeroize(skip)]
     pub vetoes: Vec<RecordTombstoneVeto>,
     /// Metadata-only field-collision summaries for the informational
@@ -184,9 +186,9 @@ pub struct MergedBlockMeta {
     pub added_entry: Option<crate::vault::BlockEntry>,
 }
 
-/// One record that the merge would tombstone if accepted as-is, but
-/// where the local side has it still live. The user picks per-record
-/// ([`VetoDecision::KeepLocal`] vs [`VetoDecision::AcceptTombstone`]).
+/// One record the local side has live and some folded copy tombstoned
+/// later. The user picks per-record ([`VetoDecision::KeepLocal`] vs
+/// [`VetoDecision::AcceptTombstone`]).
 /// D2 + D3 — record-level only.
 ///
 /// **Zeroize discipline.** Holds the local plaintext `Record` after
@@ -244,14 +246,20 @@ pub struct RecordCollisionSummary {
 /// [`crate::sync::SyncError::DuplicateVetoDecision`] on violation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VetoDecision {
-    /// Reject the peer's tombstone. The record stays alive on disk;
-    /// the local state survives.
+    /// Reject the peer's tombstone. The local content is written as a live
+    /// edit after it (crypto-design §11.3), so a later merge with the
+    /// tombstone keeps the record too. If the merge left the record live
+    /// anyway, that live record is what is kept (#763), with the local copy's
+    /// value for each field §11.3's staleness filter dropped from it. Where
+    /// the merge adopted one copy whole, that copy stands: a field it lacks is
+    /// not brought back.
     KeepLocal {
         /// Record UUID this decision applies to.
         record_id: RecordId,
     },
-    /// Honour the peer's tombstone. The record is tombstoned at the
-    /// peer's `tombstoned_at_ms` after commit.
+    /// Honour the merge's outcome. The record is tombstoned at the peer's
+    /// `tombstoned_at_ms` after commit, unless a third copy's newer live edit
+    /// had already beaten that tombstone, in which case it stays live (#763).
     AcceptTombstone {
         /// Record UUID this decision applies to.
         record_id: RecordId,
