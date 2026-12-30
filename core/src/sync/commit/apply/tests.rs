@@ -186,55 +186,16 @@ fn keep_local_resurrects_the_record_past_the_tombstone() {
     }
 }
 
-/// The veto can name a tombstone the merge already discarded, since it
-/// is checked against every folded copy (#763). `KeepLocal` then leaves
-/// a merged live record that outlasts the tombstone alone, rather than
-/// writing the older local copy over it.
+/// `prepare_merge` raises no veto where the merge left the record live (#763).
+/// Should one arrive all the same, the older local copy is not written over it.
 #[test]
-fn keep_local_leaves_a_newer_live_merged_record_alone() {
+fn keep_local_leaves_a_live_merged_record_alone() {
     let newer = Record {
         tombstoned_at_ms: DISK_TOMBSTONE_AT_MS,
         ..rec_with_field(DISK_TOMBSTONE_AT_MS + 100, "newer")
     };
     let out = kept(&rec_with_field(100, "old"), newer.clone(), NOW_MS);
     assert_eq!(out, newer);
-}
-
-/// A merged live record whose clock does NOT outlast the vetoed
-/// tombstone: one kept before #1008's fix, whose block clock dominates
-/// the tombstone's copy, so the merge adopted it whole. It is written
-/// past the tombstone too, keeping its own content.
-#[test]
-fn keep_local_moves_a_live_merged_record_past_the_tombstone() {
-    for merged_ms in [DISK_TOMBSTONE_AT_MS, DISK_TOMBSTONE_AT_MS - 50] {
-        let merged = rec_with_field(merged_ms, "merged");
-        let out = kept(&rec_with_field(100, "old"), merged.clone(), NOW_MS);
-        assert_eq!(
-            (out.last_mod_ms, out.tombstoned_at_ms),
-            (NOW_MS, DISK_TOMBSTONE_AT_MS),
-            "merged_ms = {merged_ms}"
-        );
-        assert_eq!(out.fields["k"].value, merged.fields["k"].value);
-        assert_eq!(out.fields["k"].last_mod, NOW_MS);
-    }
-}
-
-/// A live merged record can sit at or below its OWN death clock: a build
-/// before #769's fix stamped a restore with the raw wall clock. It is written
-/// past that clock, also when it is later than the tombstone the veto names.
-#[test]
-fn keep_local_moves_a_live_merged_record_past_its_own_death_clock() {
-    for death_ms in [DISK_TOMBSTONE_AT_MS, DISK_TOMBSTONE_AT_MS + 100] {
-        let merged = Record {
-            tombstoned_at_ms: death_ms,
-            ..rec_with_field(death_ms, "merged")
-        };
-        let out = kept(&rec_with_field(100, "old"), merged.clone(), NOW_MS);
-        assert_eq!((out.last_mod_ms, out.tombstoned_at_ms), (NOW_MS, death_ms));
-        let later = merge_record(&out, &tombstone_of(1, death_ms)).merged;
-        assert!(!later.tombstone, "death_ms = {death_ms}");
-        assert_eq!(later.fields["k"].value, merged.fields["k"].value);
-    }
 }
 
 /// Each decision writes its own veto's content into its own record. The
@@ -309,35 +270,6 @@ fn only_the_block_a_decision_changed_is_ticked() {
     let clocks = written_block_clocks(&d, &out).expect("clocks");
     assert_eq!(clocks[&VETO_BLOCK_ID].len(), 2, "ticked for this device");
     assert_eq!(clocks[&OTHER_BLOCK_ID], adopted);
-}
-
-/// A live merged record can outlast the tombstone by its own clock and still
-/// not know the death clock: kept by a build before #1008's fix, then edited.
-/// Left as it is, the next merge with the tombstone would drop the field
-/// written before the deletion. `KeepLocal` moves the whole record past the
-/// tombstone, never to a clock below the one it already has.
-#[test]
-fn keep_local_records_a_death_clock_the_live_merged_record_lacks() {
-    let edited_ms = DISK_TOMBSTONE_AT_MS + 100;
-    let mut merged = rec_with_field(edited_ms, "edited");
-    merged.fields.insert(
-        "untouched".to_string(),
-        rec_with_field(100, "untouched").fields["k"].clone(),
-    );
-    let tombstone = tombstone_of(1, DISK_TOMBSTONE_AT_MS);
-    for (now_ms, write_ms) in [(NOW_MS, NOW_MS), (edited_ms - 50, edited_ms)] {
-        let out = kept(&rec_with_field(100, "old"), merged.clone(), now_ms);
-        assert_eq!(
-            (out.last_mod_ms, out.tombstoned_at_ms),
-            (write_ms, DISK_TOMBSTONE_AT_MS),
-            "now_ms = {now_ms}"
-        );
-        let later = merge_record(&out, &tombstone).merged;
-        assert!(!later.tombstone);
-        for name in ["k", "untouched"] {
-            assert_eq!(later.fields[name].value, merged.fields[name].value);
-        }
-    }
 }
 
 /// The merged tombstone can be later than the one the veto names (a foreign

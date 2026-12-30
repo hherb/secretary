@@ -68,10 +68,6 @@ pub fn live_write_clock(now_ms: u64, death_clock: u64) -> u64 {
 /// every field's `last_mod`), so in practice every field is re-clocked; the
 /// exception is a delete stamped behind a field's clock, by a device whose
 /// clock runs behind the one that wrote the field.
-///
-/// The keep-local decision also calls this on a record that is already live
-/// but not past the death clock in full; there, fields written after the
-/// deletion are common, and they keep their clocks.
 pub fn resurrect(record: &mut Record, device_uuid: [u8; 16], now_ms: u64) {
     let death_clock = death_clock_of(record);
     let write_ms = live_write_clock(now_ms, death_clock);

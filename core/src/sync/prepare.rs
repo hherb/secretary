@@ -89,7 +89,9 @@ fn merge_error(e: ConflictError) -> SyncError {
 ///    records, `unknown`, name and versions replace the accumulator and
 ///    the block's collisions are dropped (#764). Run `tombstone_veto_set`
 ///    across the canonical records vs the per-copy plaintexts for the
-///    same `record_uuid` and collect any vetoes. Extend the running
+///    same `record_uuid` and collect any vetoes, except for a record the
+///    merge left live: its tombstone has already lost (#763). Extend the
+///    running
 ///    `merged_records` map (keyed by `record_uuid` — `merge_block`
 ///    already dedupes per block; this outer map dedupes across blocks).
 /// 3. Fold the manifest-level vector clocks: `post_merge_clock =
@@ -392,6 +394,12 @@ pub fn prepare_merge(
         // `vetoes.is_empty()` on a per-block-divergent fixture where
         // the design says exactly one veto must fire).
         //
+        // The post-merge record only decides whether there is anything to
+        // ask. In a fold of three or more copies a newer live edit can have
+        // beaten the tombstone already; both answers would then leave the
+        // record live, so no veto is raised (#763). A record the adopted copy
+        // dropped altogether still raises one: it is not live.
+        //
         // Linear scan: O(canonical_records · copies · records_per_copy).
         // Acceptable at v1 scale (a handful of copies × tens of records);
         // a per-copy `BTreeMap<record_uuid, &Record>` index would be the
@@ -402,7 +410,10 @@ pub fn prepare_merge(
             Some(_) => &[],
         };
         for canonical_rec in local_records {
-            if canonical_rec.tombstone {
+            let merged_is_live = acc_records
+                .get(&canonical_rec.record_uuid)
+                .is_some_and(|r| !r.tombstone);
+            if canonical_rec.tombstone || merged_is_live {
                 continue;
             }
             let peers: Vec<&Record> = copy_plaintexts

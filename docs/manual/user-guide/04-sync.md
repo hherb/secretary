@@ -63,6 +63,9 @@ choose:
 - **Keep mine** (the default) — keep the record; the deletion is ignored.
 - **Accept delete** — let the deletion stand.
 
+A record that was changed on some device *after* it was deleted stays, and the
+app does not ask.
+
 Then **Apply** (desktop: **Apply & finish sync**). **Cancel** closes the
 dialog without applying your choices.
 
