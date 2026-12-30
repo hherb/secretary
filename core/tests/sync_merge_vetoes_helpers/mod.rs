@@ -33,7 +33,9 @@ const LOCAL_DEVICE_UUID: [u8; 16] = [0x0C; 16];
 /// Live record `last_mod_ms` — strictly less than `DISK_TOMBSTONE_AT_MS`
 /// so the peer's tombstone is "after" the local edit and the per-record
 /// veto pass fires.
-pub const LOCAL_LAST_MOD_MS: u64 = 100;
+const LOCAL_LAST_MOD_MS: u64 = 100;
+/// The live local record's one field value.
+pub const LOCAL_FIELD_TEXT: &str = "local";
 /// Sibling tombstone timestamp. Strictly greater than `LOCAL_LAST_MOD_MS`
 /// so `tombstone_veto_set` returns `Some(_)`.
 pub const DISK_TOMBSTONE_AT_MS: u64 = 200;
@@ -55,7 +57,7 @@ fn live_record() -> Record {
     fields.insert(
         "k".to_string(),
         RecordField {
-            value: RecordFieldValue::Text(SecretString::from("local")),
+            value: RecordFieldValue::Text(SecretString::from(LOCAL_FIELD_TEXT)),
             last_mod: LOCAL_LAST_MOD_MS,
             device_uuid: CANONICAL_DEVICE_UUID,
             unknown: BTreeMap::new(),

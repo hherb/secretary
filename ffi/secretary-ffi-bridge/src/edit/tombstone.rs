@@ -19,12 +19,10 @@
 use crate::error::detail;
 use crate::error::FfiVaultError;
 use crate::identity::UnlockedIdentity;
-use secretary_core::vault::record::Record;
+use secretary_core::vault::conflict::resurrect;
 
 use crate::record::orchestration::decrypt_block_plaintext;
 use crate::vault::OpenVaultManifest;
-
-use super::rebuild::{alive_under, death_clock_of, live_write_clock};
 
 /// Soft-delete one live record: set its tombstone flag and death clock.
 ///
@@ -106,38 +104,6 @@ pub fn resurrect_record(
     super::save_plaintext(identity, manifest, plaintext, device_uuid, now_ms)
 }
 
-/// Make the tombstoned `record` live again, as `device_uuid`'s write at
-/// `now_ms`: the record-level half of [`resurrect_record`], with no I/O.
-///
-/// The write is clocked past the record's death clock (`live_write_clock`
-/// over `death_clock_of`), and that clock becomes `last_mod_ms`.
-/// `tombstoned_at_ms` is PRESERVED. A tombstone keeps the record's fields so
-/// it stays resurrectable, but leaves their clocks at or before the death
-/// clock, where core's merge treats them as dead (crypto-design §11.3's
-/// staleness filter). So every such field is re-clocked to the write and
-/// attributed to `device_uuid`; clearing the flag alone gives a record that
-/// reads back whole locally and loses those fields on its first merge, even
-/// with itself. Values and field-level `unknown` are untouched.
-///
-/// A field already alive under the death clock keeps its clock and author. A
-/// well-formed tombstone has none (§11.5: its death clock is at or after
-/// every field's `last_mod`), so in practice every field is re-clocked; the
-/// exception is a delete stamped behind a field's clock, by a device whose
-/// clock runs behind the one that wrote the field.
-fn resurrect(record: &mut Record, device_uuid: [u8; 16], now_ms: u64) {
-    let death_clock = death_clock_of(record);
-    let write_ms = live_write_clock(now_ms, death_clock);
-    record.tombstone = false;
-    record.last_mod_ms = write_ms;
-    // tombstoned_at_ms intentionally PRESERVED.
-    for field in record.fields.values_mut() {
-        if !alive_under(field.last_mod, death_clock) {
-            field.last_mod = write_ms;
-            field.device_uuid = device_uuid;
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -155,139 +121,6 @@ mod tests {
     const DEVICE_UUID: [u8; 16] = [0x07; 16];
     /// A second device, so a re-clocked field's attribution is observable.
     const RESURRECTING_DEVICE_UUID: [u8; 16] = [0x09; 16];
-
-    const DEATH_MS: u64 = 2_000;
-
-    fn field(last_mod: u64) -> RecordField {
-        RecordField {
-            value: RecordFieldValue::Text(SecretString::from("v")),
-            last_mod,
-            device_uuid: DEVICE_UUID,
-            unknown: BTreeMap::from([(
-                "x_fld".to_string(),
-                UnknownValue::from_canonical_cbor(&[0x01]).expect("canonical cbor unknown"),
-            )]),
-        }
-    }
-
-    /// A record deleted at `DEATH_MS` holding `fields`, fields kept as
-    /// `tombstone_record` leaves them.
-    fn tombstoned(fields: &[(&str, u64)]) -> Record {
-        Record {
-            record_uuid: [0x54; 16],
-            record_type: "login".to_string(),
-            fields: fields
-                .iter()
-                .map(|(name, last_mod)| (name.to_string(), field(*last_mod)))
-                .collect(),
-            tags: vec![],
-            created_at_ms: 1_000,
-            last_mod_ms: DEATH_MS,
-            tombstone: true,
-            tombstoned_at_ms: DEATH_MS,
-            unknown: BTreeMap::new(),
-        }
-    }
-
-    fn field_names(record: &Record) -> Vec<&str> {
-        record.fields.keys().map(String::as_str).collect()
-    }
-
-    /// #769: only the fields the merge would drop are re-clocked. One written
-    /// before the death clock and one written AT it (the filter is `<=`) move
-    /// to the resurrecting write; one already alive (a delete stamped behind
-    /// the field's clock) keeps its clock and author, so the undelete cannot
-    /// win a field-level race it has no part in. The merge then keeps all
-    /// three.
-    #[test]
-    fn resurrect_reclocks_exactly_the_fields_a_merge_would_drop() {
-        const ALIVE_MS: u64 = 2_500;
-        const NOW_MS: u64 = 3_000;
-        let mut record = tombstoned(&[("stale", 1_000), ("edge", DEATH_MS), ("alive", ALIVE_MS)]);
-
-        resurrect(&mut record, RESURRECTING_DEVICE_UUID, NOW_MS);
-
-        assert!(!record.tombstone);
-        assert_eq!(record.last_mod_ms, NOW_MS);
-        assert_eq!(record.tombstoned_at_ms, DEATH_MS, "death clock PRESERVED");
-        for name in ["stale", "edge"] {
-            let f = &record.fields[name];
-            assert_eq!(
-                (f.last_mod, f.device_uuid),
-                (NOW_MS, RESURRECTING_DEVICE_UUID),
-                "{name}"
-            );
-        }
-        let alive = &record.fields["alive"];
-        assert_eq!((alive.last_mod, alive.device_uuid), (ALIVE_MS, DEVICE_UUID));
-        assert!(record
-            .fields
-            .values()
-            .all(|f| f.unknown.contains_key("x_fld")));
-        assert_eq!(
-            field_names(&merge_record(&record, &record).merged),
-            ["alive", "edge", "stale"],
-            "a merge must keep every field of the resurrected record"
-        );
-    }
-
-    /// The death clock is the DELETING device's wall clock, so the restoring
-    /// device's can read at or behind it with no clock ever going backwards.
-    /// The restore is then clocked one past the death clock: stamped raw, its
-    /// fields would still be dead to the merge and the peer's tombstone would
-    /// win. Checked against the two copies a peer can hold, in both merge
-    /// orders: the tombstone the restore answers (the restore wins, fields
-    /// kept) and a delete made after it (the delete wins).
-    #[test]
-    fn a_restore_from_a_clock_at_or_behind_the_death_clock_still_survives_a_merge() {
-        for now_ms in [DEATH_MS, 1_500] {
-            let peer_tombstone = tombstoned(&[("stale", 1_000), ("edge", DEATH_MS)]);
-            let mut restored = tombstoned(&[("stale", 1_000), ("edge", DEATH_MS)]);
-
-            resurrect(&mut restored, RESURRECTING_DEVICE_UUID, now_ms);
-
-            assert_eq!(restored.last_mod_ms, DEATH_MS + 1, "now_ms = {now_ms}");
-            assert_eq!(restored.tombstoned_at_ms, DEATH_MS);
-            assert!(restored
-                .fields
-                .values()
-                .all(|f| f.last_mod == DEATH_MS + 1 && f.device_uuid == RESURRECTING_DEVICE_UUID));
-
-            let mut later_delete = peer_tombstone.clone();
-            later_delete.last_mod_ms = DEATH_MS + 2;
-            later_delete.tombstoned_at_ms = DEATH_MS + 2;
-            for (l, r) in [(&restored, &peer_tombstone), (&peer_tombstone, &restored)] {
-                let merged = merge_record(l, r).merged;
-                assert!(!merged.tombstone, "the restore wins (now_ms = {now_ms})");
-                assert_eq!(field_names(&merged), ["edge", "stale"]);
-            }
-            for (l, r) in [(&restored, &later_delete), (&later_delete, &restored)] {
-                assert!(
-                    merge_record(l, r).merged.tombstone,
-                    "a delete after the restore still wins (now_ms = {now_ms})"
-                );
-            }
-        }
-    }
-
-    /// A tombstone whose `tombstoned_at_ms` trails its `last_mod_ms` (no
-    /// shipped writer makes one, but decode accepts it). Core reads the death
-    /// clock of a tombstoned record off `last_mod_ms`, so that is the clock
-    /// the restore has to clear, or the peer's copy of the tombstone would
-    /// drop the fields.
-    #[test]
-    fn a_restore_clears_the_death_clock_core_reads_off_a_malformed_tombstone() {
-        let mut peer_tombstone = tombstoned(&[("stale", 1_000)]);
-        peer_tombstone.tombstoned_at_ms = 0;
-        let mut restored = peer_tombstone.clone();
-
-        resurrect(&mut restored, RESURRECTING_DEVICE_UUID, 3_000);
-
-        assert_eq!(restored.fields["stale"].last_mod, 3_000);
-        let merged = merge_record(&restored, &peer_tombstone).merged;
-        assert!(!merged.tombstone);
-        assert_eq!(field_names(&merged), ["stale"]);
-    }
 
     /// The correctness keystone for the D.1.5 soft-delete slice: a
     /// tombstone followed by a resurrect must preserve forward-compat

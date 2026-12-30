@@ -244,8 +244,10 @@ pub struct RecordCollisionSummary {
 /// [`crate::sync::SyncError::DuplicateVetoDecision`] on violation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VetoDecision {
-    /// Reject the peer's tombstone. The record stays alive on disk;
-    /// the local state survives.
+    /// Reject the peer's tombstone. The local content is written as a live
+    /// edit after it (crypto-design §11.3), so a later merge with the
+    /// tombstone keeps the record too. If the merge left the record live
+    /// anyway, holding a newer edit, that edit is what is kept.
     KeepLocal {
         /// Record UUID this decision applies to.
         record_id: RecordId,

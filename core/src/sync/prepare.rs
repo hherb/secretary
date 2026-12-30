@@ -377,9 +377,8 @@ pub fn prepare_merge(
         // Per-record veto pass. Walk the CANONICAL (pre-merge) records
         // here, NOT `acc_records` (the post-merge accumulator). The
         // veto's `local_state` is the canonical record — what
-        // [`crate::sync::commit::apply_decisions::KeepLocal`] will
-        // restore on top of `merged_records` when the user rejects the
-        // peer's tombstone.
+        // `commit::apply_decisions` resurrects the merged record with
+        // when the user rejects the peer's tombstone.
         //
         // Why pre-merge and not post-merge: when a peer's tombstone is
         // strictly later than the canonical record's `last_mod_ms`,

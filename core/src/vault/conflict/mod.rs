@@ -48,6 +48,8 @@
 //! - `record.rs`: [`merge_record`] with [`FieldCollision`] / [`MergedRecord`];
 //!   its child `record/rules.rs` holds the per-attribute rules (field LWW and
 //!   the §11.3 staleness filter, `record_type`, `tags`).
+//! - `live_write.rs`: the clock rules a live write owes the merge, and
+//!   [`resurrect`].
 //! - `unknown.rs`: `merge_unknown_map`, shared by the record and block merges.
 //! - `block.rs`: [`merge_block`] with [`RecordCollision`] / [`MergedBlock`].
 //! - `error.rs`: [`ConflictError`] and its lift into `VaultError`.
@@ -55,6 +57,7 @@
 mod block;
 mod clock;
 mod error;
+mod live_write;
 mod record;
 mod unknown;
 
@@ -66,5 +69,6 @@ pub(crate) use clock::tick_for_device;
 pub use clock::{clock_relation, merge_vector_clocks, ClockRelation};
 pub(crate) use error::conflict_to_vault_error;
 pub use error::ConflictError;
+pub use live_write::{alive_under, death_clock_of, live_write_clock, resurrect};
 pub use record::{merge_record, FieldCollision, MergedRecord};
 pub(crate) use unknown::merge_unknown_map;

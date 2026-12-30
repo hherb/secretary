@@ -74,6 +74,21 @@ impl Device {
         self.save_records(block_uuid, vec![record], now_ms);
     }
 
+    /// Add record `record_uuid` with one text field to block `block_uuid`,
+    /// keeping the records the block already holds, tombstones included.
+    pub fn add_text_record(
+        &mut self,
+        block_uuid: [u8; 16],
+        record_uuid: [u8; 16],
+        field_name: &str,
+        value: &str,
+        now_ms: u64,
+    ) {
+        let mut records = self.decrypt_block_records(block_uuid);
+        records.push(self.build_record_with_field(record_uuid, field_name, value, now_ms, false));
+        self.save_records(block_uuid, records, now_ms);
+    }
+
     fn build_record_with_field(
         &self,
         record_uuid: [u8; 16],

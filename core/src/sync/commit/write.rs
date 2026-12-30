@@ -127,9 +127,9 @@ pub fn commit_with_decisions(
     }
 
     // Step 3: apply caller decisions. Bijection check + per-decision
-    // KeepLocal restore. Errors surface as Missing/Unknown VetoDecision
+    // KeepLocal resurrection. Errors surface as Missing/Unknown VetoDecision
     // before any disk writes happen.
-    let post_decision_records = apply_decisions(&draft, &decisions)?;
+    let post_decision_records = apply_decisions(&draft, &decisions, now_ms)?;
 
     // §10 (#744): the written clock is the merged clock plus one for the
     // merging device. This is the last change to the clock, so a caller's
