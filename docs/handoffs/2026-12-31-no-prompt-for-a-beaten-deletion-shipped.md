@@ -18,7 +18,7 @@ The main checkout still holds the leftover copy of the #1008 work, on
 - `keep_local` loses the branches #1027 added for a live merged record, since
   no veto leads there. One guard stays: a live merged record is never
   overwritten (a `record_uuid` in two diverging blocks can still get there,
-  #833). The four unit tests of those branches went with them.
+  #833). The three unit tests of those branches went with them.
 - The user guide says that a record changed after its deletion stays without a
   question.
 - Filed: #1028 (section 2, item 3).

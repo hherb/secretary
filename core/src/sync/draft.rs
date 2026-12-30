@@ -187,8 +187,8 @@ pub struct MergedBlockMeta {
 }
 
 /// One record the local side has live and the merge would delete, because
-/// some folded copy tombstoned it later. The user picks per-record ([`VetoDecision::KeepLocal`] vs
-/// [`VetoDecision::AcceptTombstone`]).
+/// some folded copy tombstoned it later. The user picks per-record
+/// ([`VetoDecision::KeepLocal`] vs [`VetoDecision::AcceptTombstone`]).
 /// D2 + D3 — record-level only.
 ///
 /// **Zeroize discipline.** Holds the local plaintext `Record` after

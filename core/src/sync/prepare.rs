@@ -91,8 +91,7 @@ fn merge_error(e: ConflictError) -> SyncError {
 ///    across the canonical records vs the per-copy plaintexts for the
 ///    same `record_uuid` and collect any vetoes, except for a record the
 ///    merge left live: its tombstone has already lost (#763). Extend the
-///    running
-///    `merged_records` map (keyed by `record_uuid` — `merge_block`
+///    running `merged_records` map (keyed by `record_uuid` — `merge_block`
 ///    already dedupes per block; this outer map dedupes across blocks).
 /// 3. Fold the manifest-level vector clocks: `post_merge_clock =
 ///    merge_vector_clocks(canonical, copy_0, ..., copy_N)`. Unticked: the
