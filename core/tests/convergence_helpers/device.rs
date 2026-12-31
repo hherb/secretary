@@ -67,6 +67,28 @@ impl Device {
         self.save_records(block_uuid, vec![record], now_ms);
     }
 
+    /// Write one text field of the live record `record_uuid`, keeping its
+    /// other fields and their clocks, as an app's edit does.
+    pub fn change_text_field(
+        &mut self,
+        block_uuid: [u8; 16],
+        record_uuid: [u8; 16],
+        field_name: &str,
+        value: &str,
+        now_ms: u64,
+    ) {
+        let mut records = self.decrypt_block_records(block_uuid);
+        let mut written =
+            self.build_record_with_field(record_uuid, field_name, value, now_ms, false);
+        let record = records
+            .iter_mut()
+            .find(|r| r.record_uuid == record_uuid)
+            .expect("record in the block");
+        record.fields.append(&mut written.fields);
+        record.last_mod_ms = now_ms;
+        self.save_records(block_uuid, records, now_ms);
+    }
+
     /// Tombstone record `record_uuid` in block `block_uuid` (delete), via
     /// a real `save_block`. tombstoned_at_ms == last_mod_ms == now_ms.
     pub fn tombstone(&mut self, block_uuid: [u8; 16], record_uuid: [u8; 16], now_ms: u64) {

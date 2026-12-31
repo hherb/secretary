@@ -7,8 +7,9 @@
 //! §"prepare_merge". The module exposes [`prepare_merge`] (the
 //! orchestrator entry point, re-exported via [`crate::sync`]). Its
 //! helpers live in submodules, among them `veto` (`tombstone_veto_set`,
-//! the pure-function veto detector consumed per record) and
-//! `block_inputs` (reader keys, envelope decryption, copy-clock pairing).
+//! the pure-function veto detector consumed per record), `whole_record`
+//! (the fields a beaten deletion would take) and `block_inputs` (reader
+//! keys, envelope decryption, copy-clock pairing).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -17,6 +18,7 @@ mod block_inputs;
 mod completeness;
 mod new_block;
 mod veto;
+mod whole_record;
 
 use crate::crypto::hash::hash as blake3_hash;
 use crate::sync::bundle::{compute_manifest_hash, VaultBundle};
@@ -35,6 +37,7 @@ use crate::vault::conflict::{
 use crate::vault::record::Record;
 use block_inputs::{decrypt_block_envelope, derive_block_reader_keys, parent_block_clock};
 use veto::tombstone_veto_set;
+use whole_record::restore_dropped_fields;
 
 /// Lift a merge-layer error: a clock overflow keeps its typed
 /// `VaultError::ClockOverflow`, anything else is a structural bundle error.
@@ -87,7 +90,9 @@ fn merge_error(e: ConflictError) -> SyncError {
 ///    clocks, ticked once for `merging_device` after the fold iff that
 ///    max equals no folded copy's clock. If it equals one, that copy's
 ///    records, `unknown`, name and versions replace the accumulator and
-///    the block's collisions are dropped (#764). Run `tombstone_veto_set`
+///    the block's collisions are dropped (#764); otherwise a record whose
+///    edit beat a deletion gets the fields the deletion took back
+///    (`restore_dropped_fields`, #1028). Run `tombstone_veto_set`
 ///    across the canonical records vs the per-copy plaintexts for the
 ///    same `record_uuid` and collect any vetoes, except for a record the
 ///    merge left live: its tombstone has already lost (#763). Extend the
@@ -369,6 +374,8 @@ pub fn prepare_merge(
             }
             None => {
                 acc_clock = tick_for_device(acc_clock, merging_device).map_err(merge_error)?;
+                let versions = std::iter::once(&canonical_pt).chain(&copy_plaintexts);
+                restore_dropped_fields(&mut acc_records, versions.zip(&folded_clocks));
                 for (record_uuid, names) in block_collisions {
                     collisions.entry(record_uuid).or_default().extend(names);
                 }
