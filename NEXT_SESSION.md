@@ -1,1 +1,1 @@
-docs/handoffs/2026-12-30-keep-local-outlasts-tombstone-shipped.md
+docs/handoffs/2026-12-31-no-prompt-for-a-beaten-deletion-shipped.md

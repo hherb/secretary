@@ -14,9 +14,10 @@ use convergence_helpers::{
 };
 use secretary_core::crypto::secret::SecretString;
 use secretary_core::sync::{
-    commit_with_decisions, prepare_merge, sync_once, SyncOutcome, SyncState, VetoDecision,
+    commit_with_decisions, prepare_merge, sync_once, DraftMerge, SyncOutcome, SyncState,
+    VetoDecision,
 };
-use secretary_core::unlock::open_with_password;
+use secretary_core::unlock::{open_with_password, UnlockedIdentity};
 use secretary_core::vault::block::VectorClockEntry;
 use secretary_core::vault::{open_vault, Record, RecordFieldValue, Unlocker};
 
@@ -130,22 +131,30 @@ fn live(device: [u8; 16], last_mod_ms: u64, fields: &[(&str, &str, u64)]) -> Rec
     record
 }
 
-/// Merge three copies of one block and answer the veto with `KeepLocal`: the
-/// canonical copy holds `local`, a sibling deleted the record at `DELETE_MS`,
-/// and a second sibling holds `third` under block clock `third_clock`.
-/// Returns the block as written: its clock in the manifest, and its records.
-fn keep_over_three_copies(
+/// Three copies of one block, prepared for the merge.
+struct ThreeCopies {
+    folder: std::path::PathBuf,
+    _tmp: tempfile::TempDir,
+    block_uuid: [u8; 16],
+    identity: UnlockedIdentity,
+    draft: DraftMerge,
+}
+
+/// Prepare the merge of three copies of one block: the canonical copy holds
+/// `local`, a sibling deleted the record at `DELETE_MS`, and a second sibling
+/// holds `third` under block clock `third_clock`.
+fn prepare_three_copies(
     local: Record,
-    third: Record,
+    third: Vec<Record>,
     third_clock: Vec<VectorClockEntry>,
-) -> (Vec<VectorClockEntry>, Vec<Record>) {
+) -> ThreeCopies {
     let (probe, _probe_tmp) = sync_helpers::fresh_vault_with_clock(Vec::new());
     let block_uuid = sync_helpers::golden_vault_001_first_block_uuid(&probe);
     let mut deleted = live(DELETER, DELETE_MS, &[]);
     deleted.tombstone = true;
     deleted.tombstoned_at_ms = DELETE_MS;
 
-    let (folder, _tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
+    let (folder, tmp) = sync_helpers::fresh_vault_two_concurrent_blocks(
         block_uuid,
         sync_helpers::BlockCopy {
             records: vec![local],
@@ -167,7 +176,7 @@ fn keep_over_three_copies(
         &folder,
         block_uuid,
         sync_helpers::BlockCopy {
-            records: vec![third],
+            records: third,
             block_clock: third_clock,
             manifest_clock: vec![vc(SECOND_SIBLING)],
         },
@@ -197,13 +206,35 @@ fn keep_over_three_copies(
     };
     let draft =
         prepare_merge(&folder, &identity, &bundle, &plan, MERGING_DEVICE).expect("prepare_merge");
-    assert_eq!(draft.vetoes.len(), 1, "fixture: the older tombstone vetoes");
-    let keep = VetoDecision::KeepLocal {
-        record_id: KEPT_RECORD,
-    };
-    commit_with_decisions(&folder, &identity, draft, vec![keep], SECOND_MERGE_MS)
+    ThreeCopies {
+        folder,
+        _tmp: tmp,
+        block_uuid,
+        identity,
+        draft,
+    }
+}
+
+/// Merge the three copies of [`prepare_three_copies`], which must raise no
+/// veto. Returns the block as written: its clock in the manifest, and its
+/// records.
+fn merge_three_copies_without_a_veto(
+    local: Record,
+    third: Record,
+    third_clock: Vec<VectorClockEntry>,
+) -> (Vec<VectorClockEntry>, Vec<Record>) {
+    let ThreeCopies {
+        folder,
+        _tmp,
+        block_uuid,
+        identity,
+        draft,
+    } = prepare_three_copies(local, vec![third], third_clock);
+    assert!(draft.vetoes.is_empty(), "the merged record is live");
+    commit_with_decisions(&folder, &identity, draft, Vec::new(), SECOND_MERGE_MS)
         .expect("commit_with_decisions");
 
+    let password = fixtures::golden_vault_001_password();
     let open = open_vault(&folder, Unlocker::Password(&password), None).expect("open_vault");
     let entry = open
         .manifest
@@ -221,11 +252,10 @@ fn keep_over_three_copies(
 
 /// The third copy had seen the other two and holds the record live again with
 /// a newer edit, so the merge adopts it whole and the tombstone has already
-/// lost. The veto still fires (#763), and `KeepLocal` must not answer it by
-/// writing the old canonical copy over the newer edit, nor bring back a field
-/// that copy no longer has: its writer had seen the field.
+/// lost. There is nothing to ask (#763), and the adopted copy is written as it
+/// is.
 #[test]
-fn keep_local_does_not_overwrite_a_newer_live_edit_the_merge_adopted() {
+fn no_veto_when_the_merge_adopted_a_newer_live_edit() {
     let local = live(
         KEEPER,
         EDIT_MS,
@@ -239,7 +269,8 @@ fn keep_local_does_not_overwrite_a_newer_live_edit_the_merge_adopted() {
     newer.tombstoned_at_ms = DELETE_MS;
     let adopted_clock = vec![vc(KEEPER), vc(DELETER), vc(SECOND_SIBLING)];
 
-    let (clock, records) = keep_over_three_copies(local, newer.clone(), adopted_clock.clone());
+    let (clock, records) =
+        merge_three_copies_without_a_veto(local, newer.clone(), adopted_clock.clone());
 
     // An adopted copy written unchanged keeps its clock (§11.2): a tick here
     // would only make the block concurrent with that copy again.
@@ -247,15 +278,14 @@ fn keep_local_does_not_overwrite_a_newer_live_edit_the_merge_adopted() {
     assert_eq!(records, vec![newer], "the adopted edit stands untouched");
 }
 
-/// The third copy had seen neither of the others. Its newer edit of one field
-/// beats the deletion, but the staleness filter (§11.3) drops every field last
-/// written before the deletion, in all three copies. `KeepLocal` keeps the
-/// newer edit and brings the local copy's dropped fields back past the
-/// deletion, so the next merge with it keeps them too.
+/// The third copy had seen neither of the others, and its newer edit beats the
+/// deletion: §11.3 reads that as a deliberate undelete, so there is nothing to
+/// ask (#763). The result is what the same copies give when merged one after
+/// the other, including the staleness filter: a field last written before the
+/// deletion goes, here `user`.
 #[test]
-fn keep_local_keeps_the_fields_the_deletion_covers_in_a_live_merge() {
-    const CREATED_MS: u64 = 50;
-    let user = ("user", "alice", CREATED_MS);
+fn no_veto_when_a_concurrent_newer_edit_beat_the_deletion() {
+    let user = ("user", "alice", 50);
     let local = live(KEEPER, EDIT_MS, &[("k", "old", EDIT_MS), user]);
     let third = live(
         SECOND_SIBLING,
@@ -263,22 +293,34 @@ fn keep_local_keeps_the_fields_the_deletion_covers_in_a_live_merge() {
         &[("k", "newer", SECOND_EDIT_MS), user],
     );
 
-    let (_, records) = keep_over_three_copies(local, third, vec![vc(SECOND_SIBLING)]);
+    let (_, records) = merge_three_copies_without_a_veto(local, third, vec![vc(SECOND_SIBLING)]);
 
-    let kept = record(&records, KEPT_RECORD);
-    assert!(!kept.tombstone);
-    assert_eq!(text(kept, "k"), "newer");
-    assert_eq!(kept.fields["k"].last_mod, SECOND_EDIT_MS, "not re-clocked");
-    assert_eq!(text(kept, "user"), "alice");
+    let merged = record(&records, KEPT_RECORD);
+    assert!(!merged.tombstone);
+    assert_eq!(text(merged, "k"), "newer");
+    assert_eq!(merged.fields.keys().collect::<Vec<_>>(), ["k"]);
     assert_eq!(
-        (
-            kept.fields["user"].last_mod,
-            kept.fields["user"].device_uuid
-        ),
-        (SECOND_MERGE_MS, MERGING_DEVICE)
+        (merged.last_mod_ms, merged.tombstoned_at_ms),
+        (SECOND_EDIT_MS, DELETE_MS)
     );
-    assert_eq!(
-        (kept.last_mod_ms, kept.tombstoned_at_ms),
-        (SECOND_MERGE_MS, DELETE_MS)
-    );
+}
+
+/// The two folds that must still ask: the deletion is the newest write, and
+/// the adopted copy does not hold the record at all, so the merge would drop
+/// the local one.
+#[test]
+fn a_veto_is_still_raised_when_the_merge_does_not_leave_the_record_live() {
+    let local = || live(KEEPER, EDIT_MS, &[("k", "mine", EDIT_MS)]);
+    let older_ms = DELETE_MS - 1;
+    let older = live(SECOND_SIBLING, older_ms, &[("k", "theirs", older_ms)]);
+    let dominating = vec![vc(KEEPER), vc(DELETER), vc(SECOND_SIBLING)];
+
+    for (third, clock, label) in [
+        (vec![older], vec![vc(SECOND_SIBLING)], "deletion newest"),
+        (Vec::new(), dominating, "record absent"),
+    ] {
+        let vetoes = &prepare_three_copies(local(), third, clock).draft.vetoes;
+        assert_eq!(vetoes.len(), 1, "{label}");
+        assert_eq!(vetoes[0].record_id, KEPT_RECORD, "{label}");
+    }
 }
