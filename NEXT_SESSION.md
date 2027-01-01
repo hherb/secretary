@@ -1,1 +1,1 @@
-docs/handoffs/2026-12-31-no-prompt-for-a-beaten-deletion-shipped.md
+docs/handoffs/2027-01-01-edit-beats-deletion-keeps-whole-record-shipped.md

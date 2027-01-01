@@ -1,6 +1,8 @@
-//! A `KeepLocal` decision has to outlast the tombstone it rejects (#1008).
+//! A `KeepLocal` decision has to outlast the tombstone it rejects (#1008), and
+//! an edit that beats a deletion without asking has to keep its whole record
+//! (#1028).
 //!
-//! The decision is a resurrection in crypto-design §11.3's sense: a live
+//! A keep decision is a resurrection in crypto-design §11.3's sense: a live
 //! write strictly after the death clock, its fields re-clocked past the
 //! staleness filter. A record written back as it was would lose to the same
 //! tombstone at the next merge that meets it.
@@ -10,7 +12,8 @@ mod fixtures;
 mod sync_helpers;
 
 use convergence_helpers::{
-    baseline_from_seeded, bundle_as, reconcile, sync_as_merger, Baseline, Device, VetoPolicy,
+    assert_converged, baseline_from_seeded, bundle_as, decrypt_state, reconcile, sync_as_merger,
+    Baseline, Device, VetoPolicy,
 };
 use secretary_core::crypto::secret::SecretString;
 use secretary_core::sync::{
@@ -279,30 +282,93 @@ fn no_veto_when_the_merge_adopted_a_newer_live_edit() {
 }
 
 /// The third copy had seen neither of the others, and its newer edit beats the
-/// deletion: §11.3 reads that as a deliberate undelete, so there is nothing to
-/// ask (#763). The result is what the same copies give when merged one after
-/// the other, including the staleness filter: a field last written before the
-/// deletion goes, here `user`.
+/// deletion, so there is nothing to ask (#763). That edit's record is kept
+/// whole (#1028): `user`, last written before the deletion, comes back clocked
+/// one past it. `note` does not: only the local copy holds it, and that copy
+/// lost to the deletion.
 #[test]
-fn no_veto_when_a_concurrent_newer_edit_beat_the_deletion() {
-    let user = ("user", "alice", 50);
-    let local = live(KEEPER, EDIT_MS, &[("k", "old", EDIT_MS), user]);
+fn a_concurrent_newer_edit_that_beat_the_deletion_keeps_its_whole_record() {
+    let local = live(
+        KEEPER,
+        EDIT_MS,
+        &[("k", "old", EDIT_MS), ("note", "mine", EDIT_MS)],
+    );
     let third = live(
         SECOND_SIBLING,
         SECOND_EDIT_MS,
-        &[("k", "newer", SECOND_EDIT_MS), user],
+        &[("k", "newer", SECOND_EDIT_MS), ("user", "alice", 50)],
     );
 
     let (_, records) = merge_three_copies_without_a_veto(local, third, vec![vc(SECOND_SIBLING)]);
 
     let merged = record(&records, KEPT_RECORD);
     assert!(!merged.tombstone);
+    assert_eq!(merged.fields.keys().collect::<Vec<_>>(), ["k", "user"]);
     assert_eq!(text(merged, "k"), "newer");
-    assert_eq!(merged.fields.keys().collect::<Vec<_>>(), ["k"]);
+    assert_eq!(text(merged, "user"), "alice");
+    assert_eq!(merged.fields["user"].last_mod, DELETE_MS + 1);
     assert_eq!(
         (merged.last_mod_ms, merged.tombstoned_at_ms),
         (SECOND_EDIT_MS, DELETE_MS)
     );
+}
+
+/// The ordinary two-device case (#1028): one device deletes a login, the other
+/// changes its password later without having seen that. Whichever device
+/// merges, the login keeps its user name, both write the same record, and it
+/// survives the next merge with the deletion too.
+#[test]
+fn an_edit_that_beats_a_deletion_keeps_the_fields_it_did_not_touch() {
+    let baseline = {
+        let fresh = Baseline::create();
+        let mut seed = Device::fork(&fresh, [0x00; 16], 0x55);
+        seed.edit_text_field(BLOCK, KEPT_RECORD, "user", "alice", 10);
+        baseline_from_seeded(fresh, &seed)
+    };
+    let mut editor = Device::fork(&baseline, KEEPER, 0xA0);
+    let mut deleter = Device::fork(&baseline, DELETER, 0xB0);
+    editor.change_text_field(BLOCK, KEPT_RECORD, "password", "new", SECOND_EDIT_MS);
+    deleter.tombstone(BLOCK, KEPT_RECORD, DELETE_MS);
+
+    let merge = |canonical: &Device, merger: &Device| {
+        let shared = reconcile(canonical, Some(merger), BLOCK);
+        sync_as_merger(
+            &baseline,
+            shared.folder(),
+            merger,
+            VetoPolicy::NoVetoExpected,
+            SECOND_MERGE_MS,
+        );
+        shared
+    };
+    let assert_whole = |folder: &std::path::Path, label: &str| {
+        let records =
+            convergence_helpers::decrypt_block_records(folder, baseline.password(), BLOCK);
+        let kept = record(&records, KEPT_RECORD);
+        assert!(!kept.tombstone, "{label}");
+        assert_eq!(
+            kept.fields.keys().collect::<Vec<_>>(),
+            ["password", "user"],
+            "{label}"
+        );
+        assert_eq!(text(kept, "user"), "alice", "{label}");
+        assert_eq!(text(kept, "password"), "new", "{label}");
+    };
+
+    let by_editor = merge(&deleter, &editor);
+    let by_deleter = merge(&editor, &deleter);
+    assert_whole(by_editor.folder(), "the editor merged");
+    assert_whole(by_deleter.folder(), "the deleter merged");
+    assert_converged(
+        &decrypt_state(&baseline, by_editor.folder(), BLOCK),
+        &decrypt_state(&baseline, by_deleter.folder(), BLOCK),
+    );
+
+    // The deleting device writes again before it sees that merge.
+    let merged = Baseline::from_folder(by_editor.folder(), baseline.password().clone());
+    let merged = Device::fork(&merged, KEEPER, 0xA1);
+    deleter.add_text_record(BLOCK, OTHER_RECORD, "k", "other", SECOND_EDIT_MS);
+    assert_whole(merge(&deleter, &merged).folder(), "a second merge");
 }
 
 /// The two folds that must still ask: the deletion is the newest write, and
