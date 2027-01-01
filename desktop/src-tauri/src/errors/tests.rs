@@ -420,6 +420,18 @@ fn rollback_detected_serializes_code_and_is_promoted() {
 }
 
 #[test]
+fn unusable_sync_state_serializes_codes_and_is_promoted() {
+    // #753: the unlock screen keys its reset offer on these two codes as well.
+    let corrupt = map_ffi_error(FfiVaultError::SyncStateCorrupt {
+        detail: Detail::for_test("x"),
+    });
+    let v = serde_json::to_value(corrupt).unwrap();
+    assert_eq!(v["code"], "sync_state_corrupt");
+    let v = serde_json::to_value(map_ffi_error(FfiVaultError::SyncStateVaultMismatch)).unwrap();
+    assert_eq!(v["code"], "sync_state_vault_mismatch");
+}
+
+#[test]
 fn repair_finishing_serializes_its_own_code() {
     // #989: the frontend keys its "busy finishing a repair" copy on this code.
     let v = serde_json::to_value(AppError::RepairFinishing).unwrap();

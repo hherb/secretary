@@ -41,8 +41,9 @@ public enum VaultAccessError: Error, Equatable {
     case rollbackDetected
     /// This device's saved sync baseline for the vault cannot be used (damaged,
     /// unreadable, or for another vault), so the rollback check could not run and
-    /// the open was refused (#753). Same remedy as `.rollbackDetected`. No payload.
-    case syncStateUnusable
+    /// the open was refused (#753). Same remedy as `.rollbackDetected`. Carries
+    /// the bridge's reason (gated in Rust), for the log only.
+    case syncStateUnusable(String)
     /// Another sync of this vault holds its per-vault lock on this device, so
     /// the operation (typically the rollback reset, #755) was refused. Retry
     /// once that sync has finished. No payload.

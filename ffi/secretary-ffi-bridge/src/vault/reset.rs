@@ -25,6 +25,10 @@
 //! master password is the re-authentication. A device-secret variant is
 //! deliberately absent, so a biometric prompt alone cannot drop rollback
 //! protection.
+//!
+//! It recovers an unusable state FILE (the new one is renamed over it), not an
+//! unusable state DIR: with no access to the dir, or a directory in the file's
+//! place, it fails with [`FfiVaultError::SyncFailed`] and changes nothing.
 
 use std::path::Path;
 
@@ -138,27 +142,80 @@ mod tests {
     }
 
     /// #753: the same reset is the way out of an open refused because the
-    /// state file itself is unusable. It replaces the file without reading it.
+    /// state file itself is unusable. It replaces the file without reading it,
+    /// so it works for each kind: undecodable, for another vault, unreadable.
     #[test]
-    fn reset_replaces_an_undecodable_baseline_and_rearms_the_check() {
+    fn reset_replaces_an_unusable_baseline_and_rearms_the_check() {
+        let garbage = |file: &Path| std::fs::write(file, b"not cbor").unwrap();
+        let foreign = |file: &Path| {
+            let other = SyncState::empty([0x5a; 16]).to_canonical_cbor().unwrap();
+            std::fs::write(file, other).unwrap();
+        };
+        #[cfg(unix)]
+        let unreadable = |file: &Path| {
+            use std::os::unix::fs::PermissionsExt as _;
+            std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o000)).unwrap();
+        };
+        type Plant<'a> = &'a dyn Fn(&Path);
+        let plants: &[(&str, Plant)] = &[
+            ("garbage", &garbage),
+            ("foreign", &foreign),
+            #[cfg(unix)]
+            ("unreadable", &unreadable),
+        ];
+
+        for (kind, plant) in plants {
+            let state = tempfile::tempdir().unwrap();
+            let (vault, uuid) = poisoned(state.path());
+            let file = state_file_path(state.path(), uuid);
+            plant(&file);
+            if *kind == "unreadable" && std::fs::read(&file).is_ok() {
+                continue; // root reads a mode-000 file, so there is no refusal to recover from
+            }
+            let pw = SecretBytes::new(password());
+            let open = open_vault(vault.path(), Unlocker::Password(&pw), None).unwrap();
+            let refusal = enforce_rollback_resistance_in(state.path(), &open).unwrap_err();
+            assert!(
+                matches!(
+                    refusal,
+                    FfiVaultError::SyncStateCorrupt { .. } | FfiVaultError::SyncStateVaultMismatch
+                ),
+                "{kind}: got {refusal:?}"
+            );
+
+            reset_sync_state_and_open_with_password_in(state.path(), vault.path(), &password())
+                .unwrap_or_else(|e| panic!("{kind}: reset must open, got {e:?}"));
+
+            assert_eq!(
+                load(state.path(), uuid).unwrap().highest_vector_clock_seen,
+                open.manifest.vector_clock,
+                "{kind}"
+            );
+            assert!(
+                enforce_rollback_resistance_in(state.path(), &open).is_ok(),
+                "{kind}"
+            );
+        }
+    }
+
+    /// The limit in the module docs: a directory in the file's place cannot be
+    /// renamed over, so the reset fails typed and the open keeps refusing.
+    #[test]
+    fn reset_cannot_replace_a_directory_and_fails_typed() {
         let state = tempfile::tempdir().unwrap();
         let (vault, uuid) = poisoned(state.path());
-        std::fs::write(state_file_path(state.path(), uuid), b"not cbor").unwrap();
-        let pw = SecretBytes::new(password());
-        let open = open_vault(vault.path(), Unlocker::Password(&pw), None).unwrap();
-        assert!(matches!(
-            enforce_rollback_resistance_in(state.path(), &open),
-            Err(FfiVaultError::SyncStateCorrupt { .. })
-        ));
+        let file = state_file_path(state.path(), uuid);
+        std::fs::remove_file(&file).unwrap();
+        std::fs::create_dir(&file).unwrap();
 
-        reset_sync_state_and_open_with_password_in(state.path(), vault.path(), &password())
-            .expect("reset opens");
-
-        assert_eq!(
-            load(state.path(), uuid).unwrap().highest_vector_clock_seen,
-            open.manifest.vector_clock
+        let err =
+            reset_sync_state_and_open_with_password_in(state.path(), vault.path(), &password())
+                .unwrap_err();
+        assert!(
+            matches!(err, FfiVaultError::SyncFailed { .. }),
+            "got {err:?}"
         );
-        assert!(enforce_rollback_resistance_in(state.path(), &open).is_ok());
+        assert!(file.is_dir());
     }
 
     #[test]

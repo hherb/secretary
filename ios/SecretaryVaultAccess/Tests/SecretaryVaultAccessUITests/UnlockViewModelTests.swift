@@ -101,7 +101,7 @@ final class UnlockViewModelTests: XCTestCase {
 
     // #753: an unusable sync record gets the same way out, with its own copy.
     func testUnusableSyncStateShowsResetPromptWithItsOwnCopyAndConfirmUnlocks() async {
-        let port = rollbackPort(refusal: .syncStateUnusable, reset: .success(session()))
+        let port = rollbackPort(refusal: .syncStateUnusable("x"), reset: .success(session()))
         let vm = UnlockViewModel(port: port, vaultPath: Data("p".utf8))
         await vm.unlock(secret: Array("pw".utf8))
         guard case .rollbackResetPrompt(let copy) = vm.state else { return XCTFail("expected prompt, got \(vm.state)") }
@@ -113,7 +113,7 @@ final class UnlockViewModelTests: XCTestCase {
 
     func testRecoveryRollbackIsAPlainFailureWithoutPrompt() async {
         // The reset needs the master password, so a recovery open is not offered it.
-        for refusal in [VaultAccessError.rollbackDetected, .syncStateUnusable] {
+        for refusal in [VaultAccessError.rollbackDetected, .syncStateUnusable("x")] {
             let port = FakeVaultOpenPort(passwordResult: .failure(.wrongPasswordOrCorrupt),
                                          recoveryResult: .failure(refusal),
                                          resetResult: .success(session()))

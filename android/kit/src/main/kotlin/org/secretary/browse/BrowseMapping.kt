@@ -23,10 +23,10 @@ internal fun mapVaultBrowseError(e: VaultException): VaultBrowseError = when (e)
     is VaultException.FolderInvalid -> VaultBrowseError.FolderInvalid(e.detail)
     is VaultException.VaultChangedOnDisk -> VaultBrowseError.VaultChangedOnDisk
     is VaultException.RollbackDetected -> VaultBrowseError.RollbackDetected
-    // #753: the open refuses when this device's sync baseline cannot be used. One arm for both: the
-    // remedy and the copy are the same.
-    is VaultException.SyncStateCorrupt, is VaultException.SyncStateVaultMismatch ->
-        VaultBrowseError.SyncStateUnusable
+    // #753: the open refuses when this device's sync baseline cannot be used. One domain arm for
+    // both: the remedy and the copy are the same.
+    is VaultException.SyncStateCorrupt -> VaultBrowseError.SyncStateUnusable(e.detail)
+    is VaultException.SyncStateVaultMismatch -> VaultBrowseError.SyncStateUnusable("for another vault")
     is VaultException.BlockNotFound -> VaultBrowseError.BlockNotFound(e.uuidHex)
     is VaultException.InvalidArgument -> VaultBrowseError.InvalidArgument(e.detail)
     is VaultException.RecordNotFound -> VaultBrowseError.RecordNotFound(e.uuidHex)

@@ -88,7 +88,7 @@ class UnlockMessagesTest {
     /** Each refusal the reset answers, with the copy it must show. */
     private val resettable = listOf(
         VaultBrowseError.RollbackDetected to ResetPrompt.OlderVault,
-        VaultBrowseError.SyncStateUnusable to ResetPrompt.DamagedRecord,
+        VaultBrowseError.SyncStateUnusable("x") to ResetPrompt.DamagedRecord,
     )
 
     @Test
@@ -129,10 +129,12 @@ class UnlockMessagesTest {
     @Test
     fun aResetCredentialIsIssuedOnlyWhileTheResetIsOffered() {
         // #937: the Android twin of iOS's `state == .rollbackResetPrompt` guard.
-        val issued = rollbackResetCredential(RollbackRefusal.OfferReset(ResetPrompt.OlderVault), byteArrayOf(5, 6))
-        assertArrayEquals(byteArrayOf(5, 6), issued?.secret)
+        for (prompt in ResetPrompt.entries) {
+            val issued = rollbackResetCredential(RollbackRefusal.OfferReset(prompt), byteArrayOf(5, 6))
+            assertArrayEquals(byteArrayOf(5, 6), issued?.secret, "$prompt")
+        }
 
-        for (state in listOf(null, RollbackRefusal.UnlockWithPassword(ResetPrompt.OlderVault))) {
+        for (state in listOf(null) + ResetPrompt.entries.map { RollbackRefusal.UnlockWithPassword(it) }) {
             val password = byteArrayOf(7, 8)
             assertNull(rollbackResetCredential(state, password), "no reset without a refused password open")
             assertArrayEquals(byteArrayOf(0, 0), password, "a refused confirm zeroizes the password")
@@ -147,7 +149,7 @@ class UnlockMessagesTest {
         )
         assertEquals(
             "The sync record on this device is damaged. Unlock with your master password to reset it.",
-            unlockFailureMessage(VaultBrowseError.SyncStateUnusable),
+            unlockFailureMessage(VaultBrowseError.SyncStateUnusable("x")),
         )
     }
 

@@ -21,7 +21,8 @@ Two apps live here, sharing the same Swift packages:
   grace minutes, "Forget This Device"); **sync** (badge, sync at unlock, "Sync
   now", conflict sheet with "Keep mine" / "Accept delete"); Face ID re-auth
   before writes inside a grace window; a user-confirmed **"Reset and open"** when
-  an open is refused as a possible rollback (#746).
+  an open is refused as a possible rollback (#746) or because this device's sync
+  record cannot be used (#753).
   Not yet: copy to clipboard, automatic sync on a folder change (the folder is
   watched and the badge shows "Changes detected", #731), trashing a whole block,
   sharing / contacts, App Store packaging.

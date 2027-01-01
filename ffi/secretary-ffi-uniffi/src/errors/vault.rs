@@ -107,7 +107,7 @@ pub enum VaultError {
     /// Mirrors `FfiVaultError::CannotDeleteOwnerContact`.
     #[error("the vault owner's own contact card cannot be deleted")]
     CannotDeleteOwnerContact,
-    /// The on-disk `SyncState` cache is for a different vault than the one being synced.
+    /// The on-disk `SyncState` cache is for a different vault than the one being synced or opened.
     /// Mirrors `FfiVaultError::SyncStateVaultMismatch`.
     #[error("sync state file belongs to a different vault")]
     SyncStateVaultMismatch,

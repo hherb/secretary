@@ -20,7 +20,8 @@ private const val MSG_GENERIC = "Couldn't open the vault. Please try again."
 
 /**
  * Why an open was refused over this device's sync record, with the reset dialog's copy and the
- * message for an open that cannot offer the reset. Copy shared verbatim with desktop and iOS.
+ * message for an open that cannot offer the reset. [title] and [body] are shared verbatim with
+ * desktop and iOS.
  */
 enum class ResetPrompt(val title: String, val body: String, val usePasswordMessage: String) {
     /** The record is newer than the vault on disk (#746). */

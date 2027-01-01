@@ -118,16 +118,10 @@ fn run(cli: Cli) -> ExitCode {
                 return ExitCode::UsageError;
             }
         };
-    let mut state = match state::load(&state_dir, vault_uuid) {
-        Ok(s) => s,
-        Err(e) => return fail_generic(format_args!("state load failed: {e}")),
-    };
-    // LockfileHeld returns *before* state is mutated, so we deliberately
-    // skip the `state::save` at the bottom of this function on that
-    // branch — the in-memory `state` came straight from `state::load`
-    // and re-saving it would race the holder's writes. Any other
-    // acquire failure (FS error, permission) is handled the same way:
-    // bail before touching disk-side state.
+    // Taken before `state::load`: a state loaded first could be overtaken by a
+    // pass that finishes in between, and the `state::save` at the bottom would
+    // then put the older baseline back. Any acquire failure bails before
+    // touching disk-side state.
     let _lock_guard = match LockfileGuard::acquire(&state_dir, vault_uuid) {
         Ok(g) => g,
         Err(StateError::LockfileHeld(path)) => {
@@ -138,6 +132,15 @@ fn run(cli: Cli) -> ExitCode {
             return ExitCode::LockfileHeld;
         }
         Err(e) => return fail_generic(format_args!("lockfile acquire failed: {e}")),
+    };
+    let mut state = match state::load(&state_dir, vault_uuid) {
+        Ok(s) => s,
+        Err(e) => {
+            return fail_generic(format_args!(
+                "state load failed for {}: {e}",
+                state::state_file_path(&state_dir, vault_uuid).display()
+            ))
+        }
     };
 
     // Resolved under the lockfile, so no other CLI process races the create.

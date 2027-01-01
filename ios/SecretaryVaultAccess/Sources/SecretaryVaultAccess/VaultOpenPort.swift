@@ -17,7 +17,8 @@ public protocol VaultOpenPort: Sendable {
     /// replace this device's sync baseline for it with the clock just verified,
     /// accepting the copy on disk (#746). A wrong password changes nothing. Offered
     /// only after a password open threw `.rollbackDetected` or `.syncStateUnusable`
-    /// and the user confirmed; never automatic. Runs Argon2id, so conformers offload like `openWithPassword`.
+    /// and the user confirmed; never automatic. Runs Argon2id, so conformers
+    /// offload like `openWithPassword`.
     func resetSyncStateAndOpen(vaultPath: Data, password: [UInt8]) async throws -> VaultSession
 
     /// Open a vault with a biometric-released device secret (B.2 device slot),

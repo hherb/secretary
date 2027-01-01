@@ -25,7 +25,7 @@
     type WideningReportDto
   } from '../lib/ipc';
   import type { AppError, UserMessage } from '../lib/errors';
-  import { resetPromptFor, userMessageFor } from '../lib/errors';
+  import { resetPromptFor, unlockMessageFor } from '../lib/errors';
   import { seedReauthClock } from '../lib/writeGuard';
   import { readPresencePref } from '../lib/presence';
   import { openCreateWizard, createdVaultPath } from '../lib/route';
@@ -305,12 +305,12 @@
     unlockFailed(priorRepairError);
   }
 
-  // Inline error: render the userMessageFor() shape of the last unlock
+  // Inline error: render the unlockMessageFor() shape of the last unlock
   // failure. `$sessionState` is the Svelte auto-subscription accessor;
   // it narrows on `.status` so reading `.lastError` is type-safe.
   let errMsg = $derived(
     $sessionState.status === 'locked' && $sessionState.lastError
-      ? userMessageFor($sessionState.lastError)
+      ? unlockMessageFor($sessionState.lastError)
       : null
   );
 </script>

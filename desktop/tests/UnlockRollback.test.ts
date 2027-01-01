@@ -1,8 +1,9 @@
 // #746 / #753: the "Reset and open" confirmation on the Unlock route, for a
-// sync record newer than the vault and for one that cannot be used. An unlock refused with `rollback_detected` must show the shared copy
-// with an explicit "Reset and open" / "Cancel" pair. Nothing happens without
-// the user's click: Cancel calls no command, and only Reset and open invokes
-// `resetSyncStateAndUnlock` with the password the user just typed.
+// sync record newer than the vault and for one that cannot be used. A refused
+// unlock must show the shared copy with an explicit "Reset and open" / "Cancel"
+// pair. Nothing happens without the user's click: Cancel calls no command, and
+// only Reset and open invokes `resetSyncStateAndUnlock` with the password the
+// user just typed.
 
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { render, fireEvent, waitFor } from '@testing-library/svelte';
@@ -142,6 +143,19 @@ describe('Unlock — #746 rollback_detected confirmation', () => {
     });
     expect(queryByRole('button', { name: 'Reset and open' })).toBeNull();
     expect((getByLabelText(/password/i) as HTMLInputElement).value).toBe('');
+  });
+
+  // A reset that cannot write the record must not read as a failed sync pass.
+  it('a reset that cannot save the sync record says so', async () => {
+    resetMock.mockRejectedValueOnce({ code: 'sync_failed' });
+    const { findByRole, findByText, queryByText } = await renderRefusedUnlock({
+      code: 'sync_state_corrupt'
+    });
+
+    await fireEvent.click(await findByRole('button', { name: 'Reset and open' }));
+
+    expect(await findByText("Couldn't save this device's sync record")).toBeTruthy();
+    expect(queryByText("Sync didn't complete")).toBeNull();
   });
 
   // #753: an unusable record gets the same way out, with its own explanation.

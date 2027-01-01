@@ -31,7 +31,11 @@ class UnlockScreenRollbackUiTest {
      * Types [password], submits, then plays AppRoot's answer to a rollback refusal. The confirm is
      * gated as AppRoot gates it, on [offered] (#937).
      */
-    private fun submitAndRefuse(password: String, offered: RollbackRefusal? = RollbackRefusal.OfferReset(ResetPrompt.OlderVault)) {
+    private fun submitAndRefuse(
+        password: String,
+        prompt: ResetPrompt = ResetPrompt.OlderVault,
+        offered: RollbackRefusal? = RollbackRefusal.OfferReset(prompt),
+    ) {
         var showReset by mutableStateOf(false)
         composeRule.setContent {
             UnlockScreen(
@@ -42,7 +46,7 @@ class UnlockScreenRollbackUiTest {
                 onUnlock = { submitted += it; showReset = true },
                 onEnrollChoice = {},
                 onBiometricUnlock = {},
-                resetPrompt = ResetPrompt.OlderVault.takeIf { showReset },
+                resetPrompt = prompt.takeIf { showReset },
                 onRollbackCancel = { cancels++; showReset = false },
                 onRollbackConfirm = { rollbackResetCredential(offered, it) },
             )
@@ -59,6 +63,13 @@ class UnlockScreenRollbackUiTest {
         composeRule.onNodeWithText(ResetPrompt.OlderVault.body).assertIsDisplayed()
         composeRule.onNodeWithText(RESET_DIALOG_CONFIRM).assertIsDisplayed()
         composeRule.onNodeWithText(RESET_DIALOG_CANCEL).assertIsDisplayed()
+    }
+
+    @Test
+    fun aDamagedRecordShowsItsOwnCopy() {
+        submitAndRefuse("hunter2", ResetPrompt.DamagedRecord)
+        composeRule.onNodeWithText(ResetPrompt.DamagedRecord.title).assertIsDisplayed()
+        composeRule.onNodeWithText(ResetPrompt.DamagedRecord.body).assertIsDisplayed()
     }
 
     @Test

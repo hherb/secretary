@@ -242,6 +242,9 @@ pub fn save(state_dir: &Path, state: &SyncState) -> Result<(), StateError> {
 
     let mut tmp = NamedTempFile::new_in(state_dir)?;
     tmp.write_all(&bytes)?;
+    // Durable before the rename, so a power loss cannot leave a short file,
+    // which every open would then refuse as a damaged baseline (#753).
+    tmp.as_file().sync_all()?;
     tmp.persist(&final_path)
         .map_err(|e| StateError::Io(e.error))?;
     Ok(())

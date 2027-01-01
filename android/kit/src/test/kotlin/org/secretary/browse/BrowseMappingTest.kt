@@ -48,10 +48,10 @@ class BrowseMappingTest {
     @Test
     fun `#472 regression - the else-fold never launders an unmapped arm's raw content`() {
         // CardDecodeFailure is a real VaultException arm this mapper never names (it is
-        // contact-import-relevant, not open/browse-relevant) — proof the else-fold is gated for ANY unmapped
-        // arm, not just the no-payload RecipientNotPresent fixture the test above happens to use.
-        // Mutation-proved (on SyncFailed, its fixture until #755 mapped that arm; SyncStateCorrupt took its place
-        // until #753 mapped that one too): reverting
+        // contact-import-relevant, not open/browse-relevant) — proof the else-fold is gated for
+        // ANY unmapped arm, not just the no-payload RecipientNotPresent fixture the test above
+        // happens to use. Mutation-proved (on SyncFailed, its fixture until #755 mapped that arm;
+        // SyncStateCorrupt took its place until #753 mapped that one too): reverting
         // BrowseMapping.kt's else-fold to `e.toString()` makes this fail because the generated
         // `toString()` embeds the raw detail via its `message` override, while
         // `diagnosticDetail` default-denies the unconformed uniffi type.
@@ -120,9 +120,14 @@ class BrowseMappingTest {
 
     @Test
     fun `maps both unusable sync-state arms to SyncStateUnusable, so the reset can be offered (#753)`() {
-        for (e in listOf(VaultException.SyncStateCorrupt("x"), VaultException.SyncStateVaultMismatch())) {
-            assertEquals(VaultBrowseError.SyncStateUnusable, mapVaultBrowseError(e))
-        }
+        assertEquals(
+            VaultBrowseError.SyncStateUnusable("x"),
+            mapVaultBrowseError(VaultException.SyncStateCorrupt("x")),
+        )
+        assertEquals(
+            VaultBrowseError.SyncStateUnusable("for another vault"),
+            mapVaultBrowseError(VaultException.SyncStateVaultMismatch()),
+        )
     }
 
     @Test

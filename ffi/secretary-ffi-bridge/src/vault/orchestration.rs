@@ -116,8 +116,10 @@ pub fn open_vault_with_recovery(
 /// while every sync pass fails on it. Repair already failed closed here (#384).
 /// The way out is the one for a rollback:
 /// [`crate::vault::reset_sync_state_and_open_with_password`], which replaces
-/// the file without reading it. The check is skipped only when the platform
-/// has no state dir at all.
+/// the file without reading it. That needs a writable state dir: if the dir
+/// itself is inaccessible, the open still refuses (a baseline may exist, and
+/// its absence cannot be proven) and the reset fails too, until the dir is
+/// fixed. The check is skipped only when the platform has no state dir at all.
 pub(crate) fn enforce_rollback_resistance(core_out: &OpenVault) -> Result<(), FfiVaultError> {
     let Some(state_dir) = crate::state_dir::platform_state_dir() else {
         return Ok(());
@@ -142,8 +144,9 @@ pub(crate) fn enforce_rollback_resistance_in(
 }
 
 /// [`map_state_error`], except that a failed READ is reported as an unusable
-/// baseline too: `SyncFailed`, its sync-pass mapping, reads in the apps as
-/// "couldn't save", and would not offer the reset that recovers it.
+/// baseline too: `SyncFailed`, its sync-pass mapping, reads in the apps as a
+/// failed sync or save, and would not offer the reset. The reset recovers an
+/// unreadable file as long as the state dir is writable.
 fn unusable_baseline_error(e: StateError) -> FfiVaultError {
     match map_state_error(e) {
         FfiVaultError::SyncFailed { detail } => FfiVaultError::SyncStateCorrupt { detail },
@@ -276,6 +279,17 @@ mod tests {
             secretary_core::sync::SyncState::new(core_out.manifest.vault_uuid, same).unwrap();
         secretary_cli::state::save(state_dir.path(), &synced).unwrap();
         assert!(enforce_rollback_resistance_in(state_dir.path(), &core_out).is_ok());
+    }
+
+    /// On a new install the state dir itself does not exist yet. That is a
+    /// first open, not an unusable baseline (#753).
+    #[test]
+    fn a_missing_state_dir_means_no_rollback_check() {
+        let vault = tempfile::tempdir().unwrap();
+        let core_out = create_and_open(vault.path());
+        let parent = tempfile::tempdir().unwrap();
+        let absent = parent.path().join("secretary").join("sync");
+        assert!(enforce_rollback_resistance_in(&absent, &core_out).is_ok());
     }
 
     /// #753: a baseline that exists but cannot be used (undecodable, for

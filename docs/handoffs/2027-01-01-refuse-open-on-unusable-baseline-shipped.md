@@ -22,12 +22,23 @@ ancestor of, its merged PR's head. Their remote branches were not touched.
   vault. Before, the check for an old copy was skipped with no message. An
   absent record still means a first open.
 - On desktop, iOS, macOS and Android, a password unlock then offers the
-  existing "Reset and open", with its own text. A biometric or
-  recovery-phrase unlock on the phones points at the master password.
+  existing "Reset and open", with its own text. A biometric (Touch ID on the
+  macOS app included) or recovery-phrase unlock points at the master password.
 - The sync messages for the same two errors now say how to reset the record.
 - No new FFI error, and no spec or wire change.
 - The commit after it **(#1030)**: the accepted limit is stated in the user
   guide, in `whole_record.rs` and in ROADMAP. No behaviour change.
+
+- **The review round on #1032** added:
+  - a test that all three public opens run the check (before, only the password
+    one was pinned), and a reset test for each kind of damage;
+  - the state file is flushed to disk before it replaces the old one, so a
+    power cut cannot itself damage it;
+  - `secretary-sync` takes its lock before it reads the state file, so it
+    cannot put an older record back over a newer one;
+  - the reason for the refusal reaches the iOS, macOS and Android logs;
+  - desktop has its own message for a reset that cannot save the record, and
+    the user guide says which folder to check.
 
 The gates and the mutation results are in the PR description.
 
@@ -83,8 +94,15 @@ The gates and the mutation results are in the PR description.
    needs one decision first: what a purged entry becomes when its block is
    trashed. **#1023** needs a small UI choice (check the name in the dialog,
    or close it).
-9. **The rest of `loop:needs-human`.** The ones that are spec rulings:
-   #833, #797, #668, #693, #580, #1000.
+9. **Filed from the review of this PR:** **#1033** (the reset does not look at
+   the record again, so after a temporary read failure it can replace a good
+   one; needs a new FFI argument), **#1034** (the browser host opens without the
+   rollback check; has to be settled before D.4.4), **#1035** (Python has no
+   reset). One of the three gaps in
+   **#756** is closed: iOS `DeviceUnlockOpen` is tested.
+10. **The rest of `loop:needs-human`.** The ones that are spec rulings:
+    #833, #797, #668, #693, #580, #1000, and the new **#1036** (one sentence in
+    crypto-design §10 is not true for an unusable record).
 
 ## (3) Open decisions and risks
 
@@ -95,10 +113,16 @@ The gates and the mutation results are in the PR description.
 - **A vault that also needs crash repair is stuck** in every app: the open asks
   for repair, repair refuses on the damaged record, and the reset stops at the
   crash residue. It fails closed and loses nothing. Noted on #754.
+- **A sync-state folder the app cannot read or write keeps the vault shut**:
+  the open refuses, and the reset fails until the folder is fixed. It can happen
+  on a computer if `secretary-sync` once ran as root. The message and the user
+  guide say what to check.
 - **The new wording is agent wording**: the dialog title and text, the
-  biometric and recovery-phrase message, and the hint on the two sync messages.
+  biometric and recovery-phrase message, the hint on the two sync messages, and
+  desktop's "Couldn't save this device's sync record".
 - **No app was driven end to end with a damaged record.** The Android dialog's
-  4 Compose tests passed on an emulator; the iOS and macOS screens were built
+  first 4 Compose tests passed on an emulator (the 5th, for the damaged-record
+  text, was only compiled); the iOS and macOS screens were built
   and their logic tested on the host, not run.
 - **The dependency audit fails on `main`** on two denied warnings: `tao`
   0.35.3 (RUSTSEC-2026-0717, a null dereference when no X11 display opens;

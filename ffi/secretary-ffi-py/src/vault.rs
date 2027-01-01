@@ -324,6 +324,10 @@ pub(crate) fn open_vault_with_password(
 ///   failed post-unlock.
 /// - `VaultFolderInvalid` — folder doesn't exist, isn't readable, or is
 ///   missing one of the four required files.
+/// - `VaultRollbackDetected` — this device last saw a newer version of the
+///   vault.
+/// - `VaultSyncStateCorrupt` / `VaultSyncStateVaultMismatch` — this device's
+///   record of that version cannot be used, so a rollback cannot be ruled out.
 #[pyfunction]
 #[allow(clippy::needless_pass_by_value)] // owned Vec<u8> required to move into SecretBytes
 pub(crate) fn open_vault_with_recovery(

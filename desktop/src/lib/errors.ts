@@ -152,6 +152,20 @@ export function resetPromptFor(err: AppError): UserMessage | null {
   }
 }
 
+/**
+ * {@link userMessageFor} for a refused unlock. The one difference is
+ * `sync_failed`, which on this screen only "Reset and open" raises: the sync
+ * record could not be read or written, so the sync-pass copy would mislead.
+ */
+export function unlockMessageFor(err: AppError): UserMessage {
+  if (err.code !== 'sync_failed') return userMessageFor(err);
+  return {
+    title: "Couldn't save this device's sync record",
+    actionHint:
+      'The vault was not opened. Check that this computer has free storage and that you can write to the "secretary/sync" folder in your user data folder, then try again.'
+  };
+}
+
 export function userMessageFor(err: AppError): UserMessage {
   switch (err.code) {
     case 'vault_path_not_found':
