@@ -1,1 +1,1 @@
-docs/handoffs/2027-01-01-refuse-open-on-unusable-baseline-shipped.md
+docs/handoffs/2027-01-01-refuse-omitted-live-record-shipped.md
