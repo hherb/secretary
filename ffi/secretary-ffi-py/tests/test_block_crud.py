@@ -22,6 +22,7 @@ from secretary_ffi_py import (
     FieldInputValue,
     VaultBlockNotFound,
     VaultBlockUuidInTrash,
+    VaultLiveRecordOmitted,
     VaultRecordNotFound,
     VaultRecordUuidAlreadyInBlock,
 )
@@ -301,3 +302,28 @@ def test_inserting_a_record_under_a_taken_uuid_raises(tmp_path: Path) -> None:
             move(SOURCE_BLOCK_UUID, TARGET_BLOCK_UUID, NOW_MS_BASE + 3_000)
             with pytest.raises(VaultRecordUuidAlreadyInBlock, match=RECORD_UUID.hex()):
                 move(TARGET_BLOCK_UUID, SOURCE_BLOCK_UUID, NOW_MS_BASE + 4_000)
+
+
+def test_saving_a_block_without_a_live_record_raises(tmp_path: Path) -> None:
+    """#1012: refused while the record is live, accepted once it is deleted."""
+    out, _dst = _fresh_writable_vault(tmp_path)
+    with out as vault:
+        with vault.identity as identity, vault.manifest as manifest:
+            _seed_source_block(identity, manifest)
+
+            def save_without_records(now_ms: int) -> None:
+                inp = secretary_ffi_py.BlockInput(
+                    block_uuid=SOURCE_BLOCK_UUID, block_name="Renamed", records=[]
+                )
+                secretary_ffi_py.save_block(identity, manifest, inp, DEVICE_UUID, now_ms)
+
+            with pytest.raises(VaultLiveRecordOmitted, match=RECORD_UUID.hex()):
+                save_without_records(NOW_MS_BASE + 1_000)
+            assert manifest.find_block(SOURCE_BLOCK_UUID).block_name == "Logins"
+
+            secretary_ffi_py.tombstone_record(
+                identity, manifest, SOURCE_BLOCK_UUID, RECORD_UUID,
+                DEVICE_UUID, NOW_MS_BASE + 2_000,
+            )
+            save_without_records(NOW_MS_BASE + 3_000)
+            assert manifest.find_block(SOURCE_BLOCK_UUID).block_name == "Renamed"

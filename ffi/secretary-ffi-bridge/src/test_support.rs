@@ -5,7 +5,8 @@
 //! open wrappers.
 #![cfg(test)]
 
-use std::path::PathBuf;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 
 use secretary_test_utils::{copy_dir_to_tempdir, core_test_data_dir};
 
@@ -31,6 +32,17 @@ pub(crate) fn open_writable_golden_001() -> (tempfile::TempDir, OpenVaultOutput)
     let out = open_vault_with_password(tmp.path(), VAULT_001_PASSWORD)
         .expect("open writable copy of golden_vault_001");
     (tmp, out)
+}
+
+/// The bytes of every live block file and of the manifest, by path: what a
+/// refused block write must leave unchanged.
+pub(crate) fn block_and_manifest_files(folder: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
+    std::fs::read_dir(folder.join("blocks"))
+        .expect("read blocks/")
+        .map(|entry| entry.expect("blocks/ entry").path())
+        .chain([folder.join("manifest.cbor.enc")])
+        .map(|path| (path.clone(), std::fs::read(path).expect("read vault file")))
+        .collect()
 }
 
 /// Drift detection for [`VAULT_001_PASSWORD`]: the pinned const must equal

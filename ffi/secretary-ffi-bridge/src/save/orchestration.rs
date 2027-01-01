@@ -34,13 +34,14 @@ use crate::vault::OpenVaultManifest;
 /// the block's `block_version`, `schema_version` and `unknown`, and, per
 /// record matched by `record_uuid`, everything the edit primitives keep (its
 /// `created_at_ms`, death clock, `unknown` maps, and the clock of every
-/// live field whose value did not change). A live record left out of `input`
-/// is removed, with no tombstone written (#1012). A tombstoned one left out
-/// is kept as it is, field values included (#768): a caller that read with
-/// `include_deleted = false` never saw it, and dropping it would let a
-/// peer's older live copy bring the deleted record back at the next
-/// concurrent merge. Sending a tombstoned record's `record_uuid` restores
-/// it; `RecordInput` cannot say "still deleted".
+/// live field whose value did not change). `input` must send every live
+/// record the block holds: an update that leaves one out is refused (#1012).
+/// To delete a record, use [`tombstone_record`](crate::edit::tombstone_record).
+/// A tombstoned one left out is kept as it is, field values included (#768):
+/// a caller that read with `include_deleted = false` never saw it, and
+/// dropping it would let a peer's older live copy bring the deleted record
+/// back at the next concurrent merge. Sending a tombstoned record's
+/// `record_uuid` restores it; `RecordInput` cannot say "still deleted".
 ///
 /// `input.records` must not hold two records with one `record_uuid` (#770).
 /// This function does not check it (the bridge has no `InvalidArgument`);
@@ -62,6 +63,8 @@ use crate::vault::OpenVaultManifest;
 ///
 /// - [`FfiVaultError::BlockUuidInTrash`] — `input.block_uuid` names a
 ///   trashed or purged block, not a live one (#771). Nothing is written.
+/// - [`FfiVaultError::LiveRecordOmitted`] — on an update, `input` leaves out
+///   a record the block holds live (#1012). Nothing is written.
 /// - [`FfiVaultError::CorruptVault`] — either handle has been wiped, or (on
 ///   an update) the existing block cannot be read and verified: an update
 ///   carries that block's hidden state forward, so it refuses rather than
@@ -110,7 +113,10 @@ pub fn save_block(
     // A carried tombstone's field values are cloned from the prior copy,
     // into the same zeroize-on-drop wrappers.
     let prior = match decrypt_block_plaintext(identity, manifest, &input.block_uuid) {
-        Ok(p) => Some(p),
+        Ok(p) => {
+            input.ensure_sends_every_live_record(&p)?;
+            Some(p)
+        }
         Err(FfiVaultError::BlockNotFound { .. }) => None,
         Err(e) => return Err(e),
     };

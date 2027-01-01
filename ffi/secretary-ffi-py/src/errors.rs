@@ -52,6 +52,8 @@ create_exception!(secretary_ffi_py, VaultBlockNotInTrash, PyException);
 // #771 / #1016: a write refused because the uuid it would insert is taken.
 create_exception!(secretary_ffi_py, VaultBlockUuidInTrash, PyException);
 create_exception!(secretary_ffi_py, VaultRecordUuidAlreadyInBlock, PyException);
+// #1012: save_block over a block without one of its live records.
+create_exception!(secretary_ffi_py, VaultLiveRecordOmitted, PyException);
 // #399: restore_block against a purged block — mirrors the
 // bridge's FfiVaultError::BlockPurged.
 create_exception!(secretary_ffi_py, VaultBlockPurged, PyException);
@@ -186,6 +188,10 @@ pub(crate) fn ffi_vault_error_to_pyerr(e: FfiVaultError) -> PyErr {
         }
         FfiVaultError::RecordUuidAlreadyInBlock { uuid_hex } => {
             VaultRecordUuidAlreadyInBlock::new_err(uuid_hex.into_string())
+        }
+        // #1012: args[0] is the omitted record's uuid hex.
+        FfiVaultError::LiveRecordOmitted { uuid_hex } => {
+            VaultLiveRecordOmitted::new_err(uuid_hex.into_string())
         }
         // #399: same args[0] contract — the purged block's UUID
         // hex rides as the exception payload.

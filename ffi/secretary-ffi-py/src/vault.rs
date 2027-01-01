@@ -39,8 +39,7 @@ pub struct BlockSummary {
     #[pyo3(get)]
     pub recipient_uuids: Vec<Vec<u8>>,
     /// True for the block the app keeps its own synced settings in. Do not
-    /// list it as a user block: a record put in it is lost at the next
-    /// settings write (#1019).
+    /// list it as a user block (#1019).
     #[pyo3(get)]
     pub is_app_settings_block: bool,
 }

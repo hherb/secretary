@@ -24,9 +24,8 @@ pub struct BlockSummary {
     /// within the encrypted manifest. Encoded in ascending lex order.
     pub recipient_uuids: Vec<[u8; 16]>,
     /// True for the block the app keeps its own synced settings in. A client
-    /// must not list it as a user block: a record put in it is lost at the next
-    /// settings write (#1019). Decided by uuid, not name, so a user block that
-    /// carries the reserved name is not flagged.
+    /// must not list it as a user block (#1019). Decided by uuid, not name, so
+    /// a user block that carries the reserved name is not flagged.
     pub is_app_settings_block: bool,
 }
 

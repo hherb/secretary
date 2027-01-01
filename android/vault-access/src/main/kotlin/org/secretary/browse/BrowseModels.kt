@@ -13,9 +13,9 @@ class BlockSummaryView(
     val createdAtMs: ULong,
     val lastModifiedMs: ULong,
     /**
-     * True for the app's internal settings block, which must not be listed as a user block: a
-     * record put in it is lost at the next settings write (#1019). The bridge decides it by UUID,
-     * not name, so a user block that carries the reserved name stays visible.
+     * True for the app's internal settings block, which must not be listed as a user block
+     * (#1019). The bridge decides it by UUID, not name, so a user block that carries the reserved
+     * name stays visible.
      */
     val isAppSettingsBlock: Boolean = false,
 ) {

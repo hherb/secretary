@@ -79,9 +79,9 @@ use errors::{
     VaultBlockUuidAlreadyLive, VaultBlockUuidInTrash, VaultCannotDeleteOwnerContact,
     VaultCannotRevokeOwner, VaultCardDecodeFailure, VaultChangedOnDisk, VaultContactAlreadyExists,
     VaultContactNotFound, VaultCorruptVault, VaultDeviceSlotNotFound, VaultDeviceUuidMismatch,
-    VaultFolderInvalid, VaultFolderNotEmpty, VaultInvalidMnemonic, VaultMismatch,
-    VaultMismatchFolder, VaultMissingRecipientCard, VaultNeedsRepair, VaultNotAuthor,
-    VaultRecipientAlreadyPresent, VaultRecipientNotPresent, VaultRecordNotFound,
+    VaultFolderInvalid, VaultFolderNotEmpty, VaultInvalidMnemonic, VaultLiveRecordOmitted,
+    VaultMismatch, VaultMismatchFolder, VaultMissingRecipientCard, VaultNeedsRepair,
+    VaultNotAuthor, VaultRecipientAlreadyPresent, VaultRecipientNotPresent, VaultRecordNotFound,
     VaultRecordUuidAlreadyInBlock, VaultRepairRejected, VaultRollbackDetected,
     VaultSaveCryptoFailure, VaultSyncBlockCopyUnavailable, VaultSyncDecisionsIncomplete,
     VaultSyncEvidenceStale, VaultSyncFailed, VaultSyncInProgress, VaultSyncStateCorrupt,
@@ -288,6 +288,11 @@ fn secretary_ffi_py(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add(
         "VaultRecordUuidAlreadyInBlock",
         py.get_type::<VaultRecordUuidAlreadyInBlock>(),
+    )?;
+    // #1012: save_block over a block without one of its live records.
+    m.add(
+        "VaultLiveRecordOmitted",
+        py.get_type::<VaultLiveRecordOmitted>(),
     )?;
     // #399: restore_block against a purged block.
     m.add("VaultBlockPurged", py.get_type::<VaultBlockPurged>())?;

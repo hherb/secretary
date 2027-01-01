@@ -31,6 +31,7 @@ use secretary_core::vault::block::BlockPlaintext;
 use secretary_core::vault::record::{Record, RecordFieldValue};
 
 use crate::edit::{rebuild_record, RecordContent, BLOCK_VERSION_V1, SCHEMA_VERSION_V1};
+use crate::error::{detail, FfiVaultError};
 
 /// Tagged value for a single field on save. Maps to a Kotlin sealed class /
 /// Swift enum / Python tagged dataclass at the binding-flavor layer.
@@ -93,7 +94,8 @@ pub struct RecordInput {
 
 /// One block being saved. Empty `records` is allowed (the spec permits
 /// empty blocks). Same `block_uuid` on a subsequent save replaces the
-/// existing manifest entry in-place; new UUID appends.
+/// existing manifest entry in-place, and must send every live record the
+/// block holds (#1012); new UUID appends.
 #[derive(Clone, Debug)]
 pub struct BlockInput {
     /// 16-byte stable block UUID.
@@ -108,6 +110,28 @@ pub struct BlockInput {
 }
 
 impl BlockInput {
+    /// Refuse an update that leaves out a record `prior`, the block's current
+    /// plaintext, holds live (#1012). Removing it would leave no tombstone, so
+    /// a device that still holds it would bring it back at the next concurrent
+    /// merge. Matched by `record_uuid`, so one copy of a repeated record
+    /// (#770) stands for all of them. The error names the first one left out.
+    pub(crate) fn ensure_sends_every_live_record(
+        &self,
+        prior: &BlockPlaintext,
+    ) -> Result<(), FfiVaultError> {
+        let sent = |uuid| self.records.iter().any(|r| r.record_uuid == uuid);
+        match prior
+            .records
+            .iter()
+            .find(|p| !p.tombstone && !sent(p.record_uuid))
+        {
+            Some(omitted) => Err(FfiVaultError::LiveRecordOmitted {
+                uuid_hex: detail::uuid_hex(&omitted.record_uuid),
+            }),
+            None => Ok(()),
+        }
+    }
+
     /// Crate-internal: convert into a [`BlockPlaintext`].
     ///
     /// `prior` is the block's current plaintext, or `None` for a new block.
@@ -128,7 +152,8 @@ impl BlockInput {
     /// record back. "Unchanged" includes its field values: a tombstone
     /// written by `tombstone_record` keeps them so the record can be
     /// restored, and the carry clones them. A prior LIVE record the caller
-    /// leaves out is still removed.
+    /// leaves out would be dropped; `save_block` refuses that first, through
+    /// [`Self::ensure_sends_every_live_record`].
     pub(crate) fn into_block_plaintext(
         self,
         prior: Option<&BlockPlaintext>,

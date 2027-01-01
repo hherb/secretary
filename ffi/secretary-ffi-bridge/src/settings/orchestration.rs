@@ -1,7 +1,8 @@
 //! Vault I/O for the settings record: `read_settings` (find-block → read →
 //! parse) and `write_settings` (find, restore or create block → serialize →
-//! save). Composed from the bridge's own `read_block` / `restore_block` /
-//! `save_block`; no direct core access. Warnings are returned to the (Rust) caller — desktop surfaces them;
+//! replace the one record → save). Composed from the bridge's own `read_block`
+//! / `restore_block` and the edit primitives' building blocks; no direct core
+//! access. Warnings are returned to the (Rust) caller — desktop surfaces them;
 //! the FFI wrappers drop them (mobile does not consume them).
 
 use secretary_core::crypto::secret::SecretString;
@@ -10,13 +11,15 @@ use super::parse::{parse_settings_fields, serialize_settings, SettingsWarning};
 use super::schema::{
     deterministic_uuid_16, settings_block_uuid, Settings, SETTINGS_BLOCK_NAME, SETTINGS_RECORD_TYPE,
 };
+use crate::edit::{empty_block_plaintext, rebuild_record, save_plaintext, RecordContent};
 use crate::error::detail;
 use crate::error::FfiVaultError;
 use crate::identity::UnlockedIdentity;
+use crate::record::orchestration::decrypt_block_plaintext;
 use crate::restore::restore_block;
-use crate::save::{save_block, BlockInput, FieldInput, FieldInputValue, RecordInput};
+use crate::save::{FieldInput, FieldInputValue};
 use crate::vault::OpenVaultManifest;
-use crate::{read_block, BlockReadOutput};
+use crate::{read_block, BlockReadOutput, Record};
 
 /// Look up the settings block UUID by name. Uses the on-disk `block_uuid`
 /// (authoritative — a pre-spec vault that minted a random UUID keeps working).
@@ -40,7 +43,7 @@ fn claim_settings_block_uuid(
     device_uuid: [u8; 16],
     now_ms: u64,
 ) -> Result<[u8; 16], FfiVaultError> {
-    // A wiped handle reads as an empty trash; `save_block` then reports it.
+    // A wiped handle reads as an empty trash; `write_settings` then reports it.
     let trash = manifest.manifest_body().map_or(Vec::new(), |m| m.trash);
     let mut skipped = 0;
     loop {
@@ -59,6 +62,19 @@ fn claim_settings_block_uuid(
             Err(e) => return Err(e),
         }
     }
+}
+
+/// The settings record among a block's live records: the one under the fixed
+/// record uuid. The block can hold others, such as a login an older client
+/// moved there (#1012). Without it, a block's only record is taken, so one of
+/// an unknown schema version is still reported as such.
+fn find_settings_record(block: &BlockReadOutput) -> Option<Record> {
+    let record_uuid = deterministic_uuid_16(SETTINGS_RECORD_TYPE);
+    let count = block.record_count();
+    (0..count)
+        .filter_map(|i| block.record_at(i))
+        .find(|r| r.record_uuid() == record_uuid)
+        .or_else(|| block.record_at(0).filter(|_| count == 1))
 }
 
 /// Read the settings record from an unlocked vault. Returns
@@ -83,20 +99,17 @@ pub fn read_settings(
 
     let block: BlockReadOutput = read_block(identity, manifest, &block_uuid, false)?;
 
-    if block.record_count() != 1 {
+    let Some(record) = find_settings_record(&block) else {
         return Ok((
             Settings::default(),
             vec![SettingsWarning::Corrupt {
                 detail: detail::counted(
-                    "settings block record count (expected 1)",
+                    "no settings record in the settings block; record count",
                     block.record_count(),
                 ),
             }],
         ));
-    }
-    let record = block
-        .record_at(0)
-        .expect("record_count==1 ⇒ record_at(0) is Some");
+    };
 
     let mut field_pairs: Vec<(String, String)> = Vec::new();
     let mut shape_warnings: Vec<SettingsWarning> = Vec::new();
@@ -148,7 +161,7 @@ pub fn read_settings(
 /// it is there and moving to a successor uuid if it was purged or cannot be
 /// restored (#771), and replaces it in-place on subsequent writes (same
 /// `block_uuid`). Serializes **all four** fields, so a partial update never
-/// drops a field.
+/// drops a field. Any other record in the block is kept as it is (#1012).
 ///
 /// A restore is its own manifest write: if the save after it fails, the old
 /// settings are live again, and the next write replaces them.
@@ -158,11 +171,10 @@ pub fn read_settings(
 /// next load and is not a security surface.
 ///
 /// # Errors
-/// Propagates `save_block`'s errors (`CorruptVault` on a wiped handle or an
-/// existing settings block that cannot be read and verified, `FolderInvalid`
-/// on I/O, `SaveCryptoFailure` on crypto/encoding, `VaultChangedOnDisk` on a
-/// stale session), and the last three from [`restore_block`] too when the
-/// settings block is in the trash.
+/// `CorruptVault` on a wiped handle or an existing settings block that cannot
+/// be read and verified, `FolderInvalid` on I/O, `SaveCryptoFailure` on
+/// crypto/encoding, `VaultChangedOnDisk` on a stale session, and the last three
+/// from [`restore_block`] too when the settings block is in the trash.
 pub fn write_settings(
     identity: &UnlockedIdentity,
     manifest: &OpenVaultManifest,
@@ -174,7 +186,6 @@ pub fn write_settings(
         Some(uuid) => uuid,
         None => claim_settings_block_uuid(identity, manifest, device_uuid, now_ms)?,
     };
-    let record_uuid = deterministic_uuid_16(SETTINGS_RECORD_TYPE);
 
     let fields: Vec<FieldInput> = serialize_settings(settings)
         .into_iter()
@@ -184,16 +195,28 @@ pub fn write_settings(
         })
         .collect();
 
-    let input = BlockInput {
-        block_uuid,
-        block_name: SETTINGS_BLOCK_NAME.to_string(),
-        records: vec![RecordInput {
-            record_uuid,
-            record_type: SETTINGS_RECORD_TYPE.to_string(),
-            tags: Vec::new(),
-            fields,
-        }],
+    let content = RecordContent {
+        record_type: SETTINGS_RECORD_TYPE.to_string(),
+        tags: Vec::new(),
+        fields,
     };
 
-    save_block(identity, manifest, input, device_uuid, now_ms)
+    // Replace the settings record only. `save_block` would re-clock every
+    // record it is sent, and a newer clock on someone's login could beat
+    // another device's deletion of it.
+    let mut block = match decrypt_block_plaintext(identity, manifest, &block_uuid) {
+        Ok(existing) => existing,
+        Err(FfiVaultError::BlockNotFound { .. }) => {
+            empty_block_plaintext(block_uuid, String::new())
+        }
+        Err(e) => return Err(e),
+    };
+    block.block_name = SETTINGS_BLOCK_NAME.to_string();
+    let record_uuid = deterministic_uuid_16(SETTINGS_RECORD_TYPE);
+    let prior = block.records.iter().find(|r| r.record_uuid == record_uuid);
+    let record = rebuild_record(prior, record_uuid, content, device_uuid, now_ms);
+    block.records.retain(|r| r.record_uuid != record_uuid);
+    block.records.push(record);
+
+    save_plaintext(identity, manifest, block, device_uuid, now_ms)
 }

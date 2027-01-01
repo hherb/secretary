@@ -50,6 +50,10 @@ pub enum VaultError {
     /// or purged one. Mirrors `FfiVaultError::BlockUuidInTrash` (#771).
     #[error("block is in the trash; restore it, or save under a new uuid: {uuid_hex}")]
     BlockUuidInTrash { uuid_hex: String },
+    /// `save_block` over an existing block: a record the block holds live was
+    /// left out. Mirrors `FfiVaultError::LiveRecordOmitted` (#1012).
+    #[error("the save leaves out a live record of the block; send it too, or delete it with tombstone_record: {uuid_hex}")]
+    LiveRecordOmitted { uuid_hex: String },
     #[error("invalid argument: {detail}")]
     InvalidArgument { detail: String },
     #[error("save-time crypto failure: {detail}")]
@@ -207,6 +211,9 @@ impl From<FfiVaultError> for VaultError {
                 }
             }
             FfiVaultError::BlockUuidInTrash { uuid_hex } => VaultError::BlockUuidInTrash {
+                uuid_hex: detail::project(uuid_hex),
+            },
+            FfiVaultError::LiveRecordOmitted { uuid_hex } => VaultError::LiveRecordOmitted {
                 uuid_hex: detail::project(uuid_hex),
             },
             FfiVaultError::SaveCryptoFailure { detail } => VaultError::SaveCryptoFailure {

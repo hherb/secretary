@@ -302,14 +302,13 @@ pub fn read_block(
 /// wrappers preserve zeroize-on-drop) and forwards to
 /// [`secretary_ffi_bridge::save_block`].
 ///
-/// Saving over an existing block removes a live record left out of `input`,
-/// and keeps a deleted (tombstoned) one left out, so a caller that read with
+/// Saving over an existing block must send every live record the block holds
+/// (#1012). To delete a record, call `tombstone_record`. A deleted
+/// (tombstoned) record left out is kept, so a caller that read with
 /// `include_deleted = false` does not undo a deletion (#768). A deleted
 /// record whose `record_uuid` IS sent is restored: there is no way to send
 /// it as deleted, so do not send back a record read with
-/// `include_deleted = true` that should stay deleted. A live record left out
-/// is removed without a tombstone, so a concurrent sync with a device that
-/// still holds it brings it back (#1012).
+/// `include_deleted = true` that should stay deleted.
 ///
 /// # Errors
 ///
@@ -321,6 +320,8 @@ pub fn read_block(
 ///   to save it.
 /// - [`VaultError::BlockUuidInTrash`] — `input.block_uuid` names a trashed or
 ///   purged block, not a live one (#771). Nothing is written.
+/// - [`VaultError::LiveRecordOmitted`] — on an update, `input` leaves out a
+///   record the block holds live (#1012). Nothing is written.
 /// - [`VaultError::CorruptVault`] — either handle has been wiped, or (on an
 ///   update) the existing block cannot be read and verified.
 /// - [`VaultError::FolderInvalid`] — IO failure reading the existing block

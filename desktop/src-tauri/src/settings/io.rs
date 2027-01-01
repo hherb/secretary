@@ -14,7 +14,7 @@
 //!    out-of-range adversarial inputs).
 //! 2. [`load_or_create_device_uuid_in`] — atomic per-vault device UUID
 //!    persistence under `<data_dir>/secretary-desktop/devices/`. Used by
-//!    the bridge's `save_block` for vector-clock semantics. The `_in`
+//!    the bridge's block writes for vector-clock semantics. The `_in`
 //!    suffix takes an explicit data_dir so integration tests can inject
 //!    a `tempfile::tempdir()`; production callers use
 //!    [`load_or_create_device_uuid`].
@@ -43,10 +43,10 @@ pub fn load_from_vault(
 }
 
 /// Save settings to the vault. Creates the settings block on first call
-/// (lazy creation per spec §8); updates it in-place on subsequent calls
-/// (the bridge's `save_block` semantics: same `block_uuid` replaces the
-/// existing manifest entry). A trashed settings block is restored first; if it
-/// was purged or cannot be restored, a successor block is created (#771).
+/// (lazy creation per spec §8); updates it in-place on subsequent calls (same
+/// `block_uuid`), keeping any other record in it (#1012). A trashed settings
+/// block is restored first; if it was purged or cannot be restored, a
+/// successor block is created (#771).
 ///
 /// Validates bounds via `validate_save_settings` before delegating to the
 /// bridge's `write_settings` — adversarial in-bounds-on-frontend /

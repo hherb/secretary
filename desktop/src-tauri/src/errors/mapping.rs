@@ -101,6 +101,11 @@ pub fn map_ffi_error(e: FfiVaultError) -> AppError {
         FfiVaultError::RecordUuidAlreadyInBlock { uuid_hex } => AppError::Internal {
             detail: format!("new record uuid is already in the block: {uuid_hex}"),
         },
+        // #1012: only the whole-block `save_block` raises it, and desktop
+        // never calls that.
+        FfiVaultError::LiveRecordOmitted { uuid_hex } => AppError::Internal {
+            detail: format!("block save leaves out a live record: {uuid_hex}"),
+        },
 
         // Record-lookup miss from the D.1.4 `edit_record` primitive: the
         // user (or a stale frontend) asked to edit a record that is absent

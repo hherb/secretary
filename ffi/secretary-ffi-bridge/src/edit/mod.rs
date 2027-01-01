@@ -68,15 +68,20 @@ pub fn create_block(
     device_uuid: [u8; 16],
     now_ms: u64,
 ) -> Result<(), FfiVaultError> {
-    let plaintext = BlockPlaintext {
+    let plaintext = empty_block_plaintext(block_uuid, block_name);
+    save_plaintext(identity, manifest, plaintext, device_uuid, now_ms)
+}
+
+/// A new v1 block with no records.
+pub(crate) fn empty_block_plaintext(block_uuid: [u8; 16], block_name: String) -> BlockPlaintext {
+    BlockPlaintext {
         block_version: BLOCK_VERSION_V1,
         block_uuid,
         block_name,
         schema_version: SCHEMA_VERSION_V1,
         records: Vec::new(),
         unknown: BTreeMap::new(),
-    };
-    save_plaintext(identity, manifest, plaintext, device_uuid, now_ms)
+    }
 }
 
 /// Append a new record to an existing block, preserving all sibling records
