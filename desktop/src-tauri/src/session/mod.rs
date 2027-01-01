@@ -41,7 +41,7 @@ pub struct UnlockedSession {
     pub settings: Settings,
     /// Persistent per-vault device UUID, loaded/generated on unlock from
     /// `<device_data_dir>/secretary-desktop/devices/<vault_uuid_hex>.dev`.
-    /// Required by the bridge's `save_block` for vector-clock semantics.
+    /// Required by the bridge's block writes for vector-clock semantics.
     pub device_uuid: [u8; 16],
     /// Non-fatal warnings produced during unlock (clamped-on-load values,
     /// unknown settings version, settings record shape mismatch). Logged

@@ -270,7 +270,7 @@
     },
     {
       "name": "share_block_happy",
-      "description": "Shares the new block (saved by the previous vector) with alice (user_uuid from golden_vault_001/contacts/). Asserts recipient_count goes 1→2.",
+      "description": "Shares the new block (saved by save_block_insert_happy) with alice (user_uuid from golden_vault_001/contacts/). Asserts recipient_count goes 1→2.",
       "operation": "share_block",
       "after": "save_block_insert_happy",
       "inputs": {

@@ -321,7 +321,8 @@ pub fn read_block(
 /// - [`VaultError::BlockUuidInTrash`] — `input.block_uuid` names a trashed or
 ///   purged block, not a live one (#771). Nothing is written.
 /// - [`VaultError::LiveRecordOmitted`] — on an update, `input` leaves out a
-///   record the block holds live (#1012). Nothing is written.
+///   record the block holds live (#1012). Nothing is written. A record the
+///   caller never saw arrived after it read the block: read it again.
 /// - [`VaultError::CorruptVault`] — either handle has been wiped, or (on an
 ///   update) the existing block cannot be read and verified.
 /// - [`VaultError::FolderInvalid`] — IO failure reading the existing block
@@ -866,8 +867,10 @@ pub fn default_retention_window_ms() -> u64 {
 /// the mobile boundary (desktop reads them from the bridge directly).
 ///
 /// # Errors
-/// - [`VaultError::CorruptVault`] — a wiped handle.
-/// - [`VaultError::FolderInvalid`] / [`VaultError::SaveCryptoFailure`] — read failure.
+/// - [`VaultError::CorruptVault`] — a wiped identity, or a settings block that
+///   is missing, damaged or fails verification. A wiped manifest lists no
+///   blocks, so it reads as the defaults.
+/// - [`VaultError::FolderInvalid`] — IO failure reading the block.
 pub fn read_settings(
     identity: std::sync::Arc<UnlockedIdentity>,
     manifest: std::sync::Arc<OpenVaultManifest>,

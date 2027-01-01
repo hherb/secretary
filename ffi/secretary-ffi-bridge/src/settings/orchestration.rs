@@ -1,9 +1,9 @@
 //! Vault I/O for the settings record: `read_settings` (find-block → read →
 //! parse) and `write_settings` (find, restore or create block → serialize →
 //! replace the one record → save). Composed from the bridge's own `read_block`
-//! / `restore_block` and the edit primitives' building blocks; no direct core
-//! access. Warnings are returned to the (Rust) caller — desktop surfaces them;
-//! the FFI wrappers drop them (mobile does not consume them).
+//! / `restore_block` and the edit primitives' building blocks. Warnings are
+//! returned to the (Rust) caller — desktop surfaces them; the FFI wrappers drop
+//! them (mobile does not consume them).
 
 use secretary_core::crypto::secret::SecretString;
 
@@ -35,8 +35,9 @@ fn find_settings_block_uuid(manifest: &OpenVaultManifest) -> Option<[u8; 16]> {
 /// can be inserted under a trashed uuid (#771), so a trashed settings block is
 /// restored first. One that was purged, or whose trash file or recipient card
 /// is gone or damaged, cannot be, so its successor uuid is used: the write
-/// replaces every setting, so nothing in the old block is needed. A trashed
-/// block with a pre-spec random uuid is not recognised, so a new one is created.
+/// replaces every setting, so none is needed from the old block. Any other
+/// record in that block stays there (#1037). A trashed block with a pre-spec
+/// random uuid is not recognised, so a new one is created.
 fn claim_settings_block_uuid(
     identity: &UnlockedIdentity,
     manifest: &OpenVaultManifest,
@@ -87,8 +88,10 @@ fn find_settings_record(block: &BlockReadOutput) -> Option<Record> {
 /// access.
 ///
 /// # Errors
-/// Propagates `read_block`'s errors: `CorruptVault` on a wiped handle,
-/// `FolderInvalid` / `SaveCryptoFailure` on read failure.
+/// Propagates `read_block`'s errors: `CorruptVault` on a wiped identity or a
+/// settings block that is missing, damaged or fails verification,
+/// `FolderInvalid` on I/O. A wiped manifest lists no blocks, so it reads as the
+/// defaults.
 pub fn read_settings(
     identity: &UnlockedIdentity,
     manifest: &OpenVaultManifest,
@@ -159,9 +162,9 @@ pub fn read_settings(
 /// Persist the settings record. Creates the settings block on first write
 /// (lazy creation) under a deterministic uuid, restoring it from the trash if
 /// it is there and moving to a successor uuid if it was purged or cannot be
-/// restored (#771), and replaces it in-place on subsequent writes (same
-/// `block_uuid`). Serializes **all four** fields, so a partial update never
-/// drops a field. Any other record in the block is kept as it is (#1012).
+/// restored (#771). Later writes replace only the settings record in that block
+/// and keep every other record as it is (#1012). Serializes **all four**
+/// fields, so a partial update never drops a field.
 ///
 /// A restore is its own manifest write: if the save after it fails, the old
 /// settings are live again, and the next write replaces them.

@@ -104,8 +104,8 @@ class TwoWorkingCopiesConflictInstrumentedTest {
     /**
      * Open [workingDir], read the golden block's existing records, append [newRecord]
      * ([who]) under [deviceUuid], and saveBlock — persisting a validly signed+encrypted
-     * manifest + block. Re-reads existing records so the saved block is a superset, not a
-     * replacement (save_block replaces the whole block entry by uuid).
+     * manifest + block. Re-reads the existing records and sends them too, because save_block
+     * refuses an update that leaves out a live one (#1012).
      */
     private fun appendRecord(workingDir: File, newRecordUuid: ByteArray, who: String, deviceUuid: ByteArray) {
         val folderPathBytes = workingDir.path.toByteArray()

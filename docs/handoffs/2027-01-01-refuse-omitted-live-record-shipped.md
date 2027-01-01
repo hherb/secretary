@@ -30,9 +30,16 @@ handoff, which you had ruled on: refuse the save.
   nothing checked it once the write left `save_block`.
 - Five comments that said a record in the settings block is lost at the next
   settings write are corrected (bridge, uniffi, Python, iOS, Android).
+- **The review found no fault in the code**, but the settings write had lost
+  tests it used to get from `save_block`. Added: it keeps other records'
+  deletions, unknown data and versions; it refuses a block it cannot read; it
+  is stamped after a deletion made by a device whose clock is ahead; and the
+  read takes a block's only record, but not the first of several. Docs the
+  change had made wrong are corrected.
 - No spec or wire change.
 
-Filed: **#1037** (the kept login is shown by no app). Updated: **#947**.
+Filed: **#1037** (the kept login is shown by no app), and three older gaps the
+review found: **#1039**, **#1040**, **#1041**. Updated: **#947**.
 The gates and the mutation results are in the PR description.
 
 ## (2) What is next
@@ -41,16 +48,20 @@ The gates and the mutation results are in the PR description.
    yours to close. #753 and #1030, from the last PR, are also still open.
 2. **#754: crash residue plus an unusable or stale record has no way out in
    any app.** Needs your ruling.
-3. **#1026** is small. Acceptance: a tombstone whose `last_mod_ms` is after the
+3. **#1039: a failed settings read silently sets the trash retention window to
+   90 days, and the permanent purge uses it.** All clients. On desktop a
+   warning is enough to start with; whether a purge should be refused while the
+   window is a fallback needs your ruling.
+4. **#1026** is small. Acceptance: a tombstone whose `last_mod_ms` is after the
    local edit is offered as a veto whatever its `tombstoned_at_ms` says, and a
    kept record survives the next merge with it. The place is
    `core/src/sync/prepare/veto.rs`.
-4. **#1010, #1014, #1024** are implementable as written; acceptance is in each
+5. **#1010, #1014, #1024** are implementable as written; acceptance is in each
    issue. (#1010 adds the emptied-tombstone warning on iOS, macOS and Android;
    #1014 splits `test_smoke.py`; #1024: `block_summaries()` is documented as
    sorted but lists a block added in the session last.)
-5. **#798: the dependency audit** (section 3).
-6. **Manual GUI pass** (needs you at the devices; use a throwaway vault).
+6. **#798: the dependency audit** (section 3).
+7. **Manual GUI pass** (needs you at the devices; use a throwaway vault).
    Nothing new from this PR: no app can reach the new error.
    - Overwrite `<vault uuid>.state.cbor` in the app's sync-state folder with
      any text, then unlock with the password. The dialog says the sync record
@@ -74,18 +85,22 @@ The gates and the mutation results are in the PR description.
    - Restore a block and edit it. The old `trash/` file stays.
    - Delete a record, restore it, sync against a second device. The fields
      are still there on both. (#769.)
-7. **#1007, #1011** need a ruling. #1007 asks whether §11.3 should tell writers
+8. **#1007, #1011** need a ruling. #1007 asks whether §11.3 should tell writers
    how to clock a resurrection; the merge does one too since #1028. **#1021**
    needs one decision first: what a purged entry becomes when its block is
    trashed. **#1023** needs a small UI choice (check the name in the dialog,
    or close it). **#1037** needs one: move the login out, show the block, or
-   accept it.
-8. **#1033** (the reset does not look at the record again, so after a temporary
+   accept it. **#1041** (an older client's settings write deletes a setting a
+   newer one added) needs one: how a setting is removed on purpose. Settle it
+   before a fifth setting ships.
+9. **#1033** (the reset does not look at the record again, so after a temporary
    read failure it can replace a good one; needs a new FFI argument), **#1034**
    (the browser host opens without the rollback check; has to be settled before
-   D.4.4), **#1035** (Python has no reset), and the rest of **#756**.
-9. **The rest of `loop:needs-human`.** The ones that are spec rulings:
-   #833, #797, #668, #693, #580, #1000, #1036.
+   D.4.4), **#1035** (Python has no reset), **#1040** (two threads editing one
+   block through one handle can lose an edit; no app can reach it), and the
+   rest of **#756**.
+10. **The rest of `loop:needs-human`.** The ones that are spec rulings:
+    #833, #797, #668, #693, #580, #1000, #1036.
 
 ## (3) Open decisions and risks
 

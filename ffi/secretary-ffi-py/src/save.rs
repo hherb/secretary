@@ -136,7 +136,8 @@ impl RecordInput {
 
 /// One block being saved. Empty `records` is allowed (the spec permits
 /// empty blocks). Same `block_uuid` on a subsequent save replaces the
-/// existing manifest entry in-place; new UUID appends.
+/// existing manifest entry in-place, and must send every live record the
+/// block holds (#1012); new UUID appends.
 #[pyclass(from_py_object)]
 #[derive(Clone)]
 pub struct BlockInput {
@@ -205,7 +206,8 @@ impl BlockInput {
 /// - `VaultBlockUuidInTrash` — the input's `block_uuid` names a trashed or
 ///   purged block, not a live one (#771). Nothing is written.
 /// - `VaultLiveRecordOmitted` — on an update, `input` leaves out a record
-///   the block holds live (#1012). Nothing is written.
+///   the block holds live (#1012). Nothing is written. A record the caller
+///   never saw arrived after it read the block: read it again.
 /// - `VaultCorruptVault` — either handle has been wiped, or (on an update)
 ///   the existing block cannot be read and verified.
 /// - `VaultFolderInvalid` — IO failure reading the existing block or during

@@ -46,7 +46,7 @@ data class SettingsBanner(val text: String)
  * [readSettings] is a synchronous manifest+block read (one AEAD decrypt, no Argon2) — **lenient**: the
  * bridge returns schema defaults for an absent or corrupt settings block and never blocks vault
  * access; it throws [VaultBrowseError] only on a hard vault error. [writeSettings] is `suspend` — the
- * real adapter offloads the FFI `save_block` to the IO dispatcher, like [TrashPort.restoreBlock].
+ * real adapter offloads the FFI `write_settings` to the IO dispatcher, like [TrashPort.restoreBlock].
  * Out-of-range values are rejected server-side as [VaultBrowseError.InvalidArgument].
  */
 interface SettingsPort {

@@ -1,7 +1,6 @@
 //! Python exception classes plus the bridge-error → PyErr translators.
 //!
-//! Five `FfiUnlockError`-class exceptions and twelve `FfiVaultError`-class
-//! exceptions (including the four B.4d `share_block` variants). The
+//! One exception class per `FfiUnlockError` and `FfiVaultError` variant. The
 //! translators are free functions rather than `From` impls because the
 //! orphan rules forbid `impl From<FfiX> for PyErr` from this downstream
 //! crate; the `.map_err(ffi_*_error_to_pyerr)` shape is used at every

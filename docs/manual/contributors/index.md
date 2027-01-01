@@ -150,8 +150,8 @@ table carry the authoritative per-slice detail):
   block-CRUD tier (`create_block` / `rename_block` / `move_record`),
   and the sync surface (`sync_status` / `sync_vault` /
   `sync_commit_decisions`, [#187](https://github.com/hherb/secretary/issues/187)).
-  Cross-language conformance KAT (27/27: 26 vectors + a device-secret
-  enrol round-trip) replays Rust ↔ Swift ↔ Kotlin parity. See
+  Cross-language conformance KAT (`conformance_kat.json`, plus a
+  device-secret enrol round-trip) replays Rust ↔ Swift ↔ Kotlin parity. See
   [`ROADMAP.md`](../../../ROADMAP.md) → Sub-project B for the per-
   phase summary.
 - **Sub-project C** (sync orchestration) — **all four phases ✅
