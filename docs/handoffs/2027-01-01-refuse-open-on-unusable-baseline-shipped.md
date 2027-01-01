@@ -97,8 +97,9 @@ The gates and the mutation results are in the PR description.
   crash residue. It fails closed and loses nothing. Noted on #754.
 - **The new wording is agent wording**: the dialog title and text, the
   biometric and recovery-phrase message, and the hint on the two sync messages.
-- **The Android and iOS screens were built and their logic tested on the host,
-  not run.** The Compose test for the dialog compiles; no emulator ran it.
+- **No app was driven end to end with a damaged record.** The Android dialog's
+  4 Compose tests passed on an emulator; the iOS and macOS screens were built
+  and their logic tested on the host, not run.
 - **The dependency audit fails on `main`** on two denied warnings: `tao`
   0.35.3 (RUSTSEC-2026-0717, a null dereference when no X11 display opens;
   fixed in 0.37.2) and `field-offset` 0.3.6. Not looked into. It needs a
