@@ -25,6 +25,9 @@ handoff, which you had ruled on: refuse the save.
 - **Settings are found by their record id.** The read used to answer the
   default settings for any settings block holding more than one live record, so
   keeping the login alone would have reset the settings for good.
+- The commit after the handoff adds a test that a settings write gives a new
+  time stamp only to the setting it changes (#766). The mutation run showed that
+  nothing checked it once the write left `save_block`.
 - Five comments that said a record in the settings block is lost at the next
   settings write are corrected (bridge, uniffi, Python, iOS, Android).
 - No spec or wire change.
