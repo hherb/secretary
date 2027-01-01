@@ -34,6 +34,16 @@ describe('errors.ts — D.1.14 sync variants', () => {
     expect(msg.actionHint).toMatch(/try again/i);
   });
 
+  // #753: nothing rebuilds the record, so the copy must name the reset instead.
+  it.each(['sync_state_corrupt', 'sync_state_vault_mismatch'] as const)(
+    '%s names the password unlock that resets the record',
+    (code) => {
+      const msg = userMessageFor({ code });
+      expect(msg.actionHint).toMatch(/unlock it with your master password/);
+      expect(msg.actionHint).not.toMatch(/rebuilt/);
+    }
+  );
+
   // #755: a running `secretary-sync` daemon holds the per-vault lock for its whole
   // lifetime, so "wait for it to finish" alone never resolves that case.
   it('sync_in_progress names the sync daemon as a possible lock holder', () => {

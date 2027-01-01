@@ -41,7 +41,7 @@ class RouteAfterStopTest {
     }
 
     @Test fun unlock_goes_to_the_demo_unlock() {
-        val shown = Route.Unlock(cloudTarget, unsyncedCreateWarning = true, rollback = RollbackRefusal.OfferReset)
+        val shown = Route.Unlock(cloudTarget, unsyncedCreateWarning = true, rollback = RollbackRefusal.OfferReset(ResetPrompt.OlderVault))
         assertEquals(Route.Unlock(), routeAfterStop(shown))
     }
 

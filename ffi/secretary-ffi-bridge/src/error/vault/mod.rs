@@ -313,12 +313,16 @@ pub enum FfiVaultError {
     CannotDeleteOwnerContact,
 
     /// The on-disk `SyncState` cache (`<state-dir>/<vault_uuid>.state.cbor`)
-    /// is for a different vault than the one being synced.
+    /// is for a different vault than the one being synced or opened. An open
+    /// refuses with it (#753); recovery is the reset, as for
+    /// [`Self::RollbackDetected`].
     #[error("sync state file belongs to a different vault")]
     SyncStateVaultMismatch,
 
     /// The `SyncState` CBOR could not be decoded or re-encoded — the local
-    /// sync cache is corrupt. The vault itself is untouched.
+    /// sync cache is corrupt. The vault itself is untouched. An open refuses
+    /// with it too, also when the file cannot be read at all (#753); recovery
+    /// is the reset, as for [`Self::RollbackDetected`].
     #[error("sync state cache is corrupt: {detail}")]
     SyncStateCorrupt {
         /// Diagnostic text (clock metadata only); kept off the wire for

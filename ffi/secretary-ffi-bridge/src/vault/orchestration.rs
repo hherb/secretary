@@ -5,6 +5,7 @@
 
 use std::path::Path;
 
+use secretary_cli::state::StateError;
 use secretary_core::crypto::secret::{SecretBytes, Sensitive};
 use secretary_core::vault::{manifest::is_rollback, OpenVault, Unlocker};
 use zeroize::Zeroize as _;
@@ -12,6 +13,7 @@ use zeroize::Zeroize as _;
 use crate::error::detail;
 use crate::error::FfiVaultError;
 use crate::identity::UnlockedIdentity;
+use crate::sync::status::map_state_error;
 
 use super::inner::OpenVaultManifestInner;
 use super::manifest::OpenVaultManifest;
@@ -47,8 +49,10 @@ pub struct OpenVaultOutput {
 /// # Errors
 ///
 /// Returns [`FfiVaultError`], including [`FfiVaultError::RollbackDetected`]
-/// when this device's §10 baseline dominates the disk (#746). See
-/// module-level docs on `crate::error` for the full surface.
+/// when this device's §10 baseline dominates the disk (#746), and
+/// [`FfiVaultError::SyncStateCorrupt`] /
+/// [`FfiVaultError::SyncStateVaultMismatch`] when that baseline cannot be used
+/// (#753). See module-level docs on `crate::error` for the full surface.
 pub fn open_vault_with_password(
     folder: &Path,
     password: &[u8],
@@ -70,8 +74,8 @@ pub fn open_vault_with_password(
 ///
 /// # Errors
 ///
-/// Returns [`FfiVaultError`], including [`FfiVaultError::RollbackDetected`]
-/// (#746), as for [`open_vault_with_password`].
+/// Returns [`FfiVaultError`], including the §10 refusals (#746, #753), as for
+/// [`open_vault_with_password`].
 pub fn open_vault_with_recovery(
     folder: &Path,
     mnemonic_bytes: &[u8],
@@ -104,11 +108,16 @@ pub fn open_vault_with_recovery(
 /// usable handle, and blocks are only read on-demand *after* this returns, so a
 /// rolled-back vault can never be browsed.
 ///
-/// The state directory is OS-local and outside the cloud-replay threat surface,
-/// so if it cannot be read (missing dir, corrupt/mismatched state file), the
-/// check is skipped rather than bricking the open — availability over a defense
-/// against a threat (local-state tampering) that already implies device
-/// compromise. `load` itself returns an empty state for a missing *file*.
+/// A baseline that exists but cannot be used (undecodable, for another vault,
+/// or unreadable) also refuses the open (#753), as
+/// [`FfiVaultError::SyncStateCorrupt`] or
+/// [`FfiVaultError::SyncStateVaultMismatch`]. Skipping the check instead would
+/// leave §10 off on this device, silently, for as long as the file stays bad,
+/// while every sync pass fails on it. Repair already failed closed here (#384).
+/// The way out is the one for a rollback:
+/// [`crate::vault::reset_sync_state_and_open_with_password`], which replaces
+/// the file without reading it. The check is skipped only when the platform
+/// has no state dir at all.
 pub(crate) fn enforce_rollback_resistance(core_out: &OpenVault) -> Result<(), FfiVaultError> {
     let Some(state_dir) = crate::state_dir::platform_state_dir() else {
         return Ok(());
@@ -121,9 +130,8 @@ pub(crate) fn enforce_rollback_resistance_in(
     state_dir: &Path,
     core_out: &OpenVault,
 ) -> Result<(), FfiVaultError> {
-    let Ok(state) = secretary_cli::state::load(state_dir, core_out.manifest.vault_uuid) else {
-        return Ok(()); // unreadable local baseline → skip (see fn docs)
-    };
+    let state = secretary_cli::state::load(state_dir, core_out.manifest.vault_uuid)
+        .map_err(unusable_baseline_error)?;
     if is_rollback(
         &state.highest_vector_clock_seen,
         &core_out.manifest.vector_clock,
@@ -131,6 +139,16 @@ pub(crate) fn enforce_rollback_resistance_in(
         return Err(FfiVaultError::RollbackDetected);
     }
     Ok(())
+}
+
+/// [`map_state_error`], except that a failed READ is reported as an unusable
+/// baseline too: `SyncFailed`, its sync-pass mapping, reads in the apps as
+/// "couldn't save", and would not offer the reset that recovers it.
+fn unusable_baseline_error(e: StateError) -> FfiVaultError {
+    match map_state_error(e) {
+        FfiVaultError::SyncFailed { detail } => FfiVaultError::SyncStateCorrupt { detail },
+        other => other,
+    }
 }
 
 /// Split a `core::vault::OpenVault` into the two FFI handles.
@@ -258,5 +276,47 @@ mod tests {
             secretary_core::sync::SyncState::new(core_out.manifest.vault_uuid, same).unwrap();
         secretary_cli::state::save(state_dir.path(), &synced).unwrap();
         assert!(enforce_rollback_resistance_in(state_dir.path(), &core_out).is_ok());
+    }
+
+    /// #753: a baseline that exists but cannot be used (undecodable, for
+    /// another vault, or unreadable: a directory in its place stands in for
+    /// any I/O failure) refuses the open. Skipping the check would leave §10
+    /// off on this device, silently, for as long as the file stays bad.
+    #[test]
+    fn an_unusable_baseline_refuses_the_open() {
+        let vault = tempfile::tempdir().unwrap();
+        let core_out = create_and_open(vault.path());
+        let uuid = core_out.manifest.vault_uuid;
+        let refusal = |plant: &dyn Fn(&Path)| {
+            let state_dir = tempfile::tempdir().unwrap();
+            plant(&secretary_cli::state::state_file_path(
+                state_dir.path(),
+                uuid,
+            ));
+            enforce_rollback_resistance_in(state_dir.path(), &core_out).unwrap_err()
+        };
+
+        let garbage = refusal(&|file| std::fs::write(file, b"not cbor").unwrap());
+        assert!(
+            matches!(garbage, FfiVaultError::SyncStateCorrupt { .. }),
+            "got {garbage:?}"
+        );
+
+        let mut other_uuid = uuid;
+        other_uuid[0] ^= 0xff;
+        let foreign = secretary_core::sync::SyncState::empty(other_uuid)
+            .to_canonical_cbor()
+            .unwrap();
+        let mismatch = refusal(&|file| std::fs::write(file, &foreign).unwrap());
+        assert!(
+            matches!(mismatch, FfiVaultError::SyncStateVaultMismatch),
+            "got {mismatch:?}"
+        );
+
+        let unreadable = refusal(&|file| std::fs::create_dir(file).unwrap());
+        assert!(
+            matches!(unreadable, FfiVaultError::SyncStateCorrupt { .. }),
+            "got {unreadable:?}"
+        );
     }
 }

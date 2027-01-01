@@ -14,9 +14,9 @@ public func syncErrorMessage(_ e: VaultSyncError) -> String {
     case .inProgress:
         return "Another sync is already running. Try again in a moment."
     case .stateVaultMismatch:
-        return "This device’s sync record belongs to a different vault."
+        return "This device’s sync record belongs to a different vault. " + syncRecordResetHint
     case .stateCorrupt:
-        return "This device’s sync record couldn’t be read."
+        return "This device’s sync record couldn’t be read. " + syncRecordResetHint
     case .evidenceStale:
         return "The vault changed while you were resolving conflicts. Sync again."
     case .blockCopyUnavailable:
@@ -33,6 +33,11 @@ public func syncErrorMessage(_ e: VaultSyncError) -> String {
         return "Sync wasn’t authorized."
     }
 }
+
+/// Nothing rebuilds a damaged sync record by itself; the password open offers the
+/// reset (#753).
+private let syncRecordResetHint =
+    "To reset it, lock the vault, then unlock it with your master password."
 
 /// Shown when a pass comes back `.rollbackRejected`, typically a peer or a cloud
 /// re-delivery replaying an old vault. Neutral on cause on purpose: a restored

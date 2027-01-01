@@ -126,6 +126,32 @@ export interface UserMessage {
 
 const MS_PER_SECOND = 1_000;
 
+/** Title for a damaged sync record (#753). Shared verbatim with iOS and Android. */
+const DAMAGED_RECORD_TITLE = 'The sync record on this device is damaged';
+
+/**
+ * The copy for the "Reset and open" confirmation that answers a refused
+ * password unlock, or `null` when the reset would not help with this error.
+ * The reset replaces this device's record of the newest vault version it has
+ * seen, so it is offered when that record is newer than the vault (#746) or
+ * cannot be used (#753). Shared verbatim with iOS and Android.
+ */
+export function resetPromptFor(err: AppError): UserMessage | null {
+  switch (err.code) {
+    case 'rollback_detected':
+      return userMessageFor(err);
+    case 'sync_state_corrupt':
+    case 'sync_state_vault_mismatch':
+      return {
+        title: DAMAGED_RECORD_TITLE,
+        actionHint:
+          'This device keeps a record of the newest version of this vault it has seen. That record cannot be used, so the app cannot tell whether your storage provider is serving an old copy. Only continue if you are sure this copy is current.'
+      };
+    default:
+      return null;
+  }
+}
+
 export function userMessageFor(err: AppError): UserMessage {
   switch (err.code) {
     case 'vault_path_not_found':
@@ -284,14 +310,13 @@ export function userMessageFor(err: AppError): UserMessage {
         actionHint: 'Another device changed this vault and its files have not all arrived yet. Try again once your cloud client has finished syncing.'
       };
     case 'sync_state_vault_mismatch':
-      return {
-        title: 'Sync state belongs to a different vault',
-        actionHint: "The local sync cache doesn't match this vault. Make sure this is the right vault, then try again."
-      };
     case 'sync_state_corrupt':
+      // #753: nothing rebuilds the record by itself. An unlock refused with
+      // either code shows `resetPromptFor`'s copy instead.
       return {
-        title: 'Sync state cache is unreadable',
-        actionHint: 'The local sync cache is corrupt and will be rebuilt on the next sync.'
+        title: DAMAGED_RECORD_TITLE,
+        actionHint:
+          'To reset it, lock the vault if it is open, then unlock it with your master password.'
       };
     case 'sync_failed':
       return {

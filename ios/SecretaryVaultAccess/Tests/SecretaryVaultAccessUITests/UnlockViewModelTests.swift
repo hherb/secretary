@@ -83,8 +83,9 @@ final class UnlockViewModelTests: XCTestCase {
 
     // MARK: - Rollback reset (#746)
 
-    private func rollbackPort(reset: Result<VaultSession, VaultAccessError>) -> FakeVaultOpenPort {
-        FakeVaultOpenPort(passwordResult: .failure(.rollbackDetected),
+    private func rollbackPort(refusal: VaultAccessError = .rollbackDetected,
+                              reset: Result<VaultSession, VaultAccessError>) -> FakeVaultOpenPort {
+        FakeVaultOpenPort(passwordResult: .failure(refusal),
                           recoveryResult: .failure(.wrongMnemonicOrCorrupt),
                           resetResult: reset)
     }
@@ -93,20 +94,35 @@ final class UnlockViewModelTests: XCTestCase {
         let port = rollbackPort(reset: .success(session()))
         let vm = UnlockViewModel(port: port, vaultPath: Data("p".utf8))
         await vm.unlock(secret: Array("pw".utf8))
-        guard case .rollbackResetPrompt = vm.state else { return XCTFail("expected prompt, got \(vm.state)") }
+        guard case .rollbackResetPrompt(let copy) = vm.state else { return XCTFail("expected prompt, got \(vm.state)") }
+        XCTAssertEqual(copy, .olderVault)
         XCTAssertNil(port.lastResetPassword, "the reset must never run without confirmation")
+    }
+
+    // #753: an unusable sync record gets the same way out, with its own copy.
+    func testUnusableSyncStateShowsResetPromptWithItsOwnCopyAndConfirmUnlocks() async {
+        let port = rollbackPort(refusal: .syncStateUnusable, reset: .success(session()))
+        let vm = UnlockViewModel(port: port, vaultPath: Data("p".utf8))
+        await vm.unlock(secret: Array("pw".utf8))
+        guard case .rollbackResetPrompt(let copy) = vm.state else { return XCTFail("expected prompt, got \(vm.state)") }
+        XCTAssertEqual(copy, .damagedRecord)
+        XCTAssertNil(port.lastResetPassword, "the reset must never run without confirmation")
+        await vm.confirmRollbackReset(secret: Array("pw".utf8))
+        guard case .unlocked = vm.state else { return XCTFail("expected unlocked, got \(vm.state)") }
     }
 
     func testRecoveryRollbackIsAPlainFailureWithoutPrompt() async {
         // The reset needs the master password, so a recovery open is not offered it.
-        let port = FakeVaultOpenPort(passwordResult: .failure(.wrongPasswordOrCorrupt),
-                                     recoveryResult: .failure(.rollbackDetected),
-                                     resetResult: .success(session()))
-        let vm = UnlockViewModel(port: port, vaultPath: Data("p".utf8))
-        vm.mode = .recovery
-        await vm.unlock(secret: Array("phrase".utf8))
-        guard case .failed(let err) = vm.state else { return XCTFail("expected failed") }
-        XCTAssertEqual(err, .rollbackDetected)
+        for refusal in [VaultAccessError.rollbackDetected, .syncStateUnusable] {
+            let port = FakeVaultOpenPort(passwordResult: .failure(.wrongPasswordOrCorrupt),
+                                         recoveryResult: .failure(refusal),
+                                         resetResult: .success(session()))
+            let vm = UnlockViewModel(port: port, vaultPath: Data("p".utf8))
+            vm.mode = .recovery
+            await vm.unlock(secret: Array("phrase".utf8))
+            guard case .failed(let err) = vm.state else { return XCTFail("expected failed") }
+            XCTAssertEqual(err, refusal)
+        }
     }
 
     func testCancelRollbackResetClearsPromptWithoutResetting() async {
@@ -149,9 +165,12 @@ final class UnlockViewModelTests: XCTestCase {
 
     func testRollbackResetCopyIsVerbatim() {
         // Shared verbatim with desktop and Android (#746).
-        XCTAssertEqual(RollbackResetCopy.title, "This vault looks older than expected")
-        XCTAssertEqual(RollbackResetCopy.body,
+        XCTAssertEqual(RollbackResetCopy.olderVault.title, "This vault looks older than expected")
+        XCTAssertEqual(RollbackResetCopy.olderVault.body,
                        "This device last saw a newer version of this vault. That can happen after restoring a backup, but it can also mean your storage provider is serving an old copy. Only continue if you restored this vault from a backup or are sure this copy is current.")
+        XCTAssertEqual(RollbackResetCopy.damagedRecord.title, "The sync record on this device is damaged")
+        XCTAssertEqual(RollbackResetCopy.damagedRecord.body,
+                       "This device keeps a record of the newest version of this vault it has seen. That record cannot be used, so the app cannot tell whether your storage provider is serving an old copy. Only continue if you are sure this copy is current.")
         XCTAssertEqual(RollbackResetCopy.confirm, "Reset and open")
         XCTAssertEqual(RollbackResetCopy.cancel, "Cancel")
     }

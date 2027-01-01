@@ -52,6 +52,7 @@ the desktop app.
 | Invalid recovery phrase | A word is not in the word list, or the words are in the wrong order. | Check each word against your paper copy. |
 | This folder doesn't contain a vault / Not a vault | The picked folder has no `vault.toml`. | Pick the vault folder itself, not its parent or a subfolder. |
 | This vault looks older than expected | See [chapter 4](04-sync.md#this-vault-looks-older-than-expected). | |
+| The sync record on this device is damaged | See [chapter 4](04-sync.md#the-sync-record-on-this-device-is-damaged). | |
 | Some vault files are still syncing | Your sync service has not finished downloading. | Wait, then try again. |
 | The vault changed on another device | Your change was not saved so as not to overwrite another device's change. | Sync (or **Reload** on the macOS app), then make the change again. |
 | Couldn't enable biometric unlock | Enrolment failed, often because no fingerprint or face is set up on the device. | Set one up in the system settings and try again. Unlocking still worked. |

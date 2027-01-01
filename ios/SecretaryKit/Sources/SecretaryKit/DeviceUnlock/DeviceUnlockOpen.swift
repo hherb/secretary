@@ -79,9 +79,9 @@ private func vaultAccessFailureMessage(_ e: VaultAccessError) -> String {
         return "The device key couldn’t open this vault. Unlock with your password."
     case .folderInvalid:
         return "The vault folder is missing or unreadable."
-    case .rollbackDetected:
+    case .rollbackDetected, .syncStateUnusable:
         // The reset needs the master password, so it is never offered here (#746).
-        return VaultAccessError.rollbackDetected.errorDescription ?? ""
+        return e.errorDescription ?? ""
     default:
         return "Couldn’t open the vault. Unlock with your password."
     }

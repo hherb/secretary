@@ -110,6 +110,10 @@ fun badgeIcon(state: SyncBadgeState): ImageVector = when (state) {
 // Error label helper
 // ---------------------------------------------------------------------------
 
+/** Nothing rebuilds a damaged sync record by itself; the password open offers the reset (#753). */
+private const val SYNC_RECORD_RESET_HINT =
+    "To reset it, lock the vault, then unlock it with your master password."
+
 /**
  * Returns a pure, user-facing error message for a [VaultSyncError].
  *
@@ -127,8 +131,9 @@ fun syncErrorLabel(error: VaultSyncError): String = when (error) {
         "Some vault files are still syncing. Try again once they have arrived."
     is VaultSyncError.DecisionsIncomplete -> "Choose an option for every record."
     is VaultSyncError.InProgress -> "A sync is already running."
-    is VaultSyncError.StateVaultMismatch -> "Sync state belongs to a different vault."
-    is VaultSyncError.StateCorrupt -> "Sync state is corrupt."
+    is VaultSyncError.StateVaultMismatch ->
+        "This device's sync record belongs to a different vault. $SYNC_RECORD_RESET_HINT"
+    is VaultSyncError.StateCorrupt -> "This device's sync record couldn't be read. $SYNC_RECORD_RESET_HINT"
     is VaultSyncError.NoPendingConflict -> "Nothing to resolve."
     is VaultSyncError.InvalidArgument -> "Invalid sync request."
     is VaultSyncError.Failed -> "Sync failed."

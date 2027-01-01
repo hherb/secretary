@@ -94,8 +94,9 @@ struct UnlockScreen: View {
                 }
                 .disabled(isBusy)
 
-                if case .rollbackResetPrompt = viewModel.state {
+                if case .rollbackResetPrompt(let copy) = viewModel.state {
                     RollbackResetSection(
+                        copy: copy,
                         onConfirm: {
                             submit(Array(password.utf8), isPassword: true) {
                                 await viewModel.confirmRollbackReset(secret: $0)
@@ -161,12 +162,13 @@ struct UnlockScreen: View {
 /// cancel. A separate view so `UnlockScreen.body` stays under the type-checker's
 /// time limit.
 private struct RollbackResetSection: View {
+    let copy: RollbackResetCopy
     let onConfirm: () -> Void
     let onCancel: () -> Void
 
     var body: some View {
-        Section(RollbackResetCopy.title) {
-            Text(RollbackResetCopy.body).font(.footnote)
+        Section(copy.title) {
+            Text(copy.body).font(.footnote)
             Button(RollbackResetCopy.confirm, role: .destructive, action: onConfirm)
             Button(RollbackResetCopy.cancel, role: .cancel, action: onCancel)
         }

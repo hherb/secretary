@@ -28,6 +28,10 @@ internal func mapVaultAccessError(_ e: VaultError) -> VaultAccessError {
     case .FolderInvalid(let detail):        return .folderInvalid(detail)
     case .VaultChangedOnDisk:               return .vaultChangedOnDisk
     case .RollbackDetected:                 return .rollbackDetected
+    // #753: the open refuses when this device's sync baseline cannot be used.
+    // One case for both: the remedy and the copy are the same.
+    case .SyncStateCorrupt, .SyncStateVaultMismatch:
+        return .syncStateUnusable
     // Device-secret open failures. `WrongDeviceSecretOrCorrupt` and
     // `DeviceSlotNotFound` both fold into the SAME anti-oracle case: on this
     // path the user-facing action is identical ("the device key couldn't

@@ -19,7 +19,8 @@ sealed interface UnlockCredential {
 
     /**
      * The master password, confirmed by the user for a rollback reset after a password open was
-     * refused with [VaultBrowseError.RollbackDetected] (#746). Routes the open through
+     * refused with [VaultBrowseError.RollbackDetected] (#746) or
+     * [VaultBrowseError.SyncStateUnusable] (#753). Routes the open through
      * [VaultOpenPort.resetSyncStateAndOpenWithPassword]. A separate arm rather than a flag on
      * [Password], so an ordinary password open cannot ask for the reset (#937); the app issues one only
      * while its reset dialog is showing.

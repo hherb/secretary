@@ -146,6 +146,13 @@ sealed class VaultBrowseError(message: String? = null) : Exception(message), Sec
      */
     data object RollbackDetected : VaultBrowseError()
 
+    /**
+     * The open was refused because this device's saved sync baseline cannot be used (damaged,
+     * unreadable, or for another vault), so the rollback check could not run (#753). Same recovery as
+     * [RollbackDetected]. Fieldless.
+     */
+    data object SyncStateUnusable : VaultBrowseError()
+
     /** Another sync of this vault holds its per-vault lock on this device, so the operation
      *  (typically the rollback reset, #755) was refused. Retry once it has finished. Fieldless. */
     data object SyncInProgress : VaultBrowseError()

@@ -33,13 +33,11 @@
 //!
 //! ## Fail-closed on an existing-but-unreadable baseline (#384)
 //!
-//! The read-only open path skips §10 when the local baseline cannot be
-//! read (availability posture: a rolled-back READ leaks once and
-//! self-heals on the next open, which re-checks the persisted baseline).
-//! Repair is NOT symmetric: it rewrites the manifest, so a skipped check
-//! is permanent laundering. Hence: missing/never-synced baseline → skip
-//! (no false positive); any OTHER state-load failure → refuse, with the
-//! remedy in the error detail. That covers both an existing-but-unusable
+//! Repair rewrites the manifest, so a skipped check is permanent
+//! laundering. (The read-only open skipped it until #753; it refuses now
+//! too, with a typed error the apps answer with the reset.) Hence:
+//! missing/never-synced baseline → skip (no false positive); any OTHER
+//! state-load failure → refuse, with the remedy in the error detail. That covers both an existing-but-unusable
 //! state file (deleting it is the crypto-design §10 documented reset to a
 //! "no history" device) and a path-level failure (PermissionDenied /
 //! NotADirectory on the state dir), where the baseline's absence cannot
@@ -100,11 +98,11 @@ fn build_repair_policy(approvals: &[FfiApprovedWidening]) -> RepairPolicy {
 /// (unreadable, undecodable, internal-uuid mismatch), and equally a
 /// path-level failure (PermissionDenied / NotADirectory on the state
 /// dir), where a baseline may exist but cannot be proven absent — on this
-/// mutating path a skipped check would launder a rollback permanently,
-/// whereas the read-only open path's skip posture self-heals on the next
-/// open (#384; deliberate asymmetry). The session refresh
+/// mutating path a skipped check would launder a rollback permanently
+/// (#384). The session refresh
 /// ([`crate::sync::session::refresh_manifest_in`]) uses it too, for the same
 /// reason: a refresh exists to enable writes that re-sign what it adopts.
+/// The read-only open refuses the same failures since #753.
 pub(crate) fn baseline_provider(
     state_dir: Option<&Path>,
 ) -> impl FnOnce(&[u8; 16]) -> Result<Option<Vec<VectorClockEntry>>, VaultError> + '_ {
@@ -122,8 +120,7 @@ pub(crate) fn baseline_provider(
             // #384 fail-closed: any state-load failure other than a
             // provably-missing file refuses the MUTATING repair — a
             // skipped check here would let adoption tick + re-sign the
-            // manifest, permanently laundering a rolled-back clock (unlike
-            // the read-only open path, which self-heals on the next open).
+            // manifest, permanently laundering a rolled-back clock.
             // `state::load` maps only ErrorKind::NotFound to "no
             // baseline"; this arm therefore sees both an existing-but-
             // unusable state file (garbage bytes, internal-uuid mismatch)

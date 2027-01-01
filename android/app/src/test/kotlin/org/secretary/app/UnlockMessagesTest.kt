@@ -85,25 +85,32 @@ class UnlockMessagesTest {
 
     // --- #746 rollback refusal ---
 
+    /** Each refusal the reset answers, with the copy it must show. */
+    private val resettable = listOf(
+        VaultBrowseError.RollbackDetected to ResetPrompt.OlderVault,
+        VaultBrowseError.SyncStateUnusable to ResetPrompt.DamagedRecord,
+    )
+
     @Test
-    fun aRollbackRefusedPasswordOpenOffersTheResetAndNoToast() {
-        val rollback = rollbackRefusal(VaultBrowseError.RollbackDetected, UnlockCredential.Password(byteArrayOf(1)))
-        assertEquals(RollbackRefusal.OfferReset, rollback)
-        assertNull(failedOpenToast(rollback, "fallback"), "the dialog answers it, not a toast")
+    fun aRefusedPasswordOpenOffersTheResetAndNoToast() {
+        for ((error, prompt) in resettable) {
+            val rollback = rollbackRefusal(error, UnlockCredential.Password(byteArrayOf(1)))
+            assertEquals(RollbackRefusal.OfferReset(prompt), rollback)
+            assertNull(failedOpenToast(rollback, "fallback"), "the dialog answers it, not a toast")
+        }
     }
 
     @Test
-    fun aRollbackRefusedBiometricOrRecoveryOpenAsksForThePasswordAndNeverOffersTheReset() {
-        for (credential in listOf(
-            UnlockCredential.DeviceSecret(ByteArray(16), ByteArray(32)),
-            UnlockCredential.Recovery(byteArrayOf(1)),
-        )) {
-            val rollback = rollbackRefusal(VaultBrowseError.RollbackDetected, credential)
-            assertEquals(RollbackRefusal.UnlockWithPassword, rollback)
-            assertEquals(
-                "This vault looks older than this device expected. Unlock with your master password to continue.",
-                failedOpenToast(rollback, "fallback"),
-            )
+    fun aRefusedBiometricOrRecoveryOpenAsksForThePasswordAndNeverOffersTheReset() {
+        for ((error, prompt) in resettable) {
+            for (credential in listOf(
+                UnlockCredential.DeviceSecret(ByteArray(16), ByteArray(32)),
+                UnlockCredential.Recovery(byteArrayOf(1)),
+            )) {
+                val rollback = rollbackRefusal(error, credential)
+                assertEquals(RollbackRefusal.UnlockWithPassword(prompt), rollback)
+                assertEquals(prompt.usePasswordMessage, failedOpenToast(rollback, "fallback"))
+            }
         }
     }
 
@@ -122,10 +129,10 @@ class UnlockMessagesTest {
     @Test
     fun aResetCredentialIsIssuedOnlyWhileTheResetIsOffered() {
         // #937: the Android twin of iOS's `state == .rollbackResetPrompt` guard.
-        val issued = rollbackResetCredential(RollbackRefusal.OfferReset, byteArrayOf(5, 6))
+        val issued = rollbackResetCredential(RollbackRefusal.OfferReset(ResetPrompt.OlderVault), byteArrayOf(5, 6))
         assertArrayEquals(byteArrayOf(5, 6), issued?.secret)
 
-        for (state in listOf(null, RollbackRefusal.UnlockWithPassword)) {
+        for (state in listOf(null, RollbackRefusal.UnlockWithPassword(ResetPrompt.OlderVault))) {
             val password = byteArrayOf(7, 8)
             assertNull(rollbackResetCredential(state, password), "no reset without a refused password open")
             assertArrayEquals(byteArrayOf(0, 0), password, "a refused confirm zeroizes the password")
@@ -133,23 +140,34 @@ class UnlockMessagesTest {
     }
 
     @Test
-    fun rollbackDetectedHasItsOwnUnlockFailureMessage() {
+    fun eachSyncRecordRefusalHasItsOwnUnlockFailureMessage() {
         assertEquals(
             "This vault looks older than this device expected. Unlock with your master password to continue.",
             unlockFailureMessage(VaultBrowseError.RollbackDetected),
         )
+        assertEquals(
+            "The sync record on this device is damaged. Unlock with your master password to reset it.",
+            unlockFailureMessage(VaultBrowseError.SyncStateUnusable),
+        )
     }
 
     @Test
-    fun theRollbackDialogCopyMatchesDesktopAndIos() {
-        assertEquals("This vault looks older than expected", ROLLBACK_DIALOG_TITLE)
+    fun theResetDialogCopyMatchesDesktopAndIos() {
+        assertEquals("This vault looks older than expected", ResetPrompt.OlderVault.title)
         assertEquals(
             "This device last saw a newer version of this vault. That can happen after restoring a backup, but " +
                 "it can also mean your storage provider is serving an old copy. Only continue if you restored " +
                 "this vault from a backup or are sure this copy is current.",
-            ROLLBACK_DIALOG_BODY,
+            ResetPrompt.OlderVault.body,
         )
-        assertEquals("Reset and open", ROLLBACK_DIALOG_CONFIRM)
-        assertEquals("Cancel", ROLLBACK_DIALOG_CANCEL)
+        assertEquals("The sync record on this device is damaged", ResetPrompt.DamagedRecord.title)
+        assertEquals(
+            "This device keeps a record of the newest version of this vault it has seen. That record cannot be " +
+                "used, so the app cannot tell whether your storage provider is serving an old copy. Only " +
+                "continue if you are sure this copy is current.",
+            ResetPrompt.DamagedRecord.body,
+        )
+        assertEquals("Reset and open", RESET_DIALOG_CONFIRM)
+        assertEquals("Cancel", RESET_DIALOG_CANCEL)
     }
 }

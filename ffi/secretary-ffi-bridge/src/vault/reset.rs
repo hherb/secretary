@@ -1,5 +1,7 @@
 //! "Reset sync state for this vault" (#746): the user-confirmed recovery from
-//! [`FfiVaultError::RollbackDetected`].
+//! [`FfiVaultError::RollbackDetected`], and from an open refused because the
+//! saved state itself cannot be used ([`FfiVaultError::SyncStateCorrupt`] /
+//! [`FfiVaultError::SyncStateVaultMismatch`], #753).
 //!
 //! A device whose saved §10 baseline dominates the disk cannot open the vault
 //! (the open check refuses) and cannot sync (the pass returns
@@ -19,7 +21,7 @@
 //!
 //! It accepts whatever signed manifest is on disk, including a replayed older
 //! one: that is what the user is confirming, and why it is a separate call
-//! the apps reach only from the rollback error, never automatically. The
+//! the apps reach only from those refusals, never automatically. The
 //! master password is the re-authentication. A device-secret variant is
 //! deliberately absent, so a biometric prompt alone cannot drop rollback
 //! protection.
@@ -133,6 +135,30 @@ mod tests {
         );
         // The next ordinary open's rollback check now passes.
         assert!(enforce_rollback_resistance_in(state.path(), &reopened).is_ok());
+    }
+
+    /// #753: the same reset is the way out of an open refused because the
+    /// state file itself is unusable. It replaces the file without reading it.
+    #[test]
+    fn reset_replaces_an_undecodable_baseline_and_rearms_the_check() {
+        let state = tempfile::tempdir().unwrap();
+        let (vault, uuid) = poisoned(state.path());
+        std::fs::write(state_file_path(state.path(), uuid), b"not cbor").unwrap();
+        let pw = SecretBytes::new(password());
+        let open = open_vault(vault.path(), Unlocker::Password(&pw), None).unwrap();
+        assert!(matches!(
+            enforce_rollback_resistance_in(state.path(), &open),
+            Err(FfiVaultError::SyncStateCorrupt { .. })
+        ));
+
+        reset_sync_state_and_open_with_password_in(state.path(), vault.path(), &password())
+            .expect("reset opens");
+
+        assert_eq!(
+            load(state.path(), uuid).unwrap().highest_vector_clock_seen,
+            open.manifest.vector_clock
+        );
+        assert!(enforce_rollback_resistance_in(state.path(), &open).is_ok());
     }
 
     #[test]

@@ -236,6 +236,9 @@ pub fn add_device_slot(
 /// - [`FfiVaultError::RollbackDetected`] — this device's §10 baseline
 ///   dominates the disk (#746). There is no device-secret reset; the apps
 ///   send the user to the password unlock.
+/// - [`FfiVaultError::SyncStateCorrupt`] /
+///   [`FfiVaultError::SyncStateVaultMismatch`] — that baseline cannot be used
+///   (#753); same answer.
 pub fn open_with_device_secret(
     folder: &Path,
     device_uuid: &[u8; 16],

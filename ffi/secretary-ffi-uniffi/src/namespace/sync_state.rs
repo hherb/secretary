@@ -25,7 +25,9 @@ pub fn set_platform_state_dir(state_dir: String) -> Result<(), VaultError> {
 
 /// Open with the master password, then replace this vault's sync baseline in
 /// `state_dir` with the clock just verified, so the on-disk manifest is
-/// accepted. The apps offer it only from `VaultError::RollbackDetected`, after
+/// accepted. The apps offer it only when an open was refused with
+/// `VaultError::RollbackDetected`, or with `SyncStateCorrupt` /
+/// `SyncStateVaultMismatch` (the baseline cannot be used, #753), and only after
 /// the user confirms. uniffi-projected (#746).
 ///
 /// `password` is a zero-copy borrow of the foreign buffer (`[ByRef] bytes`,

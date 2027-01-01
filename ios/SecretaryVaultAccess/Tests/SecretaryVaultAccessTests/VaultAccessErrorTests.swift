@@ -31,7 +31,8 @@ final class VaultAccessErrorTests: XCTestCase {
         .wrongPasswordOrCorrupt, .wrongMnemonicOrCorrupt, .invalidMnemonic("bad words"),
         .wrongDeviceSecretOrCorrupt, .vaultMismatch, .corruptVault("blk"),
         .blockNotFound("blk"), .recordNotFound("rec"), .invalidArgument("arg"),
-        .folderInvalid("/path"), .vaultChangedOnDisk, .rollbackDetected, .syncInProgress,
+        .folderInvalid("/path"), .vaultChangedOnDisk, .rollbackDetected, .syncStateUnusable,
+        .syncInProgress,
         .syncFailed("state write"), .reauthFailed("cancelled"), .other("boom"),
     ]
 
@@ -94,8 +95,10 @@ final class VaultAccessErrorTests: XCTestCase {
     // The rollback copy points at the only remedy, the master-password unlock
     // that offers the confirmed reset (#746); a biometric unlock never offers it.
     func testRollbackDetectedCopyNamesTheMasterPassword() {
-        let desc = VaultAccessError.rollbackDetected.errorDescription ?? ""
-        XCTAssertTrue(desc.contains("master password"), desc)
+        for e in [VaultAccessError.rollbackDetected, .syncStateUnusable] {
+            let desc = e.errorDescription ?? ""
+            XCTAssertTrue(desc.contains("master password"), desc)
+        }
     }
 
     // #755: a "Reset and open" refused because a sync holds this vault's lock, or
