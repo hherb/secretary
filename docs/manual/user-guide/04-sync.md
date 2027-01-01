@@ -64,7 +64,9 @@ choose:
 - **Accept delete** — let the deletion stand.
 
 A record that was changed on some device *after* another device deleted it
-stays, with all its fields, and the app does not ask.
+stays, with all its fields, and the app does not ask. One rare exception: if a
+third device changed the same record *before* the deletion and had not synced
+yet, that older change is dropped without a message.
 
 Then **Apply** (desktop: **Apply & finish sync**). **Cancel** closes the
 dialog without applying your choices.
