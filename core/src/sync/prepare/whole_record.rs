@@ -22,6 +22,10 @@ use crate::vault::record::Record;
 /// the deletion gives nothing back. Two such copies are merged field by field
 /// as if the record had never been deleted.
 ///
+/// Accepted limit (#1030): a field only a copy older than the deletion holds is
+/// lost with no message when a third copy's edit wins. Giving it back could
+/// undo a removal made after a restore, which the merge cannot tell apart.
+///
 /// A field comes back clocked one past the death clock, keeping its author.
 /// That is the lowest clock the filter keeps, so every edit of the field made
 /// after the deletion still wins over it, and it depends on the copies alone,

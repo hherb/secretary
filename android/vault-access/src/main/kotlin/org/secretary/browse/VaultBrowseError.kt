@@ -85,12 +85,14 @@ sealed class VaultBrowseError(message: String? = null) : Exception(message), Sec
      *   no block NAME reaches them.
      * - [ReauthFailed]: built Android-side at the biometric gate from fixed
      *   labels.
+     * - [SyncStateUnusable]: the bridge's `SyncStateCorrupt` detail, gated in Rust
+     *   like `CorruptVault`'s (sync-state metadata only), or a fixed literal.
      * - [SyncFailed]: gated at construction — its one producer
      *   (`BrowseMapping.kt`) passes `diagnosticDetail` output, never the raw
      *   Rust `detail`.
      * - [Failed]: gated at construction — every producer passes `diagnosticDetail`
      *   output, a fixed Kotlin string literal, or both (never raw Rust/JDK content).
-     *   Ten producers: four gated (`BrowseMapping.kt:54, RecordEditModel.kt:117,162,
+     *   Ten producers: four gated (`BrowseMapping.kt:58, RecordEditModel.kt:117,162,
      *   VaultBrowseModel.kt:113`); five literals (`UniffiVaultOpenPort.kt:111,298,309,437,
      *   UniffiVaultDeviceSlotPort.kt:34`); one hybrid, fixed prefix plus `diagnosticDetail`
      *   (`UniffiVaultOpenPort.kt:313`). Scoped to `VaultBrowseError.Failed` ONLY.
@@ -145,6 +147,14 @@ sealed class VaultBrowseError(message: String? = null) : Exception(message), Sec
      * confirms; never automatically. Fieldless, so it carries no payload to redact.
      */
     data object RollbackDetected : VaultBrowseError()
+
+    /**
+     * The open was refused because this device's saved sync baseline cannot be used (damaged,
+     * unreadable, or for another vault), so the rollback check could not run (#753). Same recovery as
+     * [RollbackDetected]. [detail] is the reason, for the log only: the reset replaces the file, the
+     * only other evidence.
+     */
+    data class SyncStateUnusable(val detail: String) : VaultBrowseError(detail)
 
     /** Another sync of this vault holds its per-vault lock on this device, so the operation
      *  (typically the rollback reset, #755) was refused. Retry once it has finished. Fieldless. */

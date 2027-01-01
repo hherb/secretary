@@ -137,7 +137,8 @@ extension VaultAccessError: SecretFreeError {
     /// filesystem paths, which the threat model already treats as disclosed;
     /// `.other` / `.reauthFailed` / `.syncFailed` are built either from fixed
     /// labels or from `diagnosticDetail` itself, so they are already gated at
-    /// construction.
+    /// construction. `.syncStateUnusable` carries the bridge's gated `detail`
+    /// (sync-state metadata only) or a fixed label.
     public var diagnosticDescription: String {
         switch self {
         case .invalidArgument:

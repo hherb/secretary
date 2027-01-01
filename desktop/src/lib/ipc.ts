@@ -287,7 +287,8 @@ export async function unlockWithPassword(
 }
 
 /**
- * The user-confirmed recovery from `rollback_detected` (#746): a full password
+ * The user-confirmed recovery from `rollback_detected` (#746),
+ * `sync_state_corrupt` or `sync_state_vault_mismatch` (#753): a full password
  * open, then this device's sync baseline for the vault is replaced with the
  * verified clock, so the on-disk manifest is accepted. Same shape as
  * `unlockWithPassword`. Call it only from the explicit "Reset and open"

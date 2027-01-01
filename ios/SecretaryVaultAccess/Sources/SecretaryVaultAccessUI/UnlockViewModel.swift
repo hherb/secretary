@@ -33,11 +33,13 @@ public final class UnlockViewModel: ObservableObject {
             case .recovery: session = try await port.openWithRecovery(vaultPath: vaultPath, phrase: secret)
             }
             state = .unlocked(session)
-        } catch VaultAccessError.rollbackDetected where mode == .password {
-            // Only the password path can offer the reset: it needs the master password.
-            state = .rollbackResetPrompt
         } catch let e as VaultAccessError {
-            state = .failed(e)
+            // Only the password path can offer the reset: it needs the master password.
+            if mode == .password, let copy = RollbackResetCopy.offered(for: e) {
+                state = .rollbackResetPrompt(copy)
+            } else {
+                state = .failed(e)
+            }
         } catch {
             state = .failed(.other(foldDiagnostic(error)))
         }
@@ -66,10 +68,32 @@ public final class UnlockViewModel: ObservableObject {
     }
 }
 
-/// Copy for the rollback-reset prompt, shared verbatim with desktop and Android (#746).
-public enum RollbackResetCopy {
-    public static let title = "This vault looks older than expected"
-    public static let body = "This device last saw a newer version of this vault. That can happen after restoring a backup, but it can also mean your storage provider is serving an old copy. Only continue if you restored this vault from a backup or are sure this copy is current."
+/// Copy for the reset prompt, shared verbatim with desktop and Android: one text
+/// per reason an open is refused over this device's sync record.
+public struct RollbackResetCopy: Equatable, Sendable {
+    public let title: String
+    public let body: String
+
+    /// The record is newer than the vault on disk (#746).
+    public static let olderVault = RollbackResetCopy(
+        title: "This vault looks older than expected",
+        body: "This device last saw a newer version of this vault. That can happen after restoring a backup, but it can also mean your storage provider is serving an old copy. Only continue if you restored this vault from a backup or are sure this copy is current.")
+
+    /// The record itself cannot be used (#753).
+    public static let damagedRecord = RollbackResetCopy(
+        title: "The sync record on this device is damaged",
+        body: "This device keeps a record of the newest version of this vault it has seen. That record cannot be used, so the app cannot tell whether your storage provider is serving an old copy. Only continue if you are sure this copy is current.")
+
     public static let confirm = "Reset and open"
     public static let cancel = "Cancel"
+
+    /// The copy to offer the reset with after a password open failed with
+    /// `error`, or nil when the reset would not help.
+    static func offered(for error: VaultAccessError) -> RollbackResetCopy? {
+        switch error {
+        case .rollbackDetected:  return .olderVault
+        case .syncStateUnusable: return .damagedRecord
+        default:                 return nil
+        }
+    }
 }

@@ -240,6 +240,10 @@ pub(crate) fn add_device_slot(
 /// - `VaultDeviceUuidMismatch` — vault-format §3a relabel integrity check
 ///   failure.
 /// - `VaultFolderInvalid` — folder doesn't exist or is missing required files.
+/// - `VaultRollbackDetected` — this device last saw a newer version of the
+///   vault.
+/// - `VaultSyncStateCorrupt` / `VaultSyncStateVaultMismatch` — this device's
+///   record of that version cannot be used, so a rollback cannot be ruled out.
 /// - `ValueError` — `folder_path` not valid UTF-8, or UUID / secret wrong length.
 #[pyfunction]
 #[allow(clippy::needless_pass_by_value)] // owned Vec<u8> required to move into SecretBytes

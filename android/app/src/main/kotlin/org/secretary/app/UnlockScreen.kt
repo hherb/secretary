@@ -59,8 +59,8 @@ private enum class UnlockMode { Password, Recovery }
  *   [CircularProgressIndicator] during the multi-second vault open.
  * @param unsyncedCreateWarning When true, shows a persistent "created but not yet synced" banner
  *   above the title (#329).
- * @param showRollbackReset When true (and no open is in flight), shows the rollback reset dialog
- *   (#746). Confirm hands the UTF-8 bytes of the password still in the field to
+ * @param resetPrompt When non-null (and no open is in flight), shows the reset dialog with this copy
+ *   (#746, #753). Confirm hands the UTF-8 bytes of the password still in the field to
  *   [onRollbackConfirm], which returns the reset credential only while the caller's state still
  *   offers the reset (#937, via [rollbackResetCredential]); a non-null credential goes to
  *   [onUnlock]. The default refuses. Cancel calls [onRollbackCancel] and resets nothing.
@@ -75,7 +75,7 @@ fun UnlockScreen(
     onEnrollChoice: (Boolean) -> Unit,
     onBiometricUnlock: () -> Unit,
     unsyncedCreateWarning: Boolean = false,
-    showRollbackReset: Boolean = false,
+    resetPrompt: ResetPrompt? = null,
     onRollbackCancel: () -> Unit = {},
     onRollbackConfirm: (ByteArray) -> UnlockCredential.RollbackReset? = { rollbackResetCredential(null, it) },
 ) {
@@ -189,22 +189,22 @@ fun UnlockScreen(
             }
         }
     }
-    if (showRollbackReset && !isUnlocking) {
+    if (resetPrompt != null && !isUnlocking) {
         AlertDialog(
             onDismissRequest = onRollbackCancel,
-            title = { Text(ROLLBACK_DIALOG_TITLE) },
-            text = { Text(ROLLBACK_DIALOG_BODY) },
+            title = { Text(resetPrompt.title) },
+            text = { Text(resetPrompt.body) },
             confirmButton = {
                 TextButton(
                     onClick = { onRollbackConfirm(password.toByteArray(Charsets.UTF_8))?.let(onUnlock) },
                     modifier = Modifier.testTag("rollback-reset-confirm"),
-                ) { Text(ROLLBACK_DIALOG_CONFIRM) }
+                ) { Text(RESET_DIALOG_CONFIRM) }
             },
             dismissButton = {
                 TextButton(
                     onClick = onRollbackCancel,
                     modifier = Modifier.testTag("rollback-reset-cancel"),
-                ) { Text(ROLLBACK_DIALOG_CANCEL) }
+                ) { Text(RESET_DIALOG_CANCEL) }
             },
             modifier = Modifier.testTag("rollback-reset-dialog"),
         )

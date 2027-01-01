@@ -75,7 +75,8 @@ pub fn unlock_with_password_impl(
 }
 
 /// Tauri-side entry point for the user-confirmed recovery from
-/// `rollback_detected` (#746). Same argument shape as
+/// `rollback_detected` (#746), `sync_state_corrupt` or
+/// `sync_state_vault_mismatch` (#753). Same argument shape as
 /// [`unlock_with_password`]; the frontend reaches it only from the explicit
 /// "Reset and open" confirmation, never automatically. Uses the default
 /// sync-state dir, the one `sync_now` uses.

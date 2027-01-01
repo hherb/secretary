@@ -1,1 +1,1 @@
-docs/handoffs/2027-01-01-edit-beats-deletion-keeps-whole-record-shipped.md
+docs/handoffs/2027-01-01-refuse-open-on-unusable-baseline-shipped.md

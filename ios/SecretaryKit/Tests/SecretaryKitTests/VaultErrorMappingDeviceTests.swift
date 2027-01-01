@@ -32,6 +32,13 @@ final class VaultErrorMappingDeviceTests: XCTestCase {
         XCTAssertEqual(mapVaultAccessError(.RollbackDetected), .rollbackDetected)
     }
 
+    // #753: an unusable baseline must stay typed for the same reason.
+    func testUnusableSyncStateMapsToSyncStateUnusable() {
+        XCTAssertEqual(mapVaultAccessError(.SyncStateCorrupt(detail: "x")), .syncStateUnusable("x"))
+        XCTAssertEqual(mapVaultAccessError(.SyncStateVaultMismatch),
+                       .syncStateUnusable("for another vault"))
+    }
+
     // #755: the reset can be refused by a held sync lock or a failed state
     // write. Both must stay typed rather than fold into the generic `.other`.
     func testSyncInProgressMapsToSyncInProgress() {

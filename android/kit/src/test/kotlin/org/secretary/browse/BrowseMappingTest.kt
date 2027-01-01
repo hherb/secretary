@@ -47,15 +47,16 @@ class BrowseMappingTest {
 
     @Test
     fun `#472 regression - the else-fold never launders an unmapped arm's raw content`() {
-        // SyncStateCorrupt is a real VaultException arm this mapper never names (it is
-        // sync-relevant, not open/browse-relevant) — proof the else-fold is gated for ANY unmapped
-        // arm, not just the no-payload RecipientNotPresent fixture the test above happens to use.
-        // Mutation-proved (on SyncFailed, its fixture until #755 mapped that arm): reverting
+        // CardDecodeFailure is a real VaultException arm this mapper never names (it is
+        // contact-import-relevant, not open/browse-relevant) — proof the else-fold is gated for
+        // ANY unmapped arm, not just the no-payload RecipientNotPresent fixture the test above
+        // happens to use. Mutation-proved (on SyncFailed, its fixture until #755 mapped that arm;
+        // SyncStateCorrupt took its place until #753 mapped that one too): reverting
         // BrowseMapping.kt's else-fold to `e.toString()` makes this fail because the generated
         // `toString()` embeds the raw detail via its `message` override, while
         // `diagnosticDetail` default-denies the unconformed uniffi type.
         val sentinel = "s3cr3t-sentinel-472"
-        val mapped = mapVaultBrowseError(VaultException.SyncStateCorrupt(sentinel))
+        val mapped = mapVaultBrowseError(VaultException.CardDecodeFailure(sentinel))
         assertTrue(mapped is VaultBrowseError.Failed)
         val detail = (mapped as VaultBrowseError.Failed).detail
         assertFalse(detail.contains(sentinel), detail)
@@ -114,6 +115,18 @@ class BrowseMappingTest {
         assertEquals(
             "This vault changed on another device since you opened it. Sync, then try again.",
             mapVaultBrowseError(VaultException.VaultChangedOnDisk()).message,
+        )
+    }
+
+    @Test
+    fun `maps both unusable sync-state arms to SyncStateUnusable, so the reset can be offered (#753)`() {
+        assertEquals(
+            VaultBrowseError.SyncStateUnusable("x"),
+            mapVaultBrowseError(VaultException.SyncStateCorrupt("x")),
+        )
+        assertEquals(
+            VaultBrowseError.SyncStateUnusable("for another vault"),
+            mapVaultBrowseError(VaultException.SyncStateVaultMismatch()),
         )
     }
 

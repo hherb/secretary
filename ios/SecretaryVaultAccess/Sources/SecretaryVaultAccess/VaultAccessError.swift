@@ -39,6 +39,11 @@ public enum VaultAccessError: Error, Equatable {
     /// remedy is the user-confirmed reset behind a master-password unlock
     /// (`VaultOpenPort.resetSyncStateAndOpen`, #746). No payload.
     case rollbackDetected
+    /// This device's saved sync baseline for the vault cannot be used (damaged,
+    /// unreadable, or for another vault), so the rollback check could not run and
+    /// the open was refused (#753). Same remedy as `.rollbackDetected`. Carries
+    /// the bridge's reason (gated in Rust), for the log only.
+    case syncStateUnusable(String)
     /// Another sync of this vault holds its per-vault lock on this device, so
     /// the operation (typically the rollback reset, #755) was refused. Retry
     /// once that sync has finished. No payload.
@@ -98,6 +103,8 @@ extension VaultAccessError: LocalizedError {
             return "This vault changed on another device since you opened it. Sync, then try again."
         case .rollbackDetected:
             return "This vault looks older than this device last saw. Unlock with your master password to review it."
+        case .syncStateUnusable:
+            return "The sync record on this device is damaged. Unlock with your master password to reset it."
         case .syncInProgress:
             return "This vault is busy syncing on this device. Wait for the sync to finish, then try again."
         case .syncFailed:

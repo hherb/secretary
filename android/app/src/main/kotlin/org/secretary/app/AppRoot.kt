@@ -64,9 +64,10 @@ internal sealed interface Route {
      * The unlock screen. [cloudTarget] null = the demo golden vault (the `onDemo` path, unchanged);
      * non-null = a cloud vault whose credential, once entered here, is applied to THAT vault via the
      * working-copy coordinator. Both cloud paths (open-remembered + just-created) route through here.
-     * [rollback] is set when the last open was refused as a rollback (#746); [RollbackRefusal.OfferReset]
-     * shows the reset dialog. [syncRefusal] is the copy for a cloud open refused by this device's
-     * sync state (#755), shown instead of the cloud path's generic failure toast.
+     * [rollback] is set when the last open was refused over this device's sync record (#746, #753);
+     * [RollbackRefusal.OfferReset] shows the reset dialog. [syncRefusal] is the copy for a cloud
+     * open refused by this device's sync state (#755), shown instead of the cloud path's generic
+     * failure toast.
      */
     data class Unlock(
         val cloudTarget: CloudVaultTarget? = null,
@@ -448,7 +449,7 @@ fun AppRoot() {
                 }
             },
             unsyncedCreateWarning = r.unsyncedCreateWarning,
-            showRollbackReset = r.rollback == RollbackRefusal.OfferReset,
+            resetPrompt = (r.rollback as? RollbackRefusal.OfferReset)?.prompt,
             onRollbackCancel = { route = r.copy(rollback = null) },
             onRollbackConfirm = { password -> rollbackResetCredential(r.rollback, password) },
         )

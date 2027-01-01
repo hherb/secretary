@@ -20,6 +20,13 @@ final class SyncErrorMessageTests: XCTestCase {
         }
     }
 
+    // #753: nothing rebuilds the record by itself, so the copy must name the way out.
+    func testADamagedSyncRecordNamesThePasswordUnlockThatResetsIt() {
+        for e in [VaultSyncError.stateCorrupt("x"), .stateVaultMismatch] {
+            XCTAssertTrue(syncErrorMessage(e).contains("unlock it with your master password"), "\(e)")
+        }
+    }
+
     func testFoldedCaseKeepsTheDamagePossibilityVisible() {
         XCTAssertTrue(syncErrorMessage(.wrongPasswordOrCorrupt).contains("damaged"))
     }

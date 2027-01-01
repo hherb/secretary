@@ -18,7 +18,7 @@ import org.secretary.browse.UnlockCredential
 
 /**
  * The rollback reset dialog (#746): the first password open is refused as a rollback, AppRoot sets
- * `showRollbackReset`, and the dialog must reuse the password still in the field. Drives the real
+ * `resetPrompt`, and the dialog must reuse the password still in the field. Drives the real
  * [UnlockScreen]; the open itself is AppRoot's, faked here by flipping the flag after submit.
  */
 class UnlockScreenRollbackUiTest {
@@ -31,7 +31,11 @@ class UnlockScreenRollbackUiTest {
      * Types [password], submits, then plays AppRoot's answer to a rollback refusal. The confirm is
      * gated as AppRoot gates it, on [offered] (#937).
      */
-    private fun submitAndRefuse(password: String, offered: RollbackRefusal? = RollbackRefusal.OfferReset) {
+    private fun submitAndRefuse(
+        password: String,
+        prompt: ResetPrompt = ResetPrompt.OlderVault,
+        offered: RollbackRefusal? = RollbackRefusal.OfferReset(prompt),
+    ) {
         var showReset by mutableStateOf(false)
         composeRule.setContent {
             UnlockScreen(
@@ -42,7 +46,7 @@ class UnlockScreenRollbackUiTest {
                 onUnlock = { submitted += it; showReset = true },
                 onEnrollChoice = {},
                 onBiometricUnlock = {},
-                showRollbackReset = showReset,
+                resetPrompt = prompt.takeIf { showReset },
                 onRollbackCancel = { cancels++; showReset = false },
                 onRollbackConfirm = { rollbackResetCredential(offered, it) },
             )
@@ -55,10 +59,17 @@ class UnlockScreenRollbackUiTest {
     @Test
     fun theDialogShowsTheSharedCopy() {
         submitAndRefuse("hunter2")
-        composeRule.onNodeWithText(ROLLBACK_DIALOG_TITLE).assertIsDisplayed()
-        composeRule.onNodeWithText(ROLLBACK_DIALOG_BODY).assertIsDisplayed()
-        composeRule.onNodeWithText(ROLLBACK_DIALOG_CONFIRM).assertIsDisplayed()
-        composeRule.onNodeWithText(ROLLBACK_DIALOG_CANCEL).assertIsDisplayed()
+        composeRule.onNodeWithText(ResetPrompt.OlderVault.title).assertIsDisplayed()
+        composeRule.onNodeWithText(ResetPrompt.OlderVault.body).assertIsDisplayed()
+        composeRule.onNodeWithText(RESET_DIALOG_CONFIRM).assertIsDisplayed()
+        composeRule.onNodeWithText(RESET_DIALOG_CANCEL).assertIsDisplayed()
+    }
+
+    @Test
+    fun aDamagedRecordShowsItsOwnCopy() {
+        submitAndRefuse("hunter2", ResetPrompt.DamagedRecord)
+        composeRule.onNodeWithText(ResetPrompt.DamagedRecord.title).assertIsDisplayed()
+        composeRule.onNodeWithText(ResetPrompt.DamagedRecord.body).assertIsDisplayed()
     }
 
     @Test

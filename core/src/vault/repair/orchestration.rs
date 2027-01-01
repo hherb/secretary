@@ -127,8 +127,9 @@ struct RawWidening {
 /// speculatively *given a usable §10 baseline store*: the pre-write §10
 /// gate below runs unconditionally (before mismatch classification), so
 /// a `load_baseline` error or a rollback-flagged committed clock refuses
-/// even a would-be no-op repair where `open_vault` (read-only skip
-/// posture) still succeeds.
+/// even a would-be no-op repair where `open_vault`, called without a local
+/// clock, still succeeds. (The FFI bridge's opens refuse both cases
+/// themselves since #753.)
 ///
 /// Goes through the same `unlock_vault_identity` +
 /// `read_and_verify_manifest` §1 verify-before-decrypt sequence as

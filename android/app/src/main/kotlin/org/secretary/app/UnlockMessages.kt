@@ -17,17 +17,43 @@ private const val MSG_WRONG_PASSWORD = "Wrong password, or the vault is damaged.
 private const val MSG_WRONG_RECOVERY = "Wrong recovery phrase, or the vault is damaged."
 private const val MSG_INVALID_PHRASE_PREFIX = "Invalid recovery phrase: "
 private const val MSG_GENERIC = "Couldn't open the vault. Please try again."
-private const val MSG_ROLLBACK_USE_PASSWORD =
-    "This vault looks older than this device expected. Unlock with your master password to continue."
 
-// Rollback reset dialog copy (#746), shared verbatim with desktop and iOS.
-const val ROLLBACK_DIALOG_TITLE = "This vault looks older than expected"
-const val ROLLBACK_DIALOG_BODY =
-    "This device last saw a newer version of this vault. That can happen after restoring a backup, " +
-        "but it can also mean your storage provider is serving an old copy. Only continue if you " +
-        "restored this vault from a backup or are sure this copy is current."
-const val ROLLBACK_DIALOG_CONFIRM = "Reset and open"
-const val ROLLBACK_DIALOG_CANCEL = "Cancel"
+/**
+ * Why an open was refused over this device's sync record, with the reset dialog's copy and the
+ * message for an open that cannot offer the reset. [title] and [body] are shared verbatim with
+ * desktop and iOS.
+ */
+enum class ResetPrompt(val title: String, val body: String, val usePasswordMessage: String) {
+    /** The record is newer than the vault on disk (#746). */
+    OlderVault(
+        title = "This vault looks older than expected",
+        body = "This device last saw a newer version of this vault. That can happen after restoring a backup, " +
+            "but it can also mean your storage provider is serving an old copy. Only continue if you " +
+            "restored this vault from a backup or are sure this copy is current.",
+        usePasswordMessage =
+            "This vault looks older than this device expected. Unlock with your master password to continue.",
+    ),
+
+    /** The record itself cannot be used (#753). */
+    DamagedRecord(
+        title = "The sync record on this device is damaged",
+        body = "This device keeps a record of the newest version of this vault it has seen. That record " +
+            "cannot be used, so the app cannot tell whether your storage provider is serving an old copy. " +
+            "Only continue if you are sure this copy is current.",
+        usePasswordMessage =
+            "The sync record on this device is damaged. Unlock with your master password to reset it.",
+    ),
+}
+
+const val RESET_DIALOG_CONFIRM = "Reset and open"
+const val RESET_DIALOG_CANCEL = "Cancel"
+
+/** The [ResetPrompt] for an open refused with [error], or null when the reset would not help. */
+private fun resetPromptFor(error: Throwable): ResetPrompt? = when (error) {
+    is VaultBrowseError.RollbackDetected -> ResetPrompt.OlderVault
+    is VaultBrowseError.SyncStateUnusable -> ResetPrompt.DamagedRecord
+    else -> null
+}
 
 /**
  * The Unlock screen title for [cloudTarget]: the demo-vault title when null (the golden-vault path),
@@ -46,8 +72,7 @@ fun unlockFailureMessage(error: Throwable): String = when (error) {
     is VaultBrowseError.WrongPasswordOrCorrupt -> MSG_WRONG_PASSWORD
     is VaultBrowseError.WrongRecoveryOrCorrupt -> MSG_WRONG_RECOVERY
     is VaultBrowseError.InvalidRecoveryPhrase -> MSG_INVALID_PHRASE_PREFIX + error.detail
-    is VaultBrowseError.RollbackDetected -> MSG_ROLLBACK_USE_PASSWORD
-    else -> syncRefusalMessage(error) ?: MSG_GENERIC
+    else -> resetPromptFor(error)?.usePasswordMessage ?: syncRefusalMessage(error) ?: MSG_GENERIC
 }
 
 // Shared verbatim with iOS (#755).
@@ -68,23 +93,28 @@ internal fun syncRefusalMessage(error: Throwable): String? = when (error) {
     else -> null
 }
 
-/** How the Unlock screen answers an open refused as a rollback (#746). */
-internal enum class RollbackRefusal {
+/** How the Unlock screen answers an open refused over this device's sync record (#746, #753). */
+internal sealed interface RollbackRefusal {
+    val prompt: ResetPrompt
+
     /** A master-password open: show the reset dialog, which reuses the entered password. The only
      *  state [rollbackResetCredential] issues a reset from. */
-    OfferReset,
+    data class OfferReset(override val prompt: ResetPrompt) : RollbackRefusal
 
     /** A recovery or biometric open: the reset takes the master password, so ask for it. Never
      *  offer the reset from a biometric unlock. */
-    UnlockWithPassword,
+    data class UnlockWithPassword(override val prompt: ResetPrompt) : RollbackRefusal
 }
 
-/** The [RollbackRefusal] for a failed open of [credential], or null when [error] is not a rollback. */
-internal fun rollbackRefusal(error: Throwable, credential: UnlockCredential): RollbackRefusal? = when {
-    error !is VaultBrowseError.RollbackDetected -> null
-    credential is UnlockCredential.Password -> RollbackRefusal.OfferReset
-    else -> RollbackRefusal.UnlockWithPassword
-}
+/** The [RollbackRefusal] for a failed open of [credential], or null when the reset would not help. */
+internal fun rollbackRefusal(error: Throwable, credential: UnlockCredential): RollbackRefusal? =
+    resetPromptFor(error)?.let {
+        if (credential is UnlockCredential.Password) {
+            RollbackRefusal.OfferReset(it)
+        } else {
+            RollbackRefusal.UnlockWithPassword(it)
+        }
+    }
 
 /**
  * The reset credential for the dialog's confirm, or null when the current route state [rollback] is
@@ -92,7 +122,7 @@ internal fun rollbackRefusal(error: Throwable, credential: UnlockCredential): Ro
  * null, [password] is zeroized here, since no open will take ownership of it.
  */
 internal fun rollbackResetCredential(rollback: RollbackRefusal?, password: ByteArray): UnlockCredential.RollbackReset? =
-    if (rollback == RollbackRefusal.OfferReset) {
+    if (rollback is RollbackRefusal.OfferReset) {
         UnlockCredential.RollbackReset(password)
     } else {
         password.fill(0)
@@ -101,10 +131,10 @@ internal fun rollbackResetCredential(rollback: RollbackRefusal?, password: ByteA
 
 /**
  * The toast for a failed open, or null when the reset dialog answers it instead. [fallback] is the
- * path's usual failure text, used when the open was not refused as a rollback.
+ * path's usual failure text, used when the open was not refused over the sync record.
  */
 internal fun failedOpenToast(rollback: RollbackRefusal?, fallback: String): String? = when (rollback) {
-    RollbackRefusal.OfferReset -> null
-    RollbackRefusal.UnlockWithPassword -> MSG_ROLLBACK_USE_PASSWORD
+    is RollbackRefusal.OfferReset -> null
+    is RollbackRefusal.UnlockWithPassword -> rollback.prompt.usePasswordMessage
     null -> fallback
 }

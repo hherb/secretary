@@ -28,6 +28,11 @@ internal func mapVaultAccessError(_ e: VaultError) -> VaultAccessError {
     case .FolderInvalid(let detail):        return .folderInvalid(detail)
     case .VaultChangedOnDisk:               return .vaultChangedOnDisk
     case .RollbackDetected:                 return .rollbackDetected
+    // #753: the open refuses when this device's sync baseline cannot be used.
+    // One case for both: the remedy and the copy are the same. Logged because
+    // the reset the user is offered next replaces the file, the only evidence.
+    case .SyncStateCorrupt(let detail):     return loggedSyncStateUnusable(detail)
+    case .SyncStateVaultMismatch:           return loggedSyncStateUnusable("for another vault")
     // Device-secret open failures. `WrongDeviceSecretOrCorrupt` and
     // `DeviceSlotNotFound` both fold into the SAME anti-oracle case: on this
     // path the user-facing action is identical ("the device key couldn't
@@ -66,4 +71,10 @@ internal func mapVaultAccessError(_ e: VaultError) -> VaultAccessError {
         vaultErrorMappingLog.error("Unmapped VaultError folded to .other: \(diagnosticDetail(e), privacy: .public)")
         return .other(diagnosticDetail(e))
     }
+}
+
+private func loggedSyncStateUnusable(_ reason: String) -> VaultAccessError {
+    let mapped = VaultAccessError.syncStateUnusable(reason)
+    vaultErrorMappingLog.error("Open refused: \(diagnosticDetail(mapped), privacy: .public)")
+    return mapped
 }

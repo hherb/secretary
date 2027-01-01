@@ -64,8 +64,9 @@ struct MacUnlockView: View {
                 Button("Unlock") { passwordUnlock() }
                     .disabled(isBusy || isOpening || password.isEmpty)
             }
-            if case .rollbackResetPrompt = viewModel.state {
+            if case .rollbackResetPrompt(let copy) = viewModel.state {
                 MacRollbackResetSection(
+                    copy: copy,
                     onConfirm: { runPasswordOpen { await viewModel.confirmRollbackReset(secret: $0) } },
                     onCancel: { viewModel.cancelRollbackReset() })
             }
@@ -190,12 +191,13 @@ struct MacUnlockView: View {
 /// The rollback-reset prompt (#746): the explanation plus explicit confirm and
 /// cancel, as its own view to keep `MacUnlockView.body` cheap to type-check.
 private struct MacRollbackResetSection: View {
+    let copy: RollbackResetCopy
     let onConfirm: () -> Void
     let onCancel: () -> Void
 
     var body: some View {
-        Section(RollbackResetCopy.title) {
-            Text(RollbackResetCopy.body)
+        Section(copy.title) {
+            Text(copy.body)
             HStack {
                 Button(RollbackResetCopy.cancel, role: .cancel, action: onCancel)
                 Button(RollbackResetCopy.confirm, role: .destructive, action: onConfirm)

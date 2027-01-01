@@ -68,8 +68,10 @@ class SyncRenderHelpersTest {
                 "Some vault files are still syncing. Try again once they have arrived.",
             VaultSyncError.DecisionsIncomplete to "Choose an option for every record.",
             VaultSyncError.InProgress to "A sync is already running.",
-            VaultSyncError.StateVaultMismatch to "Sync state belongs to a different vault.",
-            VaultSyncError.StateCorrupt("x") to "Sync state is corrupt.",
+            VaultSyncError.StateVaultMismatch to "This device's sync record belongs to a different vault. " +
+                "To reset it, lock the vault, then unlock it with your master password.",
+            VaultSyncError.StateCorrupt("x") to "This device's sync record couldn't be read. " +
+                "To reset it, lock the vault, then unlock it with your master password.",
             VaultSyncError.NoPendingConflict to "Nothing to resolve.",
             VaultSyncError.InvalidArgument("x") to "Invalid sync request.",
             VaultSyncError.Failed("x") to "Sync failed.",

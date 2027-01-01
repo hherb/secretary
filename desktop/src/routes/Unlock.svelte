@@ -24,8 +24,8 @@
     type ManifestDto,
     type WideningReportDto
   } from '../lib/ipc';
-  import type { AppError } from '../lib/errors';
-  import { userMessageFor } from '../lib/errors';
+  import type { AppError, UserMessage } from '../lib/errors';
+  import { resetPromptFor, unlockMessageFor } from '../lib/errors';
   import { seedReauthClock } from '../lib/writeGuard';
   import { readPresencePref } from '../lib/presence';
   import { openCreateWizard, createdVaultPath } from '../lib/route';
@@ -119,11 +119,12 @@
 
   const formValid = $derived(folderPath.length > 0 && password.length > 0);
 
-  // #746: the unlock was refused with `rollback_detected` and the "This vault
-  // looks older than expected" confirmation is showing. Component-local (not
-  // derived from session state) so Cancel can dismiss it, and so it stays
-  // mounted while the reset is in flight. Never acted on without a click.
-  let rollbackPrompt = $state(false);
+  // The copy of the "Reset and open" confirmation while it is showing: the
+  // unlock was refused because this device's sync record is newer than the
+  // vault (#746) or cannot be used (#753). Component-local (not derived from
+  // session state) so Cancel can dismiss it, and so it stays mounted while the
+  // reset is in flight. Never acted on without a click.
+  let resetPrompt: UserMessage | null = $state(null);
 
   // Load the this-device Touch ID preference (#277) for the write-reauth
   // gate, failing safe: a load error disables biometric for this session
@@ -153,7 +154,7 @@
     e.preventDefault();
     if (!formValid || submitting) return;
     submitting = true;
-    rollbackPrompt = false;
+    resetPrompt = null;
     beginUnlock();
     // #374: on `vault_needs_repair`, the "Repair now?" affordance reuses this
     // same password to call repairVault — keep the binding alive for that one
@@ -167,8 +168,8 @@
       // required at the call site.
       unlockFailed(err);
       // #746: the reset confirmation reuses this password too.
-      rollbackPrompt = isAppError(err) && err.code === 'rollback_detected';
-      keepPassword = rollbackPrompt || (isAppError(err) && err.code === 'vault_needs_repair');
+      resetPrompt = isAppError(err) ? resetPromptFor(err) : null;
+      keepPassword = resetPrompt !== null || (isAppError(err) && err.code === 'vault_needs_repair');
     } finally {
       // Password lifetime ends here regardless of outcome (unless the
       // repair affordance needs it) — strip the binding immediately so a
@@ -264,14 +265,14 @@
     } finally {
       password = '';
       submitting = false;
-      rollbackPrompt = false;
+      resetPrompt = null;
     }
   }
 
-  // #746 Cancel: no command at all. Drops the reused password; the rollback
-  // explanation stays on screen without its buttons.
+  // #746 Cancel: no command at all. Drops the reused password; the refusal
+  // stays on screen as an ordinary error, without the buttons.
   function cancelReset(): void {
-    rollbackPrompt = false;
+    resetPrompt = null;
     password = '';
   }
 
@@ -304,12 +305,12 @@
     unlockFailed(priorRepairError);
   }
 
-  // Inline error: render the userMessageFor() shape of the last unlock
+  // Inline error: render the unlockMessageFor() shape of the last unlock
   // failure. `$sessionState` is the Svelte auto-subscription accessor;
   // it narrows on `.status` so reading `.lastError` is type-safe.
   let errMsg = $derived(
     $sessionState.status === 'locked' && $sessionState.lastError
-      ? userMessageFor($sessionState.lastError)
+      ? unlockMessageFor($sessionState.lastError)
       : null
   );
 </script>
@@ -331,14 +332,13 @@
         </div>
       {/if}
 
-      {#if rollbackPrompt}
-        <!-- #746: the device's sync baseline is newer than the vault on disk.
-             Copy from errors.ts (shared verbatim with iOS/Android); resetting
-             needs a click. -->
-        {@const rollback = userMessageFor({ code: 'rollback_detected' })}
+      {#if resetPrompt}
+        <!-- #746 / #753: the device's sync record is newer than the vault on
+             disk, or cannot be used. Copy from errors.ts (shared verbatim with
+             iOS/Android); resetting needs a click. -->
         <div class="unlock__error unlock__rollback" role="alert">
-          <div class="unlock__error-title">{rollback.title}</div>
-          <div class="unlock__error-detail">{rollback.actionHint}</div>
+          <div class="unlock__error-title">{resetPrompt.title}</div>
+          <div class="unlock__error-detail">{resetPrompt.actionHint}</div>
           <button
             type="button"
             class="unlock__error-action"
@@ -404,7 +404,7 @@
           onSelect={(p) => {
             folderPath = p;
             // #746: a confirmation is for the folder it was shown for.
-            rollbackPrompt = false;
+            resetPrompt = null;
           }}
           disabled={submitting}
         />
