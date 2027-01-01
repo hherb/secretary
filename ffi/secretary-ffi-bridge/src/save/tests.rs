@@ -3,7 +3,8 @@
 //! do (#766), including the tombstoned records it was not sent (#768).
 //! Constructed via `core` because the bridge input types intentionally
 //! cannot mint `unknown` keys or versions above v1. [`omission`] covers the
-//! live records it was not sent (#1012).
+//! live records it was not sent (#1012), [`settings_write`] the settings write,
+//! which carries the same state without going through `save_block`.
 
 use std::collections::BTreeMap;
 
@@ -17,6 +18,7 @@ use crate::record::orchestration::decrypt_block_plaintext;
 use crate::test_support::open_writable_golden_001;
 
 mod omission;
+mod settings_write;
 
 const ORIG_DEVICE: [u8; 16] = [0x07; 16];
 const SAVE_DEVICE: [u8; 16] = [0x09; 16];

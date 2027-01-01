@@ -52,7 +52,8 @@ fn a_login_in_the_settings_block_survives_writes_and_does_not_hide_the_settings(
 }
 
 /// A settings record another client deleted is brought back by the next write,
-/// beside a record that is not ours.
+/// beside a record that is not ours. The deleting client's clock is ahead, so
+/// the write is stamped one past the deletion, or a merge would undo it (#769).
 #[test]
 fn a_write_restores_a_deleted_settings_record_beside_a_login() {
     let (_tmp, identity, manifest) = fresh_writable_vault();
@@ -66,13 +67,21 @@ fn a_write_restores_a_deleted_settings_record_beside_a_login() {
         block,
         settings_record,
         DEVICE_UUID,
-        NOW_MS_BASE + 2,
+        NOW_MS_BASE + 10,
     )
     .expect("delete the settings record");
 
     write_timeout(&identity, &manifest, 800_000, NOW_MS_BASE + 3);
     assert_timeout_reads_back(&identity, &manifest, 800_000);
     live_record(&identity, &manifest, block, login);
+    let (_, _, created_at_ms, last_mod_ms, _) =
+        live_record(&identity, &manifest, block, settings_record);
+    assert_eq!(
+        (created_at_ms, last_mod_ms),
+        (NOW_MS_BASE, NOW_MS_BASE + 11)
+    );
+    let records = read_block(&identity, &manifest, &block, true).expect("read block");
+    assert_eq!(records.record_count(), 2, "the deleted copy is replaced");
 }
 
 /// Several records and none of them the settings record: nothing says which one
@@ -88,7 +97,13 @@ fn several_records_without_a_settings_record_fall_back_to_defaults_with_warning(
 
     let (settings, warnings) = read_settings(&identity, &manifest).expect("read");
     assert_eq!(settings, Settings::default());
-    assert!(matches!(warnings[..], [SettingsWarning::Corrupt { .. }]));
+    let [SettingsWarning::Corrupt { detail }] = &warnings[..] else {
+        panic!("expected one Corrupt warning, got {warnings:?}");
+    };
+    assert!(
+        detail.as_str().starts_with("no settings record"),
+        "{detail}"
+    );
 }
 
 fn random_uuid() -> [u8; 16] {
@@ -162,8 +177,8 @@ fn assert_timeout_reads_back(
     assert!(warnings.is_empty(), "{warnings:?}");
 }
 
-/// A write claims the settings block by its name and uuid, so one that was
-/// renamed gets its name back. Otherwise the next read would not find it.
+/// A write that finds no block with the settings name uses the one under the
+/// fixed uuid and gives it its name back, or the next read would not find it.
 #[test]
 fn a_write_gives_a_renamed_settings_block_its_name_back() {
     let (_tmp, identity, manifest) = fresh_writable_vault();

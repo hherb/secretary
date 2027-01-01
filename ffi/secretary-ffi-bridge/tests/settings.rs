@@ -149,6 +149,12 @@ fn read_unknown_version_record_falls_back_to_defaults_with_warning() {
     else {
         unreachable!("filtered to Corrupt above");
     };
+    // The block's only record is read although its uuid is not ours, so the
+    // warning is about that record and not about a missing one.
+    assert!(
+        detail.as_str().starts_with("settings record unparseable"),
+        "{detail}"
+    );
     assert!(
         !detail.as_str().contains("secretary.settings.v99"),
         "decrypted record_type leaked into warning detail: {detail}"
