@@ -1,13 +1,15 @@
 //! Integration tests for C.1.1b — the four veto-handling
 //! commit paths (`KeepLocal`, `AcceptTombstone`, `MissingVetoDecision`,
-//! `UnknownVetoDecision`). All four share the per-block-divergent
+//! `UnknownVetoDecision`). All share the per-block-divergent
 //! fixture [`sync_helpers::fresh_vault_two_concurrent_blocks`]:
 //! canonical block holds record `[0xAA; 16]` LIVE at
 //! `last_mod_ms = 100`; sibling block holds the same record TOMBSTONED
-//! at `tombstoned_at_ms = 200`. The per-record veto pass in
+//! at `last_mod_ms = 200`. The per-record veto pass in
 //! `prepare_merge::tombstone_veto_set` emits one
 //! `RecordTombstoneVeto { record_id: [0xAA; 16], … }`; downstream tests
-//! cover all four bijection / decision combinations.
+//! cover all four bijection / decision combinations, and a fifth runs
+//! `KeepLocal` against a tombstone whose `tombstoned_at_ms` disagrees
+//! with its `last_mod_ms` (#1026).
 //!
 //! This file is separate from `core/tests/sync_merge.rs` because each
 //! `tests/*.rs` is its own test binary, and `sync_merge.rs` already
@@ -18,6 +20,7 @@
 
 use secretary_core::crypto::secret::SecretString;
 use secretary_core::sync::{commit_with_decisions, VetoDecision};
+use secretary_core::vault::conflict::merge_record;
 use secretary_core::vault::RecordFieldValue;
 
 mod fixtures;
@@ -25,8 +28,9 @@ mod sync_helpers;
 mod sync_merge_vetoes_helpers;
 
 use sync_merge_vetoes_helpers::{
-    make_veto_fixture, read_canonical_block_records, CANONICAL_DEVICE_UUID, COMMIT_NOW_MS,
-    DISK_TOMBSTONE_AT_MS, LOCAL_FIELD_TEXT, SIBLING_DEVICE_UUID, VETO_RECORD_UUID,
+    make_veto_fixture, make_veto_fixture_with, read_canonical_block_records, tombstoned_record,
+    CANONICAL_DEVICE_UUID, COMMIT_NOW_MS, DISK_TOMBSTONE_AT_MS, LOCAL_FIELD_TEXT,
+    SIBLING_DEVICE_UUID, VETO_RECORD_UUID,
 };
 
 /// `KeepLocal` rejects the peer's tombstone, the live local
@@ -130,6 +134,69 @@ fn commit_with_decisions_keep_local_overrides_peer_tombstone() {
             .any(|e| e.device_uuid == SIBLING_DEVICE_UUID && e.counter == 1),
         "new SyncState must include sibling-side device entry",
     );
+}
+
+/// #1026: the veto reads the death clock the merge reads.
+///
+/// The peer's tombstone has `last_mod_ms = 200` but `tombstoned_at_ms = 50`,
+/// before the local edit at 100. crypto-design §11.5 says the two are equal;
+/// record decode does not check it, so an owner-signed record from a foreign
+/// writer can hold this. The merge reads the death clock off `last_mod_ms`
+/// and deletes the record, so the veto has to be offered, naming 200. A veto
+/// that compared `tombstoned_at_ms` raised none, and the record was deleted
+/// without asking.
+///
+/// The kept record then outlasts that tombstone in a later merge, in both
+/// orders, with its content. The commit's clock (60) is past
+/// `tombstoned_at_ms` and behind the death clock the merge reads, so a keep
+/// clocked past the raw value only would lose that merge.
+#[test]
+fn a_tombstone_with_a_trailing_tombstoned_at_is_vetoed_and_a_keep_outlasts_it() {
+    /// Before the local edit (`LOCAL_LAST_MOD_MS`, 100).
+    const TRAILING_TOMBSTONED_AT_MS: u64 = 50;
+    /// After `TRAILING_TOMBSTONED_AT_MS`, before `DISK_TOMBSTONE_AT_MS`.
+    const COMMIT_BEHIND_DEATH_CLOCK_MS: u64 = 60;
+    let mut peer_tombstone = tombstoned_record();
+    peer_tombstone.tombstoned_at_ms = TRAILING_TOMBSTONED_AT_MS;
+    let fx = make_veto_fixture_with(peer_tombstone.clone());
+    let block_uuid = sync_helpers::golden_vault_001_first_block_uuid(&fx.folder);
+
+    let draft = fx.prepare_merge();
+    assert_eq!(draft.vetoes.len(), 1, "the merge deletes the record: ask");
+    assert_eq!(draft.vetoes[0].record_id, VETO_RECORD_UUID);
+    assert_eq!(draft.vetoes[0].disk_tombstone_at_ms, DISK_TOMBSTONE_AT_MS);
+
+    commit_with_decisions(
+        &fx.folder,
+        &fx.identity,
+        draft,
+        vec![VetoDecision::KeepLocal {
+            record_id: VETO_RECORD_UUID,
+        }],
+        COMMIT_BEHIND_DEATH_CLOCK_MS,
+    )
+    .expect("commit_with_decisions");
+
+    let records = read_canonical_block_records(&fx.folder, block_uuid);
+    assert_eq!(records.len(), 1);
+    let kept = &records[0];
+    assert!(
+        !kept.tombstone,
+        "KeepLocal must leave the record LIVE on disk"
+    );
+    assert_eq!(
+        (kept.last_mod_ms, kept.tombstoned_at_ms),
+        (DISK_TOMBSTONE_AT_MS + 1, DISK_TOMBSTONE_AT_MS),
+        "written one past the death clock the merge reads, which it keeps"
+    );
+    for (l, r) in [(kept, &peer_tombstone), (&peer_tombstone, kept)] {
+        let merged = merge_record(l, r).merged;
+        assert!(!merged.tombstone, "the keep outlasts the tombstone");
+        assert_eq!(
+            merged.fields["k"].value,
+            RecordFieldValue::Text(SecretString::from(LOCAL_FIELD_TEXT)),
+        );
+    }
 }
 
 /// `AcceptTombstone` finalizes the peer's tombstone: the

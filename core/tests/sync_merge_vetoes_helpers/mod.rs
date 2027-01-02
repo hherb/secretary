@@ -14,7 +14,7 @@ use secretary_core::vault::{open_vault, Record, RecordField, RecordFieldValue, U
 use crate::fixtures::{self, extract_vault_uuid};
 use crate::sync_helpers::{self, TEST_MERGING_DEVICE};
 
-/// Record UUID shared across all four veto tests. Single byte
+/// Record UUID shared across every veto test. Single byte
 /// (`0xAA`) replicated 16× so the bytes stay readable in failing-test
 /// output.
 pub const VETO_RECORD_UUID: [u8; 16] = [0xAA; 16];
@@ -76,11 +76,11 @@ fn live_record() -> Record {
     }
 }
 
-/// Build the TOMBSTONED peer record carried by the sibling block. The
-/// `tombstoned_at_ms` is strictly greater than `LOCAL_LAST_MOD_MS` so
-/// the per-record veto pass fires (`tombstone_veto_set`'s strict-greater
-/// branch).
-fn tombstoned_record() -> Record {
+/// Build the TOMBSTONED peer record carried by the sibling block. Its
+/// `last_mod_ms`, the death clock the merge reads, is strictly greater
+/// than `LOCAL_LAST_MOD_MS` so the per-record veto pass fires
+/// (`tombstone_veto_set`'s strict-greater branch).
+pub fn tombstoned_record() -> Record {
     let mut fields = BTreeMap::new();
     fields.insert(
         "k".to_string(),
@@ -130,6 +130,12 @@ impl VetoFixture {
 /// divergence on the first block + open the identity + run `sync_once`
 /// + assert `ConcurrentDetected`.
 pub fn make_veto_fixture() -> VetoFixture {
+    make_veto_fixture_with(tombstoned_record())
+}
+
+/// [`make_veto_fixture`] with the sibling block holding `peer_record` in
+/// place of the well-formed [`tombstoned_record`].
+pub fn make_veto_fixture_with(peer_record: Record) -> VetoFixture {
     // Discover the golden vault's first block_uuid in a throwaway open.
     let (probe_folder, _probe_tmp) = sync_helpers::fresh_vault_with_clock(Vec::new());
     let block_uuid = sync_helpers::golden_vault_001_first_block_uuid(&probe_folder);
@@ -151,7 +157,7 @@ pub fn make_veto_fixture() -> VetoFixture {
             manifest_clock: canonical_block_clock,
         },
         sync_helpers::BlockCopy {
-            records: vec![tombstoned_record()],
+            records: vec![peer_record],
             block_clock: sibling_block_clock.clone(),
             manifest_clock: sibling_block_clock,
         },

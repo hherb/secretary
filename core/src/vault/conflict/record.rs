@@ -243,7 +243,10 @@ enum TombstoneOutcome {
 /// total over malformed inputs without violating well-formedness on
 /// the output. See [`merge_record`]'s "Defense against malformed
 /// inputs" section for the threat-model rationale.
-fn clamp_death_clock(record: &Record) -> u64 {
+///
+/// The sync veto calls it too, so that the two read one clock off a
+/// tombstone (#1026).
+pub(crate) fn clamp_death_clock(record: &Record) -> u64 {
     if record.tombstone {
         // §11.5: tombstone == true ⇒ tombstoned_at_ms == last_mod_ms.
         // The lattice-join semantics on the inputs reduce to picking

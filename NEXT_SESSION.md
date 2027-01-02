@@ -1,1 +1,1 @@
-docs/handoffs/2027-01-01-refuse-omitted-live-record-shipped.md
+docs/handoffs/2027-01-02-veto-reads-merge-death-clock-shipped.md
