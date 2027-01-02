@@ -6,8 +6,9 @@ use std::collections::BTreeMap;
 
 /// Construct a test [`Record`] with explicit tombstone state. All
 /// other fields take placeholder defaults — `tombstone_veto_set`
-/// only inspects `record_uuid`, `last_mod_ms`, `tombstone`,
-/// `tombstoned_at_ms`, and (via `last_modifier_device`) `fields`.
+/// only inspects `record_uuid`, `last_mod_ms`, `tombstone` and (via
+/// `last_modifier_device`) `fields`. It never reads `tombstoned_at_ms`
+/// (#1026), which is why the tests below can set it to disagree.
 fn rec(uuid: u8, last_mod_ms: u64, tombstone: bool, tombstoned_at_ms: u64) -> Record {
     Record {
         record_uuid: [uuid; 16],
@@ -76,7 +77,7 @@ fn peer_live_no_veto() {
 #[test]
 fn peer_tombstoned_before_local_edit_no_veto() {
     // local edited at t=100; peer tombstoned at t=50. Local
-    // last_mod_ms (100) > peer.tombstoned_at_ms (50). LWW already
+    // last_mod_ms (100) > the peer's death clock (50). LWW already
     // wins; no veto needed.
     let local = rec(1, 100, false, 0);
     let peer = rec(1, 50, true, 50);
@@ -133,7 +134,7 @@ fn veto_propagates_peer_field_device() {
     assert_eq!(veto.disk_tombstoner_device, [0x42; 16]);
 }
 
-/// On tied `tombstoned_at_ms` across peers, the veto carries the
+/// On tied death clocks across peers, the veto carries the
 /// lexicographically smallest `device_uuid`. The result is
 /// independent of slice iteration order — running the helper on
 /// both peer orderings yields the same veto.
@@ -192,6 +193,47 @@ fn the_veto_names_the_tombstone_the_merge_let_win() {
         assert_eq!(veto.disk_tombstone_at_ms, 120);
         assert_eq!(veto.disk_tombstoner_device, WINNER_DEVICE);
     }
+}
+
+/// #1026: among several tombstones after the local edit, "latest" is by the
+/// death clock the merge reads. The later one here claims the earlier
+/// `tombstoned_at_ms` (10 against 200).
+#[test]
+fn the_latest_tombstone_is_chosen_by_the_clock_the_merge_reads() {
+    const LATEST_DEVICE: [u8; 16] = [0x02; 16];
+    let local = rec(1, 100, false, 0);
+    let latest = peer_with_field(1, 300, 10, LATEST_DEVICE);
+    let earlier = peer_with_field(1, 200, 200, [0x01; 16]);
+    for peers in [[&latest, &earlier], [&earlier, &latest]] {
+        let veto = tombstone_veto_set(&local, TEST_BLOCK_UUID, &peers).expect("expected veto");
+        assert_eq!(veto.disk_tombstone_at_ms, 300);
+        assert_eq!(veto.disk_tombstoner_device, LATEST_DEVICE);
+    }
+}
+
+/// #1026: two tombstones tie on the death clock the merge reads (200) and
+/// disagree on `tombstoned_at_ms`. The device tie-break still decides, in
+/// either peer order.
+#[test]
+fn a_tie_is_on_the_clock_the_merge_reads() {
+    const SMALLER_DEVICE: [u8; 16] = [0x01; 16];
+    let local = rec(1, 100, false, 0);
+    let trailing = peer_with_field(1, 200, 50, SMALLER_DEVICE);
+    let well_formed = peer_with_field(1, 200, 200, [0xFF; 16]);
+    for peers in [[&trailing, &well_formed], [&well_formed, &trailing]] {
+        let veto = tombstone_veto_set(&local, TEST_BLOCK_UUID, &peers).expect("expected veto");
+        assert_eq!(veto.disk_tombstone_at_ms, 200);
+        assert_eq!(veto.disk_tombstoner_device, SMALLER_DEVICE);
+    }
+}
+
+/// A live peer that was deleted and restored carries a death clock (150)
+/// after the local edit (100). It is not a tombstone, so it raises no veto.
+#[test]
+fn a_live_peer_that_was_once_deleted_raises_no_veto() {
+    let local = rec(1, 100, false, 0);
+    let peer = rec(1, 200, false, 150);
+    assert!(tombstone_veto_set(&local, TEST_BLOCK_UUID, &[&peer]).is_none());
 }
 
 #[test]

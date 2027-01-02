@@ -1,13 +1,15 @@
 //! Integration tests for C.1.1b — the four veto-handling
 //! commit paths (`KeepLocal`, `AcceptTombstone`, `MissingVetoDecision`,
-//! `UnknownVetoDecision`). All four share the per-block-divergent
+//! `UnknownVetoDecision`). All share the per-block-divergent
 //! fixture [`sync_helpers::fresh_vault_two_concurrent_blocks`]:
 //! canonical block holds record `[0xAA; 16]` LIVE at
 //! `last_mod_ms = 100`; sibling block holds the same record TOMBSTONED
-//! at `tombstoned_at_ms = 200`. The per-record veto pass in
+//! at `last_mod_ms = 200`. The per-record veto pass in
 //! `prepare_merge::tombstone_veto_set` emits one
 //! `RecordTombstoneVeto { record_id: [0xAA; 16], … }`; downstream tests
-//! cover all four bijection / decision combinations.
+//! cover all four bijection / decision combinations, and a fifth runs
+//! `KeepLocal` against a tombstone whose `tombstoned_at_ms` disagrees
+//! with its `last_mod_ms` (#1026).
 //!
 //! This file is separate from `core/tests/sync_merge.rs` because each
 //! `tests/*.rs` is its own test binary, and `sync_merge.rs` already
@@ -145,11 +147,15 @@ fn commit_with_decisions_keep_local_overrides_peer_tombstone() {
 /// without asking.
 ///
 /// The kept record then outlasts that tombstone in a later merge, in both
-/// orders, with its content.
+/// orders, with its content. The commit's clock (60) is past
+/// `tombstoned_at_ms` and behind the death clock the merge reads, so a keep
+/// clocked past the raw value only would lose that merge.
 #[test]
 fn a_tombstone_with_a_trailing_tombstoned_at_is_vetoed_and_a_keep_outlasts_it() {
     /// Before the local edit (`LOCAL_LAST_MOD_MS`, 100).
     const TRAILING_TOMBSTONED_AT_MS: u64 = 50;
+    /// After `TRAILING_TOMBSTONED_AT_MS`, before `DISK_TOMBSTONE_AT_MS`.
+    const COMMIT_BEHIND_DEATH_CLOCK_MS: u64 = 60;
     let mut peer_tombstone = tombstoned_record();
     peer_tombstone.tombstoned_at_ms = TRAILING_TOMBSTONED_AT_MS;
     let fx = make_veto_fixture_with(peer_tombstone.clone());
@@ -167,7 +173,7 @@ fn a_tombstone_with_a_trailing_tombstoned_at_is_vetoed_and_a_keep_outlasts_it() 
         vec![VetoDecision::KeepLocal {
             record_id: VETO_RECORD_UUID,
         }],
-        COMMIT_NOW_MS,
+        COMMIT_BEHIND_DEATH_CLOCK_MS,
     )
     .expect("commit_with_decisions");
 
@@ -177,6 +183,11 @@ fn a_tombstone_with_a_trailing_tombstoned_at_is_vetoed_and_a_keep_outlasts_it() 
     assert!(
         !kept.tombstone,
         "KeepLocal must leave the record LIVE on disk"
+    );
+    assert_eq!(
+        (kept.last_mod_ms, kept.tombstoned_at_ms),
+        (DISK_TOMBSTONE_AT_MS + 1, DISK_TOMBSTONE_AT_MS),
+        "written one past the death clock the merge reads, which it keeps"
     );
     for (l, r) in [(kept, &peer_tombstone), (&peer_tombstone, kept)] {
         let merged = merge_record(l, r).merged;
