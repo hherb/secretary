@@ -2,6 +2,7 @@
 //! (moved verbatim from `prepare.rs`, #777).
 
 use crate::sync::draft::{BlockId, RecordTombstoneVeto};
+use crate::vault::conflict::clamp_death_clock;
 use crate::vault::record::Record;
 
 /// Pure-function veto check: given the local (canonical) record and
@@ -9,6 +10,14 @@ use crate::vault::record::Record;
 /// [`RecordTombstoneVeto`] iff any peer copy would tombstone the
 /// record at a timestamp strictly later than the local `last_mod_ms`,
 /// AND the local copy is still live (`!local.tombstone`).
+///
+/// **Which timestamp:** the death clock the merge reads off the tombstone
+/// (`clamp_death_clock`: its `last_mod_ms`), not its raw `tombstoned_at_ms`.
+/// A well-formed tombstone has the two equal (crypto-design §11.5), but
+/// record decode does not check that. Reading the raw value let a tombstone
+/// whose `tombstoned_at_ms` trails its `last_mod_ms` delete a record without
+/// a veto, and offered one for a tombstone the merge had decided against
+/// (#1026).
 ///
 /// **Why "strictly later":** equality is the C.1.1a §11.3
 /// staleness-filter boundary — a tombstone observed AT the same
@@ -18,8 +27,8 @@ use crate::vault::record::Record;
 /// must adjudicate.
 ///
 /// When multiple peers tombstone after the local edit, the returned
-/// veto carries the *latest* peer's `tombstoned_at_ms` and the
-/// best-effort device uuid attached to it. On tied `tombstoned_at_ms`
+/// veto carries the *latest* peer's death clock and the
+/// best-effort device uuid attached to it. On tied death clocks
 /// the lexicographically smallest `device_uuid` wins — the tie-break
 /// is intrinsic so the result is independent of the iteration order
 /// the caller passes peers in. Tests assert there's at most one
@@ -50,11 +59,12 @@ pub(crate) fn tombstone_veto_set(
     }
     let mut latest: Option<(u64, [u8; 16])> = None;
     for peer in remote_per_copy {
-        if peer.tombstone && peer.tombstoned_at_ms > local.last_mod_ms {
-            let cand = (
-                peer.tombstoned_at_ms,
-                last_modifier_device(peer).unwrap_or([0u8; 16]),
-            );
+        if !peer.tombstone {
+            continue;
+        }
+        let death_ms = clamp_death_clock(peer);
+        if death_ms > local.last_mod_ms {
+            let cand = (death_ms, last_modifier_device(peer).unwrap_or([0u8; 16]));
             // Strict-greater timestamp wins; on ties the lexicographically
             // smaller device_uuid wins. Order-independent.
             latest = Some(match latest {

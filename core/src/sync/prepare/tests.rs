@@ -154,6 +154,46 @@ fn tied_timestamps_smallest_device_wins() {
     assert_eq!(v2.disk_tombstoner_device, [0x01; 16]);
 }
 
+/// #1026: a tombstone whose two clocks disagree (crypto-design §11.5 says
+/// they are equal; record decode does not check it, so a foreign writer's
+/// may not be). The merge reads a tombstone's death clock off `last_mod_ms`,
+/// so a tombstone at 300 deletes a local edit at 200 whatever
+/// `tombstoned_at_ms` claims, and the user has to be asked. The veto names
+/// the clock the merge read.
+#[test]
+fn a_tombstone_whose_tombstoned_at_trails_its_last_mod_still_vetoes() {
+    let local = rec(1, 200, false, 0);
+    let peer = rec(1, 300, true, 150);
+    let veto = tombstone_veto_set(&local, TEST_BLOCK_UUID, &[&peer]).expect("expected veto");
+    assert_eq!(veto.disk_tombstone_at_ms, 300);
+}
+
+/// #1026, the other direction: `tombstoned_at_ms` (300) claims a deletion
+/// after the local edit (100), but the merge reads 50 and keeps the record
+/// live. There is nothing to ask.
+#[test]
+fn a_tombstone_the_merge_reads_as_older_than_the_local_edit_raises_no_veto() {
+    let local = rec(1, 100, false, 0);
+    let peer = rec(1, 50, true, 300);
+    assert!(tombstone_veto_set(&local, TEST_BLOCK_UUID, &[&peer]).is_none());
+}
+
+/// #1026, in a fold of three copies: the veto names the tombstone the merge
+/// let win (120), not the one whose inflated `tombstoned_at_ms` (300) the
+/// merge never reads.
+#[test]
+fn the_veto_names_the_tombstone_the_merge_let_win() {
+    const WINNER_DEVICE: [u8; 16] = [0x02; 16];
+    let local = rec(1, 100, false, 0);
+    let inflated = peer_with_field(1, 50, 300, [0x01; 16]);
+    let winner = peer_with_field(1, 120, 120, WINNER_DEVICE);
+    for peers in [[&inflated, &winner], [&winner, &inflated]] {
+        let veto = tombstone_veto_set(&local, TEST_BLOCK_UUID, &peers).expect("expected veto");
+        assert_eq!(veto.disk_tombstone_at_ms, 120);
+        assert_eq!(veto.disk_tombstoner_device, WINNER_DEVICE);
+    }
+}
+
 #[test]
 fn merge_trash_lists_is_wired_into_prepare_merge_shape() {
     // Compile-level guard: the fold helper is reachable from this module

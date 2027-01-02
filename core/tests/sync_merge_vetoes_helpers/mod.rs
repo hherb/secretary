@@ -80,7 +80,7 @@ fn live_record() -> Record {
 /// `tombstoned_at_ms` is strictly greater than `LOCAL_LAST_MOD_MS` so
 /// the per-record veto pass fires (`tombstone_veto_set`'s strict-greater
 /// branch).
-fn tombstoned_record() -> Record {
+pub fn tombstoned_record() -> Record {
     let mut fields = BTreeMap::new();
     fields.insert(
         "k".to_string(),
@@ -130,6 +130,12 @@ impl VetoFixture {
 /// divergence on the first block + open the identity + run `sync_once`
 /// + assert `ConcurrentDetected`.
 pub fn make_veto_fixture() -> VetoFixture {
+    make_veto_fixture_with(tombstoned_record())
+}
+
+/// [`make_veto_fixture`] with the sibling block holding `peer_record` in
+/// place of the well-formed [`tombstoned_record`].
+pub fn make_veto_fixture_with(peer_record: Record) -> VetoFixture {
     // Discover the golden vault's first block_uuid in a throwaway open.
     let (probe_folder, _probe_tmp) = sync_helpers::fresh_vault_with_clock(Vec::new());
     let block_uuid = sync_helpers::golden_vault_001_first_block_uuid(&probe_folder);
@@ -151,7 +157,7 @@ pub fn make_veto_fixture() -> VetoFixture {
             manifest_clock: canonical_block_clock,
         },
         sync_helpers::BlockCopy {
-            records: vec![tombstoned_record()],
+            records: vec![peer_record],
             block_clock: sibling_block_clock.clone(),
             manifest_clock: sibling_block_clock,
         },

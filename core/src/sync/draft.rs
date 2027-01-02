@@ -213,8 +213,9 @@ pub struct RecordTombstoneVeto {
     /// own sealed-typed field discipline handle the wipe on drop.
     #[zeroize(skip)]
     pub local_state: Record,
-    /// The peer's `tombstoned_at_ms` — the timestamp at which the
-    /// remote side observed the tombstone.
+    /// The peer tombstone's death clock as the merge reads it: its
+    /// `last_mod_ms`, which a well-formed tombstone's `tombstoned_at_ms`
+    /// equals (#1026).
     pub disk_tombstone_at_ms: u64,
     /// 16-byte UUID of the device that recorded the tombstone.
     pub disk_tombstoner_device: [u8; 16],

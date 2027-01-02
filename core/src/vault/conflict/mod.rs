@@ -70,5 +70,6 @@ pub use clock::{clock_relation, merge_vector_clocks, ClockRelation};
 pub(crate) use error::conflict_to_vault_error;
 pub use error::ConflictError;
 pub use live_write::{alive_under, death_clock_of, live_write_clock, resurrect};
+pub(crate) use record::clamp_death_clock;
 pub use record::{merge_record, FieldCollision, MergedRecord};
 pub(crate) use unknown::merge_unknown_map;
