@@ -136,7 +136,8 @@ impl RecordInput {
 
 /// One block being saved. Empty `records` is allowed (the spec permits
 /// empty blocks). Same `block_uuid` on a subsequent save replaces the
-/// existing manifest entry in-place; new UUID appends.
+/// existing manifest entry in-place, and must send every live record the
+/// block holds (#1012); new UUID appends.
 #[pyclass(from_py_object)]
 #[derive(Clone)]
 pub struct BlockInput {
@@ -185,14 +186,13 @@ impl BlockInput {
 ///   restored record is stamped one past its deletion time instead, when
 ///   `now_ms` is not already later (#769).
 ///
-/// Saving over an existing block removes a live record left out of `input`,
-/// and keeps a deleted (tombstoned) one left out, so a caller that read with
+/// Saving over an existing block must send every live record the block holds
+/// (#1012). To delete a record, call `tombstone_record`. A deleted
+/// (tombstoned) record left out is kept, so a caller that read with
 /// `include_deleted=False` does not undo a deletion (#768). A deleted record
 /// whose `record_uuid` IS sent is restored: there is no way to send it as
 /// deleted, so do not send back a record read with `include_deleted=True`
-/// that should stay deleted. A live record left out is removed without a
-/// tombstone, so a concurrent sync with a device that still holds it brings
-/// it back (#1012).
+/// that should stay deleted.
 ///
 /// # Errors
 ///
@@ -205,6 +205,9 @@ impl BlockInput {
 ///   must be left out to save it.
 /// - `VaultBlockUuidInTrash` — the input's `block_uuid` names a trashed or
 ///   purged block, not a live one (#771). Nothing is written.
+/// - `VaultLiveRecordOmitted` — on an update, `input` leaves out a record
+///   the block holds live (#1012). Nothing is written. A record the caller
+///   never saw arrived after it read the block: read it again.
 /// - `VaultCorruptVault` — either handle has been wiped, or (on an update)
 ///   the existing block cannot be read and verified.
 /// - `VaultFolderInvalid` — IO failure reading the existing block or during

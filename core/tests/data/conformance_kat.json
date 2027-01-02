@@ -252,8 +252,25 @@
       }
     },
     {
+      "name": "save_block_omits_live_record",
+      "description": "#1012. Saves the block inserted by save_block_insert_happy again without its one live record. Refused with LiveRecordOmitted before any write, so the next vector still sees the block as that one left it. Deleting a record is tombstone_record's job.",
+      "operation": "save_block",
+      "after": "save_block_insert_happy",
+      "inputs": {
+        "block_uuid_hex": "abababababababababababababababab",
+        "block_name": "Notes",
+        "device_uuid_hex": "07070707070707070707070707070707",
+        "now_ms": 1715000000500,
+        "records": []
+      },
+      "expected": {
+        "kind": "err",
+        "variant": "LiveRecordOmitted"
+      }
+    },
+    {
       "name": "share_block_happy",
-      "description": "Shares the new block (saved by the previous vector) with alice (user_uuid from golden_vault_001/contacts/). Asserts recipient_count goes 1→2.",
+      "description": "Shares the new block (saved by save_block_insert_happy) with alice (user_uuid from golden_vault_001/contacts/). Asserts recipient_count goes 1→2.",
       "operation": "share_block",
       "after": "save_block_insert_happy",
       "inputs": {

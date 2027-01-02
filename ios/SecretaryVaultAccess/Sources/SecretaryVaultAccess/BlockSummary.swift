@@ -10,9 +10,8 @@ public struct BlockSummary: Equatable {
     public let createdAtMs: UInt64
     public let lastModMs: UInt64
     /// True for the app's internal settings block, which must not be listed as a
-    /// user block: a record put in it is lost at the next settings write (#1019).
-    /// The bridge decides it by UUID, not name, so a user block that carries the
-    /// reserved name stays visible.
+    /// user block (#1019). The bridge decides it by UUID, not name, so a user
+    /// block that carries the reserved name stays visible.
     public let isAppSettingsBlock: Bool
 
     public init(uuid: [UInt8], name: String, createdAtMs: UInt64, lastModMs: UInt64,

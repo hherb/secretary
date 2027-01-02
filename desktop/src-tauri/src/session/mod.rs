@@ -41,7 +41,7 @@ pub struct UnlockedSession {
     pub settings: Settings,
     /// Persistent per-vault device UUID, loaded/generated on unlock from
     /// `<device_data_dir>/secretary-desktop/devices/<vault_uuid_hex>.dev`.
-    /// Required by the bridge's `save_block` for vector-clock semantics.
+    /// Required by the bridge's block writes for vector-clock semantics.
     pub device_uuid: [u8; 16],
     /// Non-fatal warnings produced during unlock (clamped-on-load values,
     /// unknown settings version, settings record shape mismatch). Logged
@@ -357,7 +357,7 @@ impl VaultSession {
 
     /// Persist new settings to the vault. Validates bounds via
     /// [`settings::save_to_vault`] (which calls
-    /// `settings::validate_save_value` before the bridge's `save_block`);
+    /// `settings::validate_save_value` before the bridge's `write_settings`);
     /// on success, updates the in-memory `inner.settings` to match disk.
     pub fn set_settings(&mut self, new_settings: &Settings) -> Result<(), AppError> {
         self.with_unlocked_mut(|u| {

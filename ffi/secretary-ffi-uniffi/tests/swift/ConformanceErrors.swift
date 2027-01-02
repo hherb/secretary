@@ -30,6 +30,7 @@ func vaultErrorName(_ e: VaultError) -> String {
     case .RecordNotFound: return "RecordNotFound"
     case .RecordUuidAlreadyInBlock: return "RecordUuidAlreadyInBlock"
     case .BlockUuidInTrash: return "BlockUuidInTrash"
+    case .LiveRecordOmitted: return "LiveRecordOmitted"
     case .ContactAlreadyExists: return "ContactAlreadyExists"
     case .ContactNotFound: return "ContactNotFound"
     case .CannotDeleteOwnerContact: return "CannotDeleteOwnerContact"

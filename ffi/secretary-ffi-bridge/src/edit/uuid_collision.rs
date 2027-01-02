@@ -26,8 +26,6 @@ pub(super) fn ensure_record_uuid_unused(
 
 #[cfg(test)]
 mod tests {
-    use std::collections::BTreeMap;
-
     use rand_core::{OsRng, RngCore};
     use secretary_core::crypto::secret::SecretString;
 
@@ -37,7 +35,7 @@ mod tests {
     use crate::error::FfiVaultError;
     use crate::record::orchestration::decrypt_block_plaintext;
     use crate::save::input::{FieldInput, FieldInputValue};
-    use crate::test_support::open_writable_golden_001;
+    use crate::test_support::{block_and_manifest_files, open_writable_golden_001};
     use crate::OpenVaultOutput;
 
     const DEVICE_UUID: [u8; 16] = [0x07; 16];
@@ -111,24 +109,17 @@ mod tests {
         record: [u8; 16],
         write: impl FnOnce() -> Result<(), FfiVaultError>,
     ) {
-        let read_all = || {
-            let mut files: BTreeMap<_, _> = std::fs::read_dir(folder.join("blocks"))
-                .unwrap()
-                .map(|e| e.unwrap().path())
-                .map(|p| (p.clone(), std::fs::read(p).unwrap()))
-                .collect();
-            let manifest = folder.join("manifest.cbor.enc");
-            files.insert(manifest.clone(), std::fs::read(manifest).unwrap());
-            files
-        };
-        let before = read_all();
+        let before = block_and_manifest_files(folder);
         match write() {
             Err(FfiVaultError::RecordUuidAlreadyInBlock { uuid_hex }) => {
                 assert_eq!(uuid_hex.as_str(), hex::encode(record));
             }
             other => panic!("expected RecordUuidAlreadyInBlock, got {other:?}"),
         }
-        assert!(read_all() == before, "a refused write must not touch disk");
+        assert!(
+            block_and_manifest_files(folder) == before,
+            "a refused write must not touch disk"
+        );
     }
 
     /// The taken uuid is neither the first record nor the last.

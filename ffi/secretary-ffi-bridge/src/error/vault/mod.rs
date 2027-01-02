@@ -164,6 +164,18 @@ pub enum FfiVaultError {
         uuid_hex: Detail,
     },
 
+    /// `save_block` over an existing block: `input` leaves out a record the
+    /// block holds live (#1012). Nothing was written. Removing it would leave
+    /// no tombstone, so a device that still holds it would bring it back. Send
+    /// the record too, or delete it with `tombstone_record`. If the caller
+    /// never saw it, read the block again: it arrived since. Constructed
+    /// directly inside the bridge, like [`Self::RecordNotFound`].
+    #[error("the save leaves out a live record of the block; send it too, or delete it with tombstone_record: {uuid_hex}")]
+    LiveRecordOmitted {
+        /// 32-char lowercase hex of the first omitted record's 16-byte UUID.
+        uuid_hex: Detail,
+    },
+
     /// Save-time crypto failure on already-validated inputs. Distinguished
     /// from `CorruptVault` (which means on-disk bytes failed verification)
     /// because save failures here originate from in-memory state that

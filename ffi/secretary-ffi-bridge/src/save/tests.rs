@@ -2,7 +2,9 @@
 //! everything the foreign caller cannot see, exactly as the edit primitives
 //! do (#766), including the tombstoned records it was not sent (#768).
 //! Constructed via `core` because the bridge input types intentionally
-//! cannot mint `unknown` keys or versions above v1.
+//! cannot mint `unknown` keys or versions above v1. [`omission`] covers the
+//! live records it was not sent (#1012), [`settings_write`] the settings write,
+//! which carries the same state without going through `save_block`.
 
 use std::collections::BTreeMap;
 
@@ -14,6 +16,9 @@ use secretary_core::vault::record::{Record, RecordField, RecordFieldValue, Unkno
 use super::{save_block, BlockInput, FieldInput, FieldInputValue, RecordInput};
 use crate::record::orchestration::decrypt_block_plaintext;
 use crate::test_support::open_writable_golden_001;
+
+mod omission;
+mod settings_write;
 
 const ORIG_DEVICE: [u8; 16] = [0x07; 16];
 const SAVE_DEVICE: [u8; 16] = [0x09; 16];
@@ -32,8 +37,6 @@ const NEW: [u8; 16] = [0x64; 16];
 /// A second tombstone. It sorts before DEAD, so a carry that sorted by
 /// uuid would not give the prior order.
 const DEAD2: [u8; 16] = [0x60; 16];
-/// A restored record: live again, still holding its death clock.
-const REVIVED: [u8; 16] = [0x65; 16];
 /// A second device that still holds DEAD as a live record.
 const PEER_DEVICE: [u8; 16] = [0x0A; 16];
 /// When the peer last wrote DEAD: after its creation, before it was
@@ -276,25 +279,17 @@ fn an_update_over_an_unreadable_block_is_refused() {
     );
 }
 
-/// A LIVE record the caller leaves out of an update is removed (the
-/// documented whole-block semantics). A TOMBSTONED one is carried forward
+/// A TOMBSTONED record the caller leaves out of an update is carried forward
 /// untouched (#768): `read_block(.., include_deleted = false)` never showed
 /// it, so leaving it out cannot mean "erase this deletion". Every omitted
-/// tombstone is carried, in the prior order and with its field values; a
-/// restored record is live, so its leftover death clock does not keep it.
+/// tombstone is carried, in the prior order and with its field values.
 #[test]
-fn an_update_removes_an_omitted_live_record_and_keeps_an_omitted_tombstone() {
+fn an_update_keeps_an_omitted_tombstone() {
     let (_tmp, opened) = open_writable_golden_001();
     let mut seed = seed_plaintext();
     let dead = seed.records[1].clone();
     seed.records.push(Record {
         record_uuid: DEAD2,
-        ..dead.clone()
-    });
-    seed.records.push(Record {
-        record_uuid: REVIVED,
-        tombstone: false,
-        last_mod_ms: TOMBSTONED_MS + 1,
         ..dead
     });
     crate::edit::save_plaintext(
@@ -309,7 +304,10 @@ fn an_update_removes_an_omitted_live_record_and_keeps_an_omitted_tombstone() {
     let input = BlockInput {
         block_uuid: BLOCK,
         block_name: "Later".to_string(),
-        records: vec![record_input(NEW, vec![text_input("fresh", "x")])],
+        records: vec![
+            record_input(LIVE, vec![text_input("keep", "same")]),
+            record_input(NEW, vec![text_input("fresh", "x")]),
+        ],
     };
     save_block(
         &opened.identity,
@@ -325,12 +323,12 @@ fn an_update_removes_an_omitted_live_record_and_keeps_an_omitted_tombstone() {
     let uuids: Vec<[u8; 16]> = after.records.iter().map(|r| r.record_uuid).collect();
     assert_eq!(
         uuids,
-        [NEW, DEAD, DEAD2],
-        "both omitted live records are removed, both omitted tombstones are kept"
+        [LIVE, NEW, DEAD, DEAD2],
+        "both omitted tombstones are kept"
     );
     let seed_dead: Vec<&Record> = seed.records.iter().filter(|r| r.tombstone).collect();
     assert_eq!(
-        after.records[1..].iter().collect::<Vec<_>>(),
+        after.records[2..].iter().collect::<Vec<_>>(),
         seed_dead,
         "a carried tombstone is the prior copy unchanged: fields, death clock, unknown and all"
     );

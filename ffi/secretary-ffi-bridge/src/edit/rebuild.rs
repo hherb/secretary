@@ -1,8 +1,8 @@
 //! [`rebuild_record`]: the ONE place a caller's [`RecordContent`] becomes a
-//! native [`Record`]. `edit_record`, `append_record` and the whole-block
-//! `save_block` all build records here, so what an update carries forward
-//! from the prior copy cannot drift between them (#766 was `save_block`
-//! carrying forward nothing).
+//! native [`Record`]. Every path that builds a record from caller input does it
+//! here (`edit_record`, `append_record`, the whole-block `save_block` and the
+//! settings write), so what an update carries forward from the prior copy
+//! cannot drift between them (#766 was `save_block` carrying forward nothing).
 
 use std::collections::BTreeMap;
 

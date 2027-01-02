@@ -71,7 +71,8 @@ pub struct RecordInput {
 ///
 /// `block_uuid` must be exactly 16 bytes. Empty `records` is allowed.
 /// Same `block_uuid` on a subsequent save replaces the existing manifest
-/// entry in-place; new UUID appends.
+/// entry in-place, and must send every live record the block holds (#1012);
+/// new UUID appends.
 pub struct BlockInput {
     /// 16-byte block UUID (validated as length-16 by the namespace fn).
     pub block_uuid: Vec<u8>,

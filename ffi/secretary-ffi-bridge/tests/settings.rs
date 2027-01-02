@@ -14,9 +14,9 @@ use secretary_core::crypto::secret::{SecretBytes, SecretString};
 use secretary_core::vault::format_uuid_hyphenated;
 use secretary_ffi_bridge::settings::{read_settings, write_settings, Settings};
 use secretary_ffi_bridge::{
-    create_block, deterministic_uuid_16, purge_block, rename_block, restore_block, save_block,
-    share_block_to, trash_block, BlockInput, FfiVaultError, FieldInput, FieldInputValue,
-    OpenVaultManifest, RecordInput, SettingsWarning, UnlockedIdentity, MS_PER_DAY,
+    create_block, deterministic_uuid_16, purge_block, read_block, rename_block, restore_block,
+    save_block, share_block_to, trash_block, BlockInput, FfiVaultError, FieldInput,
+    FieldInputValue, OpenVaultManifest, RecordInput, SettingsWarning, UnlockedIdentity, MS_PER_DAY,
     REAUTH_WINDOW_DEFAULT_MS, SETTINGS_BLOCK_NAME, SETTINGS_FIELD_AUTO_LOCK_TIMEOUT_MS,
     SETTINGS_RECORD_TYPE,
 };
@@ -82,6 +82,29 @@ fn partial_update_preserves_other_fields() {
     assert_ne!(got.reauth_grace_window_ms, REAUTH_WINDOW_DEFAULT_MS);
 }
 
+/// #766: a write clocks only the setting it changes. A newer clock on the
+/// others would undo another device's concurrent change of them.
+#[test]
+fn a_write_keeps_the_clock_of_every_setting_it_does_not_change() {
+    let (_tmp, identity, manifest) = fresh_writable_vault();
+    let mut settings = Settings::default();
+    write_settings(&identity, &manifest, &settings, DEVICE_UUID, NOW_MS_BASE).expect("seed");
+    settings.auto_lock_timeout_ms += 1_000;
+    let later = NOW_MS_BASE + 1;
+    write_settings(&identity, &manifest, &settings, DEVICE_UUID, later).expect("write");
+
+    let block_uuid = deterministic_uuid_16(SETTINGS_BLOCK_NAME);
+    let block = read_block(&identity, &manifest, &block_uuid, false).expect("read block");
+    let record = block.record_at(0).expect("the settings record");
+    assert_eq!(record.created_at_ms(), NOW_MS_BASE);
+    assert_eq!(record.last_mod_ms(), later);
+    for field in (0..record.field_count()).filter_map(|i| record.field_at(i)) {
+        let changed = field.name() == SETTINGS_FIELD_AUTO_LOCK_TIMEOUT_MS;
+        let expected = if changed { later } else { NOW_MS_BASE };
+        assert_eq!(field.last_mod_ms(), expected, "{}", field.name());
+    }
+}
+
 /// Plant a settings block whose sole record carries an unrecognized
 /// `record_type` (simulating a future schema version this build doesn't
 /// know), via the low-level `save_block` (NOT `write_settings`, which
@@ -126,6 +149,12 @@ fn read_unknown_version_record_falls_back_to_defaults_with_warning() {
     else {
         unreachable!("filtered to Corrupt above");
     };
+    // The block's only record is read although its uuid is not ours, so the
+    // warning is about that record and not about a missing one.
+    assert!(
+        detail.as_str().starts_with("settings record unparseable"),
+        "{detail}"
+    );
     assert!(
         !detail.as_str().contains("secretary.settings.v99"),
         "decrypted record_type leaked into warning detail: {detail}"

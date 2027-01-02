@@ -158,7 +158,7 @@ pub fn move_record(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::namespace::{append_record, trash_block};
+    use crate::namespace::{append_record, save_block, trash_block};
     use crate::test_state_dir::open_vault_with_password;
 
     fn open_writable_vault() -> (
@@ -264,6 +264,40 @@ mod tests {
                 assert_eq!(uuid_hex, "b1".repeat(16));
             }
             other => panic!("expected BlockUuidInTrash, got {other:?}"),
+        }
+    }
+
+    /// #1012: `save_block` must send every live record the block holds.
+    #[test]
+    fn save_block_without_a_live_record_returns_the_typed_error() {
+        let (_tmp, identity, manifest) = open_writable_vault();
+        let save = |record_uuids: &[u8], now_ms| {
+            save_block(
+                identity.clone(),
+                manifest.clone(),
+                crate::BlockInput {
+                    block_uuid: vec![0xB1; 16],
+                    block_name: String::new(),
+                    records: record_uuids
+                        .iter()
+                        .map(|uuid| crate::RecordInput {
+                            record_uuid: vec![*uuid; 16],
+                            record_type: String::new(),
+                            tags: Vec::new(),
+                            fields: Vec::new(),
+                        })
+                        .collect(),
+                },
+                vec![0x07; 16],
+                now_ms,
+            )
+        };
+        save(&[0xC1, 0xC2], 1_000).unwrap();
+        match save(&[0xC1], 2_000) {
+            Err(VaultError::LiveRecordOmitted { uuid_hex }) => {
+                assert_eq!(uuid_hex, "c2".repeat(16));
+            }
+            other => panic!("expected LiveRecordOmitted, got {other:?}"),
         }
     }
 

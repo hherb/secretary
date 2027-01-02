@@ -2,8 +2,8 @@
 //! single source of truth for the `secretary.settings.v1` record consumed by
 //! desktop (directly) and mobile (via uniffi). Split: `schema` (value type +
 //! constants + deterministic UUIDs), `parse` (pure string↔struct + bounds),
-//! `orchestration` (vault I/O over `read_block` / `restore_block` /
-//! `save_block`).
+//! `orchestration` (vault I/O over `read_block` / `restore_block` and the
+//! edit primitives' building blocks).
 //!
 //! `schema` and `parse` are pure; only `orchestration` touches the vault.
 
