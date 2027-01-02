@@ -37,12 +37,50 @@ so this session did item 4.
 - ROADMAP has the entry; CLAUDE.md has one sentence with the rule. README is
   unchanged: no shipped app can write such a record.
 - No spec, wire or FFI change. Nothing changes for a well-formed tombstone.
+- **`/finalcheck` review (three agents: code, tests, comments), then fixes.**
+  No defect in the fix. What changed:
+  - `bfcd44dc`: `clamp_death_clock`'s doc no longer says the veto asks about
+    "exactly" the tombstones the merge lets win (false on a tie and in an
+    adopting fold). The veto doc now says what an adopting fold reads.
+  - `7e1b3769`: three more unit tests (the latest of several tombstones and a
+    tie between them are both decided on the clock the merge reads; a live
+    peer that was once deleted raises no veto). The integration test now
+    commits at 60, between the tombstone's two clocks, and asserts the kept
+    record's clocks. Before, it committed at 1,000,000 and its last loop
+    could not fail on the death clock.
+  - `14fe5483`: test comments in three more files that still said the veto
+    fires on `tombstoned_at_ms`.
+- **Mutation harness, run after those fixes** (`scripts/mutate.py`, exit 0,
+  tree clean afterwards). Gate for V1 to V4:
+  `cargo test --release --locked -p secretary-core --lib sync::prepare`;
+  for V5: `... --test sync_merge_vetoes`.
 
-Gates run on the worktree, each judged by its exit code: `cargo fmt --all
--- --check`, `cargo test --release --workspace`, `cargo clippy --release
---workspace --tests -- -D warnings`, both `cargo doc` forms with
-`RUSTDOCFLAGS="-D warnings"`, `check-error-payload-hygiene.py` and
-`check-secret-slot-hygiene.sh`. All passed.
+  | # | Mutation | Outcome | Reds |
+  |---|---|---|---|
+  | V1 | comparison clamped, carried value raw | RED_AS_EXPECTED | `a_tombstone_whose_tombstoned_at_trails_its_last_mod_still_vetoes`, `the_latest_tombstone_is_chosen_by_the_clock_the_merge_reads`, `a_tie_is_on_the_clock_the_merge_reads` |
+  | V2 | carried value clamped, comparison raw | RED_AS_EXPECTED | `a_tombstone_whose_tombstoned_at_trails_its_last_mod_still_vetoes`, `a_tombstone_the_merge_reads_as_older_than_the_local_edit_raises_no_veto` |
+  | V3 | `death_clock_of` (the issue's suggestion) in place of the clamp | RED_AS_EXPECTED | `a_tombstone_the_merge_reads_as_older_than_the_local_edit_raises_no_veto`, `the_veto_names_the_tombstone_the_merge_let_win` |
+  | V4 | live-peer guard removed | RED_AS_EXPECTED | `a_live_peer_that_was_once_deleted_raises_no_veto` |
+  | V5 | `resurrect` writes at the raw `now_ms` | RED_AS_EXPECTED | `a_tombstone_with_a_trailing_tombstoned_at_is_vetoed_and_a_keep_outlasts_it` |
+
+  All five were live by the artifact proof. The other tests each row may
+  also red were not listed in the spec, so they are not in the table.
+- **Filed from the review**, all by reading only: #1043 (an adopting fold
+  takes a deletion with no prompt when the tombstone's clock is at or before
+  the local edit), #1044 (a restore keeps a foreign tombstone's raw
+  `tombstoned_at_ms`), and comments on #1030 (two copies are enough when the
+  deleting device also restored the record) and #1009 (such a record empties
+  the other copy too).
+
+Gates run on the worktree after the review fixes, each judged by its exit
+code: `cargo fmt --all -- --check`,
+`cargo clippy --release --locked --workspace --tests -- -D warnings` (and
+the same for `secretary-core` with `--features differential-replay`), both
+`cargo doc` forms with `RUSTDOCFLAGS="-D warnings"`,
+`cargo build --release --locked --workspace`,
+`cargo test --release --locked --workspace` and the `differential_replay`
+test. All passed. The two hygiene guards passed before the review fixes,
+which touched only comments and tests in `core/` and `cli/tests/`.
 
 ## (2) What is next
 
@@ -83,7 +121,10 @@ Gates run on the worktree, each judged by its exit code: `cargo fmt --all
    - Restore a block and edit it. The old `trash/` file stays.
    - Delete a record, restore it, sync against a second device. The fields
      are still there on both. (#769.)
-7. **#1007, #1011** need a ruling. #1007 asks whether §11.3 should tell writers
+7. **#1043** needs a ruling: whether an adopting fold should ask about a
+   deletion whatever the wall clocks say. **#1044** is implementable as
+   written (one line in `resurrect`, plus a test).
+   **#1007, #1011** need a ruling. #1007 asks whether §11.3 should tell writers
    how to clock a resurrection; the merge does one too since #1028. **#1021**
    needs one decision first: what a purged entry becomes when its block is
    trashed. **#1023** needs a small UI choice (check the name in the dialog,
@@ -102,13 +143,14 @@ Gates run on the worktree, each judged by its exit code: `cargo fmt --all
 
 ## (3) Open decisions and risks
 
-- **This PR had no independent review.** The change is five lines of
-  production code, and I read the diff myself. Run `/finalcheck` if you want
-  one before merging.
-- **The mutation harness was not run.** The evidence is the red-then-green
-  run: the four new tests failed on the old code and pass on the new. The
-  issue's own suggested fix (`death_clock_of`) is also caught, by the second
-  and third unit tests (by reasoning from their fixtures, not by a run).
+- **One behaviour change the first pass did not state (#1043).** In an
+  adopting fold the merge reads no record clock: it takes the dominating
+  copy whole. A foreign tombstone with `last_mod_ms` before the local edit
+  and `tombstoned_at_ms` after it used to raise a veto there and no longer
+  does. A well-formed tombstone from a device whose clock runs behind has
+  always been taken that way, with no prompt.
+- **The review agents read the code; they ran nothing.** What was run is the
+  gate list and the mutation table in section 1.
 - **Record decode still accepts a tombstone whose two clocks disagree.**
   That is unchanged and is the reason this fix was needed. Rejecting it at
   decode would narrow a frozen decoder, and was not considered here.
