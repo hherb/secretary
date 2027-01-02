@@ -212,8 +212,8 @@ fn live_record() -> Record {
 }
 
 /// Build the TOMBSTONED peer record carried by the sibling block. Its
-/// `tombstoned_at_ms` is strictly greater than the live record's
-/// `last_mod_ms`, so `prepare_merge`'s per-record veto pass fires.
+/// `last_mod_ms`, the death clock the merge reads, is strictly greater
+/// than the live record's, so `prepare_merge`'s per-record veto pass fires.
 fn tombstoned_record() -> Record {
     let mut fields = BTreeMap::new();
     fields.insert(

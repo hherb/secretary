@@ -272,9 +272,11 @@ fn only_the_block_a_decision_changed_is_ticked() {
     assert_eq!(clocks[&OTHER_BLOCK_ID], adopted);
 }
 
-/// The merged tombstone can be later than the one the veto names (a foreign
-/// writer's may carry `last_mod_ms` past `tombstoned_at_ms`). The kept record
-/// is clocked past the later of the two.
+/// A merged tombstone later than the one the veto names: the kept record is
+/// clocked past the later of the two. Until #1026 a foreign writer's
+/// tombstone with `last_mod_ms` past `tombstoned_at_ms` produced such a veto.
+/// `prepare_merge` now names the clock the merge reads, so this pins
+/// `keep_local`'s own guard against a hand-built veto.
 #[test]
 fn keep_local_outlasts_a_merged_tombstone_later_than_the_vetoed_one() {
     let deleted_ms = DISK_TOMBSTONE_AT_MS + 100;
