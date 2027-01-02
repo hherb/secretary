@@ -11,13 +11,19 @@ use crate::vault::record::Record;
 /// record at a timestamp strictly later than the local `last_mod_ms`,
 /// AND the local copy is still live (`!local.tombstone`).
 ///
-/// **Which timestamp:** the death clock the merge reads off the tombstone
-/// (`clamp_death_clock`: its `last_mod_ms`), not its raw `tombstoned_at_ms`.
-/// A well-formed tombstone has the two equal (crypto-design §11.5), but
-/// record decode does not check that. Reading the raw value let a tombstone
-/// whose `tombstoned_at_ms` trails its `last_mod_ms` delete a record without
-/// a veto, and offered one for a tombstone the merge had decided against
-/// (#1026).
+/// **Which timestamp:** the death clock the merge reads off the
+/// tombstone (`clamp_death_clock`: its `last_mod_ms`), not its raw
+/// `tombstoned_at_ms`. A well-formed tombstone has the two equal
+/// (crypto-design §11.5), but record decode does not check that.
+/// Reading the raw value let a tombstone whose `tombstoned_at_ms`
+/// trails its `last_mod_ms` delete a record without a veto, and
+/// offered one for a tombstone the merge had decided against (#1026).
+///
+/// An adopting fold reads no record clock at all: it takes the
+/// dominating copy's plaintext whole. The veto there still compares
+/// `last_mod_ms`, so a tombstone stamped at or before the local edit
+/// deletes the record with no veto, as one from a device whose clock
+/// runs behind always has.
 ///
 /// **Why "strictly later":** equality is the C.1.1a §11.3
 /// staleness-filter boundary — a tombstone observed AT the same
@@ -27,14 +33,14 @@ use crate::vault::record::Record;
 /// must adjudicate.
 ///
 /// When multiple peers tombstone after the local edit, the returned
-/// veto carries the *latest* peer's death clock and the
-/// best-effort device uuid attached to it. On tied death clocks
-/// the lexicographically smallest `device_uuid` wins — the tie-break
-/// is intrinsic so the result is independent of the iteration order
-/// the caller passes peers in. Tests assert there's at most one
-/// canonical peer for the same `record_uuid` in a well-formed bundle
-/// (each copy must be signed by the canonical owner identity — an
-/// attacker forging multiple copies cannot bypass the design).
+/// veto carries the *latest* peer's death clock and the best-effort
+/// device uuid attached to it. On tied death clocks the
+/// lexicographically smallest `device_uuid` wins — the tie-break is
+/// intrinsic so the result is independent of the iteration order the
+/// caller passes peers in. Tests assert there's at most one canonical
+/// peer for the same `record_uuid` in a well-formed bundle (each copy
+/// must be signed by the canonical owner identity — an attacker
+/// forging multiple copies cannot bypass the design).
 ///
 /// **Pure:** borrows all inputs, allocates only the returned
 /// [`RecordTombstoneVeto`] (which `clone()`s `local` so the caller
